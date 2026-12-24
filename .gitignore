@@ -1,0 +1,14 @@
+# Node & Vite
+game-web/node_modules/
+game-web/dist/
+*.log
+
+# Android Gradle intermediates & local machine config
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore/*.jks
+*.iml
+.idea/
+.DS_Store

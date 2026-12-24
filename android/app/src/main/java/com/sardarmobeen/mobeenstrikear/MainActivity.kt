@@ -1,0 +1,340 @@
+package com.sardarmobeen.mobeenstrikear
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.view.View
+import android.webkit.ConsoleMessage
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
+
+/**
+ * MainActivity — Mobeen Strike AR
+ * Created & Developed by Sardar Mobeen
+ *
+ * Hosts:
+ *  - Layer 1: Native CameraX PreviewView (live real-world camera feed)
+ *  - Layer 2: Transparent hardware-accelerated WebView serving bundled HTML5/CSS3/TypeScript app
+ *             via WebViewAssetLoader (https://appassets.androidplatform.net/assets/www/index.html)
+ *  - Native ARCore capability probe, 3DoF sensor tracker, LAN Wi-Fi multiplayer relay, and OAuth Custom Tabs.
+ */
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var previewView: PreviewView
+    private lateinit var webView: WebView
+    private lateinit var arCoreController: ArCoreController
+    private lateinit var capabilityChecker: DeviceCapabilityChecker
+    private lateinit var cameraController: CameraController
+    private lateinit var sensorTracker: SensorTracker
+    private lateinit var lanManager: LocalLanManager
+
+    private var resumeCameraOnForeground = false
+    private var lastCameraQuality = "medium"
+
+    private val cameraPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            // Re-probe ARCore Depth capability once camera permission is granted
+            arCoreController.probeCapabilities(forceRefresh = true)
+            dispatchToJs(
+                "native:cameraPermission",
+                JSONObject().put("granted", granted)
+            )
+            if (granted && resumeCameraOnForeground) {
+                cameraController.startCamera(lastCameraQuality)
+            }
+        }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        enableImmersiveSystemBars()
+
+        previewView = findViewById(R.id.cameraPreviewView)
+        webView = findViewById(R.id.gameWebView)
+
+        arCoreController = ArCoreController(this)
+        capabilityChecker = DeviceCapabilityChecker(this, arCoreController)
+
+        cameraController = CameraController(
+            context = this,
+            lifecycleOwner = this,
+            previewView = previewView,
+            onCoverFrame = { coverJson ->
+                dispatchToJs("native:coverFrame", coverJson)
+            },
+            onCameraStateChanged = { state, error ->
+                val payload = JSONObject().put("state", state)
+                if (error != null) payload.put("error", error)
+                dispatchToJs("native:cameraState", payload)
+            }
+        )
+
+        sensorTracker = SensorTracker(this) { yaw, pitch, roll ->
+            dispatchToJs(
+                "native:sensor",
+                JSONObject()
+                    .put("yaw", yaw)
+                    .put("pitch", pitch)
+                    .put("roll", roll)
+            )
+        }
+
+        lanManager = LocalLanManager(this) { eventType, payload ->
+            dispatchToJs("native:lan:$eventType", payload)
+        }
+
+        setupWebView()
+        handleOAuthIntent(intent)
+    }
+
+    private fun enableImmersiveSystemBars() {
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = false
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupWebView() {
+        val assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+
+        webView.setBackgroundColor(Color.TRANSPARENT)
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = false
+            allowContentAccess = false
+            cacheMode = WebSettings.LOAD_DEFAULT
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            useWideViewPort = true
+            loadWithOverviewMode = true
+        }
+
+        webView.addJavascriptInterface(
+            AndroidBridge(this, capabilityChecker, lanManager),
+            "MobeenNative"
+        )
+
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ): WebResourceResponse? {
+                return assetLoader.shouldInterceptRequest(request.url)
+            }
+
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest
+            ): Boolean {
+                val uri = request.url
+                if (uri.scheme == "com.sardarmobeen.mobeenstrikear") {
+                    deliverOAuthCallback(uri.toString())
+                    return true
+                }
+                return false
+            }
+        }
+
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread {
+                    request.deny() // Camera is handled natively by CameraX for higher performance
+                }
+            }
+
+            override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+                return true
+            }
+        }
+
+        webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleOAuthIntent(intent)
+    }
+
+    private fun handleOAuthIntent(intent: Intent?) {
+        val data: Uri? = intent?.data
+        if (data != null && data.scheme == "com.sardarmobeen.mobeenstrikear") {
+            deliverOAuthCallback(data.toString())
+        }
+    }
+
+    private fun deliverOAuthCallback(callbackUrl: String) {
+        webView.postDelayed({
+            dispatchToJs("native:oauthCallback", JSONObject().put("url", callbackUrl))
+        }, 350L)
+    }
+
+    fun hasCameraPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun requestCameraPermissionFromJs() {
+        runOnUiThread {
+            if (hasCameraPermission()) {
+                dispatchToJs("native:cameraPermission", JSONObject().put("granted", true))
+            } else {
+                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            }
+        }
+    }
+
+    fun startNativeCamera(quality: String) {
+        lastCameraQuality = quality
+        resumeCameraOnForeground = true
+        runOnUiThread {
+            if (hasCameraPermission()) {
+                cameraController.startCamera(quality)
+            } else {
+                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            }
+        }
+    }
+
+    fun stopNativeCamera() {
+        resumeCameraOnForeground = false
+        runOnUiThread {
+            cameraController.stopCamera()
+        }
+    }
+
+    fun setNativeCameraQuality(quality: String) {
+        lastCameraQuality = quality
+        runOnUiThread {
+            cameraController.setQuality(quality)
+        }
+    }
+
+    fun startNativeSensors() {
+        runOnUiThread { sensorTracker.start() }
+    }
+
+    fun stopNativeSensors() {
+        runOnUiThread { sensorTracker.stop() }
+    }
+
+    fun triggerNativeHaptic(pattern: String) {
+        try {
+            val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+                vm.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            }
+            if (!vibrator.hasVibrator()) return
+
+            val effect = when (pattern) {
+                "fire" -> VibrationEffect.createOneShot(18, 95)
+                "heavy_fire" -> VibrationEffect.createOneShot(38, 180)
+                "hit" -> VibrationEffect.createOneShot(25, 140)
+                "damage" -> VibrationEffect.createWaveform(longArrayOf(0, 45, 30, 60), -1)
+                "kill" -> VibrationEffect.createWaveform(longArrayOf(0, 25, 25, 45), -1)
+                else -> VibrationEffect.createOneShot(15, 70)
+            }
+            vibrator.vibrate(effect)
+        } catch (_: Exception) {
+        }
+    }
+
+    fun openOAuthCustomTab(url: String) {
+        runOnUiThread {
+            try {
+                val customTabs = CustomTabsIntent.Builder()
+                    .setShowTitle(true)
+                    .build()
+                customTabs.launchUrl(this, Uri.parse(url))
+            } catch (_: Exception) {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    fun clearNativeCache(): Boolean {
+        return try {
+            runOnUiThread {
+                webView.clearCache(true)
+            }
+            cacheDir.deleteRecursively()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun dispatchToJs(eventName: String, payload: JSONObject) {
+        val safeName = JSONObject.quote(eventName)
+        val json = payload.toString()
+        val js = "window.dispatchEvent(new CustomEvent($safeName,{detail:$json}));"
+        webView.post {
+            webView.evaluateJavascript(js, null)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        sensorTracker.stop()
+        if (cameraController.isCameraRunning()) {
+            cameraController.stopCamera()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (resumeCameraOnForeground && hasCameraPermission()) {
+            cameraController.startCamera(lastCameraQuality)
+            sensorTracker.start()
+        }
+    }
+
+    override fun onDestroy() {
+        sensorTracker.stop()
+        cameraController.shutdown()
+        lanManager.stopAll()
+        webView.destroy()
+        super.onDestroy()
+    }
+}

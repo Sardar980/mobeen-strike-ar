@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Reticle ring -->
+    <path
+        android:strokeColor="#00F0FF"
+        android:strokeWidth="3.5"
+        android:pathData="M54,24 A30,30 0 1,1 53.99,24 Z" />
+    <!-- Crosshair ticks -->
+    <path
+        android:strokeColor="#FF2E63"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M54,16 L54,28 M54,80 L54,92 M16,54 L28,54 M80,54 L92,54" />
+    <!-- Stylized M lightning strike emblem -->
+    <path
+        android:fillColor="#00F0FF"
+        android:pathData="M34,68 L34,40 L43,40 L54,54 L65,40 L74,40 L74,68 L66,68 L66,51 L54,65 L42,51 L42,68 Z" />
+    <!-- Core target dot -->
+    <path
+        android:fillColor="#FF2E63"
+        android:pathData="M54,48 A4,4 0 1,1 53.99,48 Z" />
+</vector>
