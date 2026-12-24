@@ -8,7 +8,7 @@ class BuildConfigVerificationTest {
     @Test
     fun verifyPackageAndVersion() {
         assertEquals("com.sardarmobeen.mobeenstrikear", BuildConfig.APPLICATION_ID)
-        assertEquals("1.0.0", BuildConfig.VERSION_NAME)
-        assertTrue(BuildConfig.VERSION_CODE >= 1)
+        assertEquals("2.0.0", BuildConfig.VERSION_NAME)
+        assertTrue(BuildConfig.VERSION_CODE >= 2)
     }
 }

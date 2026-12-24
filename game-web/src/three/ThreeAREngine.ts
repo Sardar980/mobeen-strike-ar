@@ -1,0 +1,1232 @@
+// Mobeen Strike AR — Hardware-Accelerated Three.js 3D AR Combat Engine
+// Created & Developed by Sardar Mobeen
+// Renders true 3D PBR drones, multi-phase 3D bosses, 3D first-person hands + customized weapons,
+// 3D plasma projectiles, explosions, companion drones & tactical equipment over the live CameraX rear camera.
+
+import * as THREE from 'three';
+import { soundEngine } from '../audio/SoundEngine';
+import { backend } from '../backend/GameBackend';
+import { multiplayerSync, type NetCombatEvent } from '../backend/MultiplayerSync';
+import {
+  BOSS_DEFINITIONS,
+  COLORBLIND_PALETTES,
+  COMPANIONS,
+  EQUIPMENT,
+  getWeaponById,
+} from '../data/catalog';
+import { nativeBridge } from '../native/NativeBridge';
+import type {
+  AbilityId,
+  ArModeType,
+  CoverFrame,
+  EnemyType,
+  GameSettings,
+  MatchLaunchConfig,
+  WeaponId,
+} from '../types/game';
+import { buildDrone3D, buildWeapon3D } from './ThreeAssetFactory';
+
+interface Entity3D {
+  id: string;
+  name: string;
+  type: EnemyType;
+  team: 'alpha' | 'omega' | 'enemy';
+  mesh: THREE.Group;
+  coreMesh: THREE.Mesh;
+  shieldMesh?: THREE.Mesh;
+  ringMesh?: THREE.Mesh;
+  anchorPos: THREE.Vector3;
+  velocity: THREE.Vector3;
+  hp: number;
+  maxHp: number;
+  shield: number;
+  maxShield: number;
+  hitRadius: number;
+  color: string;
+  isBoss?: boolean;
+  bossPhase?: number;
+  stunUntil: number;
+  slowUntil: number;
+  nextShotAt: number;
+  hitFlashUntil: number;
+  isRemotePlayer?: boolean;
+}
+
+interface Bolt3D {
+  mesh: THREE.Mesh;
+  vel: THREE.Vector3;
+  expiresAt: number;
+}
+
+interface Debris3D {
+  mesh: THREE.Mesh;
+  vel: THREE.Vector3;
+  expiresAt: number;
+}
+
+export interface HudSnapshot3D {
+  hp: number;
+  maxHp: number;
+  shield: number;
+  maxShield: number;
+  ammo: number;
+  maxAmmo: number;
+  reloading: boolean;
+  reloadProgress: number;
+  weaponName: string;
+  weaponId: WeaponId;
+  activeSlot: 'primary' | 'secondary';
+  kills: number;
+  deaths: number;
+  accuracy: number;
+  timeRemainingSec: number;
+  objectiveBanner: string;
+  wave: number;
+  scoreAlpha: number;
+  scoreOmega: number;
+  defenseCoreHp?: number;
+  defenseCoreMaxHp?: number;
+  bossName?: string;
+  bossHpPct?: number;
+  bossShieldPct?: number;
+  bossPhase?: number;
+  abilityCooldowns: Record<AbilityId, number>;
+  abilityCharges: Record<AbilityId, number>;
+  activeEffects: string[];
+  killFeed: string[];
+  arModeLabel: string;
+  coverStatus: string;
+  calibrated: boolean;
+  pingMs: number;
+  fps: number;
+  hitMarker: 'none' | 'normal' | 'precision';
+  damageFlash: boolean;
+  flashbangActive: boolean;
+  spectator: boolean;
+}
+
+export interface MatchSummaryPayload3D {
+  config: MatchLaunchConfig;
+  outcome: 'win' | 'loss' | 'draw';
+  duration_seconds: number;
+  kills: number;
+  deaths: number;
+  shots_fired: number;
+  shots_hit: number;
+  precision_hits: number;
+  damage_dealt: number;
+  reloads_completed: number;
+  waves_cleared: number;
+  boss_defeated: boolean;
+  mission_stars: number;
+  ar_mode: ArModeType;
+  opponents: Array<{ id: string; username: string; kills: number; deaths: number; team: string }>;
+}
+
+export class ThreeAREngine {
+  private canvas: HTMLCanvasElement;
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private config: MatchLaunchConfig;
+  private settings: GameSettings;
+  private onHudUpdate: (hud: HudSnapshot3D) => void;
+  private onMatchComplete: (summary: MatchSummaryPayload3D) => void;
+
+  // 3D Weapon Rig & Companion
+  private weaponPivot = new THREE.Group();
+  private weaponMuzzleLocal = new THREE.Vector3(0.28, -0.22, -0.95);
+  private muzzleLight = new THREE.PointLight(0x00f0ff, 0, 5);
+  private companionMesh = new THREE.Group();
+  private decoyMesh: THREE.Group | null = null;
+  private fallbackGrid: THREE.Group | null = null;
+
+  private running = false;
+  private rafId = 0;
+  private lastFrameMs = 0;
+  private startTimeMs = 0;
+  private lastHudPushMs = 0;
+  private fpsCounter = 60;
+
+  // AR Tracking & Calibration
+  private cameraActive = false;
+  private arMode: ArModeType = 'estimated_vision';
+  private coverFrame: CoverFrame | null = null;
+  private calibrated = false;
+  private baseYaw: number | null = null;
+  private basePitch: number | null = null;
+  private targetYaw = 0;
+  private targetPitch = 0;
+  private dragYaw = 0;
+  private dragPitch = 0;
+  private isDragging = false;
+  private lastTouchX = 0;
+  private lastTouchY = 0;
+
+  // Player Combat State
+  private hp = 100;
+  private maxHp = 100;
+  private shield = 60;
+  private maxShield = 60;
+  private lastDamagedAt = 0;
+  private damageFlashUntil = 0;
+  private hitMarkerUntil = 0;
+  private hitMarkerPrecision = false;
+  private flashbangUntil = 0;
+  private activeSlot: 'primary' | 'secondary' = 'primary';
+  private ammoMap: Record<'primary' | 'secondary', number> = { primary: 30, secondary: 15 };
+  private reloading = false;
+  private reloadStartMs = 0;
+  private reloadDurationMs = 1400;
+  private lastFireMs = 0;
+  private recoil = 0;
+  private isFiringHeld = false;
+
+  // Equipment & Cooldowns
+  private abilityReadyAt: Record<string, number> = {};
+  private abilityCharges: Record<string, number> = {};
+  private tempShieldUntil = 0;
+  private scannerUntil = 0;
+  private decoyUntil = 0;
+  private companionNextShot = 0;
+
+  // Match Progression
+  private kills = 0;
+  private deaths = 0;
+  private shotsFired = 0;
+  private shotsHit = 0;
+  private precisionHits = 0;
+  private damageDealt = 0;
+  private reloadsCompleted = 0;
+  private wave = 1;
+  private scoreAlpha = 0;
+  private scoreOmega = 0;
+  private defenseCoreHp = 0;
+  private defenseCoreMaxHp = 0;
+  private bossDefeated = false;
+  private timeLimitSec = 180;
+  private killFeed: string[] = [];
+
+  private entities: Entity3D[] = [];
+  private bolts: Bolt3D[] = [];
+  private debris: Debris3D[] = [];
+  private nextNetSyncMs = 0;
+  private raycaster = new THREE.Raycaster();
+
+  private unsubSensor: (() => void) | null = null;
+  private unsubCover: (() => void) | null = null;
+  private unsubNet: (() => void) | null = null;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    config: MatchLaunchConfig,
+    onHudUpdate: (hud: HudSnapshot3D) => void,
+    onMatchComplete: (summary: MatchSummaryPayload3D) => void
+  ) {
+    this.canvas = canvas;
+    this.config = config;
+    this.settings = backend.getSettings();
+    this.onHudUpdate = onHudUpdate;
+    this.onMatchComplete = onMatchComplete;
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      alpha: true,
+      antialias: this.settings.graphics !== 'low',
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.setPixelRatio(this.settings.graphics === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, 1.75));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.2;
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 120);
+    this.scene.add(this.camera);
+
+    // Three-point tactical lighting for realistic metallic drones & weapons
+    this.scene.add(new THREE.AmbientLight(0xb8d4f5, 1.1));
+    const sun = new THREE.DirectionalLight(0xffffff, 2.0);
+    sun.position.set(4, 8, 5);
+    this.scene.add(sun);
+    const rim = new THREE.DirectionalLight(0x00f0ff, 1.35);
+    rim.position.set(-5, -2, -4);
+    this.scene.add(rim);
+
+    // Attach 3D first-person weapon rig & muzzle light to camera
+    this.camera.add(this.weaponPivot);
+    this.muzzleLight.position.set(0.25, -0.18, -1.1);
+    this.camera.add(this.muzzleLight);
+
+    const prof = backend.getProfile();
+    this.maxHp = 100 + ((prof?.armor_level || 1) - 1) * 14;
+    this.maxShield = 60 + ((prof?.shield_level || 1) - 1) * 12 + (prof?.character_id === 'aegis_titan' ? 15 : 0);
+    this.hp = this.maxHp;
+    this.shield = this.maxShield;
+
+    const loadout = backend.getActiveLoadout();
+    this.ammoMap.primary = backend.getWeaponStats(loadout.primary).ammoCapacity;
+    this.ammoMap.secondary = backend.getWeaponStats(loadout.secondary).ammoCapacity;
+
+    for (const eq of EQUIPMENT) {
+      this.abilityCharges[eq.id] = eq.maxChargesPerMatch;
+    }
+
+    if (config.mission) {
+      this.timeLimitSec = config.mission.timeLimitSec;
+      if (config.mission.defenseCoreHp) {
+        this.defenseCoreHp = config.mission.defenseCoreHp;
+        this.defenseCoreMaxHp = config.mission.defenseCoreHp;
+      }
+    } else if (config.customRules) {
+      this.timeLimitSec = config.customRules.timeLimitSec;
+    } else if (config.mode === 'drone_survival' || config.mode === 'solo') {
+      this.timeLimitSec = 600;
+    } else if (config.mode === 'training_ground') {
+      this.timeLimitSec = 300;
+    }
+
+    this.rebuildFirstPersonWeapon();
+    this.buildCompanionDrone();
+  }
+
+  private getActiveWeaponId(): WeaponId {
+    const lo = backend.getActiveLoadout();
+    return this.activeSlot === 'primary' ? lo.primary : lo.secondary;
+  }
+
+  private rebuildFirstPersonWeapon(): void {
+    while (this.weaponPivot.children.length > 0) {
+      this.weaponPivot.remove(this.weaponPivot.children[0]);
+    }
+    if (this.config.spectator) return;
+
+    const wId = this.getActiveWeaponId();
+    const custom = backend.getWeaponCustomization(wId);
+    const { group, muzzlePos } = buildWeapon3D(wId, custom, true);
+    const leftSign = this.settings.leftHanded ? -1 : 1;
+    group.scale.setScalar(0.55);
+    group.position.set(leftSign * 0.27, -0.27, -0.58);
+    group.rotation.set(0.04, leftSign * 0.08, 0);
+    this.weaponPivot.add(group);
+    this.weaponMuzzleLocal.set(leftSign * 0.24, -0.2, -0.85 + muzzlePos.z * 0.35);
+    this.muzzleLight.color = new THREE.Color(custom.energyColor || getWeaponById(wId).beamColor);
+  }
+
+  private buildCompanionDrone(): void {
+    const prof = backend.getProfile();
+    const comp = COMPANIONS.find((c) => c.id === (prof?.active_companion || 'scout_orb')) || COMPANIONS[0];
+    const { group } = buildDrone3D('scout_drone', comp.color, false);
+    group.scale.setScalar(0.24);
+    this.companionMesh = group;
+    this.scene.add(this.companionMesh);
+  }
+
+  private buildNonArFallbackRoom(): void {
+    if (this.fallbackGrid) return;
+    const g = new THREE.Group();
+    const floor = new THREE.GridHelper(40, 40, 0x00f0ff, 0x102542);
+    floor.position.y = -2.2;
+    g.add(floor);
+    const ceiling = new THREE.GridHelper(40, 24, 0xa855f7, 0x0e1a36);
+    ceiling.position.y = 6.5;
+    g.add(ceiling);
+    this.fallbackGrid = g;
+    this.scene.add(g);
+    this.renderer.setClearColor(0x050a18, 1);
+  }
+
+  async start(): Promise<void> {
+    this.running = true;
+    this.startTimeMs = performance.now();
+    this.lastFrameMs = this.startTimeMs;
+    this.resize();
+    window.addEventListener('resize', this.resize);
+    this.bindTouchAiming();
+
+    const caps = nativeBridge.getDeviceCapabilities();
+    const camStarted = await nativeBridge.startCamera(this.settings.cameraQuality);
+    this.cameraActive = camStarted;
+    this.arMode = camStarted ? caps.recommendedArMode : 'practice_fallback';
+    if (!camStarted) {
+      this.buildNonArFallbackRoom();
+    }
+
+    this.unsubSensor = nativeBridge.onSensor((s) => {
+      if (this.baseYaw === null) {
+        this.baseYaw = s.yaw;
+        this.basePitch = s.pitch;
+        this.calibrated = true;
+      }
+      const sens = this.settings.cameraSensitivity;
+      const dyaw = -this.normalizeDeg(s.yaw - this.baseYaw) * (Math.PI / 180) * sens;
+      const dpitch = (s.pitch - (this.basePitch || 0)) * (Math.PI / 180) * 0.75 * sens;
+      this.targetYaw = Math.max(-1.65, Math.min(1.65, dyaw + this.dragYaw));
+      this.targetPitch = Math.max(-0.75, Math.min(0.75, dpitch + this.dragPitch));
+    });
+
+    this.unsubCover = nativeBridge.onCoverFrame((frame) => {
+      this.coverFrame = frame;
+    });
+
+    this.unsubNet = multiplayerSync.onCombatEvent((ev) => this.handleNetEvent(ev));
+
+    this.initializeEntities();
+    soundEngine.startAmbientPulse();
+    this.pushHud(performance.now());
+    this.rafId = requestAnimationFrame(this.loop);
+  }
+
+  stop(aborted = false): void {
+    if (!this.running) return;
+    this.running = false;
+    cancelAnimationFrame(this.rafId);
+    window.removeEventListener('resize', this.resize);
+    this.unbindTouchAiming();
+    this.unsubSensor?.();
+    this.unsubCover?.();
+    this.unsubNet?.();
+    soundEngine.stopAmbientPulse();
+    nativeBridge.stopCamera();
+    this.renderer.dispose();
+    if (aborted) return;
+  }
+
+  calibrateRoom(): void {
+    this.baseYaw = null;
+    this.basePitch = null;
+    this.dragYaw = 0;
+    this.dragPitch = 0;
+    this.targetYaw = 0;
+    this.targetPitch = 0;
+    this.calibrated = true;
+    soundEngine.playUiClick();
+    nativeBridge.triggerHaptic('ui', this.settings.hapticsEnabled);
+  }
+
+  private resize = (): void => {
+    const rect = this.canvas.getBoundingClientRect();
+    const w = Math.max(240, rect.width);
+    const h = Math.max(240, rect.height);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  };
+
+  private bindTouchAiming(): void {
+    this.canvas.addEventListener('pointerdown', this.onDown);
+    this.canvas.addEventListener('pointermove', this.onMove);
+    this.canvas.addEventListener('pointerup', this.onUp);
+    this.canvas.addEventListener('pointercancel', this.onUp);
+  }
+
+  private unbindTouchAiming(): void {
+    this.canvas.removeEventListener('pointerdown', this.onDown);
+    this.canvas.removeEventListener('pointermove', this.onMove);
+    this.canvas.removeEventListener('pointerup', this.onUp);
+    this.canvas.removeEventListener('pointercancel', this.onUp);
+  }
+
+  private onDown = (e: PointerEvent): void => {
+    this.isDragging = true;
+    this.lastTouchX = e.clientX;
+    this.lastTouchY = e.clientY;
+  };
+  private onMove = (e: PointerEvent): void => {
+    if (!this.isDragging) return;
+    const dx = e.clientX - this.lastTouchX;
+    const dy = e.clientY - this.lastTouchY;
+    this.lastTouchX = e.clientX;
+    this.lastTouchY = e.clientY;
+    const sens = 0.0042 * this.settings.aimSensitivity;
+    this.dragYaw = Math.max(-1.6, Math.min(1.6, this.dragYaw - dx * sens));
+    this.dragPitch = Math.max(-0.7, Math.min(0.7, this.dragPitch - dy * sens));
+    this.targetYaw = this.dragYaw;
+    this.targetPitch = this.dragPitch;
+  };
+  private onUp = (): void => {
+    this.isDragging = false;
+  };
+
+  private normalizeDeg(a: number): number {
+    let x = a;
+    while (x > 180) x -= 360;
+    while (x < -180) x += 360;
+    return x;
+  }
+
+  // -------------------- PUBLIC HUD CONTROLS --------------------
+
+  setFiringHeld(held: boolean): void {
+    if (this.config.spectator) return;
+    this.isFiringHeld = held;
+    if (held) this.tryFire(performance.now());
+  }
+
+  triggerReload(): void {
+    if (this.config.spectator || this.reloading) return;
+    const stats = backend.getWeaponStats(this.getActiveWeaponId());
+    if (this.ammoMap[this.activeSlot] >= stats.ammoCapacity) return;
+    this.reloading = true;
+    this.reloadStartMs = performance.now();
+    this.reloadDurationMs = stats.reloadMs;
+    soundEngine.playReload();
+    nativeBridge.triggerHaptic('ui', this.settings.hapticsEnabled);
+  }
+
+  swapWeapon(): void {
+    if (this.config.spectator) return;
+    this.reloading = false;
+    this.activeSlot = this.activeSlot === 'primary' ? 'secondary' : 'primary';
+    this.rebuildFirstPersonWeapon();
+    soundEngine.playUiClick();
+    nativeBridge.triggerHaptic('ui', this.settings.hapticsEnabled);
+  }
+
+  triggerAbility(id: AbilityId): void {
+    if (this.config.spectator) return;
+    const now = performance.now();
+    if ((this.abilityReadyAt[id] || 0) > now) return;
+    if ((this.abilityCharges[id] || 0) <= 0) return;
+    const def = EQUIPMENT.find((e) => e.id === id);
+    if (!def) return;
+
+    this.abilityReadyAt[id] = now + def.cooldownSec * 1000;
+    this.abilityCharges[id] -= 1;
+    soundEngine.playAbility();
+    nativeBridge.triggerHaptic('hit', this.settings.hapticsEnabled);
+
+    switch (id) {
+      case 'energy_grenade':
+        this.killFeed = ['💥 Plasma Energy Grenade detonated!', ...this.killFeed].slice(0, 4);
+        for (const e of [...this.entities]) {
+          if (e.team === 'alpha') continue;
+          this.spawnExplosion3D(e.mesh.position, 0xff6b35, 14);
+          this.damageEntity(e, 120, false, now);
+        }
+        break;
+      case 'flashbang':
+        this.flashbangUntil = now + 260;
+        this.killFeed = ['✨ Photon Flashbang blinded hostiles!', ...this.killFeed].slice(0, 4);
+        for (const e of this.entities) {
+          if (e.team !== 'alpha') e.stunUntil = now + def.durationSec * 1000;
+        }
+        break;
+      case 'emp_pulse':
+        this.killFeed = ['⚡ EMP Pulse stripped all shields!', ...this.killFeed].slice(0, 4);
+        for (const e of this.entities) {
+          if (e.team !== 'alpha') {
+            e.shield = 0;
+            if (e.shieldMesh) e.shieldMesh.visible = false;
+            e.stunUntil = now + def.durationSec * 1000;
+          }
+        }
+        break;
+      case 'shield_device':
+        this.tempShieldUntil = now + def.durationSec * 1000;
+        this.shield = Math.min(this.maxShield, this.shield + 45);
+        this.killFeed = ['🛡️ Aegis Shield Device activated', ...this.killFeed].slice(0, 4);
+        break;
+      case 'repair_module':
+        this.hp = Math.min(this.maxHp, this.hp + 48);
+        this.shield = Math.min(this.maxShield, this.shield + 30);
+        this.killFeed = ['💚 Repair Module restored +48 HP', ...this.killFeed].slice(0, 4);
+        break;
+      case 'tactical_scanner':
+        this.scannerUntil = now + def.durationSec * 1000;
+        this.killFeed = ['📡 Tactical AR Scanner active (+25% DMG)', ...this.killFeed].slice(0, 4);
+        break;
+      case 'drone_disruptor':
+        this.killFeed = ['🧲 Drone Disruptor slowed targets by 65%', ...this.killFeed].slice(0, 4);
+        for (const e of this.entities) {
+          if (e.team !== 'alpha') e.slowUntil = now + def.durationSec * 1000;
+        }
+        break;
+      case 'decoy_device':
+        this.decoyUntil = now + def.durationSec * 1000;
+        if (this.decoyMesh) this.scene.remove(this.decoyMesh);
+        this.decoyMesh = buildDrone3D('virtual_opponent', '#ec4899', false).group;
+        this.decoyMesh.position.set(2.5, -0.3, -7);
+        this.scene.add(this.decoyMesh);
+        this.killFeed = ['👤 Hologram Decoy deployed', ...this.killFeed].slice(0, 4);
+        break;
+    }
+  }
+
+  finishEarly(): void {
+    const outcome =
+      this.config.mode === 'training_ground' || this.config.mode === 'solo' || this.config.mode === 'drone_survival'
+        ? this.kills >= 5
+          ? 'win'
+          : 'draw'
+        : 'loss';
+    this.finishMatch(outcome);
+  }
+
+  // -------------------- SPAWNING & MODE LOGIC --------------------
+
+  private initializeEntities(): void {
+    if (this.config.mode === 'boss_hunt' || this.config.mission?.bossId) {
+      this.spawnBoss(this.config.bossId || this.config.mission?.bossId || 'omega_sentinel');
+      this.spawnEnemy('scout_drone');
+      this.spawnEnemy('scout_drone');
+      return;
+    }
+    if (this.config.mode === 'training_ground') {
+      for (let i = 0; i < 4; i++) this.spawnEnemy('practice_target');
+      if (this.config.practiceBots) this.spawnEnemy('striker_drone');
+      return;
+    }
+    if (this.config.mode === 'mission' && this.config.mission) {
+      const n = Math.min(4, this.config.mission.targetKills);
+      for (let i = 0; i < n; i++) {
+        this.spawnEnemy(this.config.mission.enemyTypes[i % this.config.mission.enemyTypes.length]);
+      }
+      return;
+    }
+    if (this.config.mode === 'solo' || this.config.mode === 'drone_survival' || this.config.mode === 'daily_challenge' || this.config.mode === 'special_event') {
+      this.spawnWave(1);
+      return;
+    }
+
+    // Multiplayer modes (FFA, 2v2, 4v4, 6v6, Ranked, Casual, Private)
+    const room = this.config.room;
+    const myId = backend.getProfile()?.id;
+    const ops = room?.participants.filter((p) => p.user_id !== myId && p.team !== 'spectator') || [];
+    if (ops.length > 0) {
+      for (const op of ops) {
+        const isFriendly = op.team === 'alpha' && this.config.mode !== 'ffa';
+        this.spawnEnemy('virtual_opponent', {
+          id: op.user_id,
+          name: op.username,
+          team: isFriendly ? 'alpha' : 'omega',
+          isRemote: !op.is_bot,
+        });
+      }
+    } else {
+      for (let i = 0; i < 4; i++) this.spawnEnemy('virtual_opponent');
+    }
+  }
+
+  private spawnWave(waveNum: number): void {
+    this.wave = waveNum;
+    this.killFeed = [`🛸 WAVE ${waveNum} — 3D DRONES DEPLOYED`, ...this.killFeed].slice(0, 4);
+    if (waveNum % 4 === 0) {
+      const bosses: Array<'omega_sentinel' | 'plasma_leviathan' | 'cyber_valkyrie'> = [
+        'omega_sentinel',
+        'plasma_leviathan',
+        'cyber_valkyrie',
+      ];
+      this.spawnBoss(bosses[(waveNum / 4 - 1) % bosses.length]);
+    }
+    const pool: EnemyType[] = ['scout_drone', 'striker_drone'];
+    if (waveNum >= 2) pool.push('heavy_shield_drone');
+    if (waveNum >= 3) pool.push('emp_disruptor', 'stealth_assassin');
+    const count = Math.min(6, 2 + waveNum);
+    for (let i = 0; i < count; i++) {
+      this.spawnEnemy(pool[Math.floor(Math.random() * pool.length)]);
+    }
+  }
+
+  private spawnBoss(bossKey: 'omega_sentinel' | 'plasma_leviathan' | 'cyber_valkyrie'): void {
+    const def = BOSS_DEFINITIONS[bossKey];
+    const typeMap: Record<typeof bossKey, EnemyType> = {
+      omega_sentinel: 'boss_omega',
+      plasma_leviathan: 'boss_leviathan',
+      cyber_valkyrie: 'boss_valkyrie',
+    };
+    const built = buildDrone3D(typeMap[bossKey], def.color, true);
+    const pos = new THREE.Vector3(0, 0.5, -13);
+    built.group.position.copy(pos);
+    this.scene.add(built.group);
+
+    this.entities.push({
+      id: `boss_${bossKey}_${Date.now()}`,
+      name: def.name,
+      type: typeMap[bossKey],
+      team: 'enemy',
+      mesh: built.group,
+      coreMesh: built.coreMesh,
+      shieldMesh: built.shieldMesh,
+      ringMesh: built.ringMesh,
+      anchorPos: pos.clone(),
+      velocity: new THREE.Vector3(bossKey === 'cyber_valkyrie' ? 2.4 : 1.3, 0.45, 0),
+      hp: def.maxHp,
+      maxHp: def.maxHp,
+      shield: def.maxShield,
+      maxShield: def.maxShield,
+      hitRadius: 2.1,
+      color: def.color,
+      isBoss: true,
+      bossPhase: 1,
+      stunUntil: 0,
+      slowUntil: 0,
+      nextShotAt: performance.now() + 1800,
+      hitFlashUntil: 0,
+    });
+  }
+
+  private spawnEnemy(
+    type: EnemyType,
+    override?: { id?: string; name?: string; team?: 'alpha' | 'omega' | 'enemy'; isRemote?: boolean }
+  ): void {
+    const palette = COLORBLIND_PALETTES[this.settings.colorblindMode];
+    const specs: Record<EnemyType, { name: string; hp: number; shield: number; speed: number; color: string; radius: number }> = {
+      practice_target: { name: 'Holo Target 3D', hp: 55, shield: 0, speed: 1.0, color: '#00f0ff', radius: 1.05 },
+      scout_drone: { name: 'Scout Drone', hp: 70, shield: 20, speed: 1.7, color: '#38bdf8', radius: 1.0 },
+      striker_drone: { name: 'Striker Drone', hp: 100, shield: 40, speed: 2.0, color: palette.enemy, radius: 1.1 },
+      heavy_shield_drone: { name: 'Heavy Shield Drone', hp: 165, shield: 120, speed: 0.95, color: '#f97316', radius: 1.35 },
+      emp_disruptor: { name: 'EMP Disruptor', hp: 115, shield: 65, speed: 1.85, color: '#a855f7', radius: 1.1 },
+      stealth_assassin: { name: 'Stealth Assassin', hp: 95, shield: 30, speed: 2.5, color: '#ec4899', radius: 1.0 },
+      virtual_opponent: { name: `Unit-${Math.floor(10 + Math.random() * 89)}`, hp: 115, shield: 55, speed: 1.65, color: override?.team === 'alpha' ? palette.friendly : palette.enemy, radius: 1.15 },
+      boss_omega: { name: 'Omega Sentinel', hp: 950, shield: 380, speed: 1.4, color: '#ff2e63', radius: 2.1 },
+      boss_leviathan: { name: 'Plasma Leviathan', hp: 1300, shield: 520, speed: 1.1, color: '#f97316', radius: 2.2 },
+      boss_valkyrie: { name: 'Cyber Valkyrie', hp: 1100, shield: 450, speed: 2.2, color: '#a855f7', radius: 2.0 },
+    };
+
+    const s = specs[type];
+    const built = buildDrone3D(type, s.color, false);
+    const angle = (Math.random() - 0.5) * 1.45;
+    const dist = 8.5 + Math.random() * 6.5;
+    const pos = new THREE.Vector3(Math.sin(angle) * dist, (Math.random() - 0.5) * 3.0 + 0.3, -Math.cos(angle) * dist);
+    built.group.position.copy(pos);
+    this.scene.add(built.group);
+
+    this.entities.push({
+      id: override?.id || `e3d_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: override?.name || s.name,
+      type,
+      team: override?.team || 'enemy',
+      mesh: built.group,
+      coreMesh: built.coreMesh,
+      shieldMesh: built.shieldMesh,
+      ringMesh: built.ringMesh,
+      anchorPos: pos.clone(),
+      velocity: new THREE.Vector3((Math.random() > 0.5 ? 1 : -1) * s.speed, (Math.random() - 0.5) * 0.7, 0),
+      hp: s.hp,
+      maxHp: s.hp,
+      shield: s.shield,
+      maxShield: s.shield,
+      hitRadius: s.radius,
+      color: s.color,
+      stunUntil: 0,
+      slowUntil: 0,
+      nextShotAt: performance.now() + 1400 + Math.random() * 1800,
+      hitFlashUntil: 0,
+      isRemotePlayer: override?.isRemote,
+    });
+  }
+
+  // -------------------- 3D FIRING & RAYCAST HIT DETECTION --------------------
+
+  private tryFire(now: number): void {
+    if (this.reloading) return;
+    const wId = this.getActiveWeaponId();
+    const def = getWeaponById(wId);
+    const stats = backend.getWeaponStats(wId);
+    const custom = backend.getWeaponCustomization(wId);
+    if (now - this.lastFireMs < stats.fireRateMs) return;
+
+    if (this.ammoMap[this.activeSlot] <= 0) {
+      this.triggerReload();
+      return;
+    }
+
+    this.lastFireMs = now;
+    this.ammoMap[this.activeSlot] -= 1;
+    this.shotsFired += 1;
+    this.recoil = 1;
+    this.muzzleLight.intensity = 6;
+
+    soundEngine.playWeaponFire(def.soundType);
+    nativeBridge.triggerHaptic(def.soundType === 'cannon' || def.soundType === 'shotgun' ? 'heavy_fire' : 'fire', this.settings.hapticsEnabled);
+
+    const beamHex = custom.energyColor || def.beamColor;
+    const muzzleWorld = this.weaponMuzzleLocal.clone().applyMatrix4(this.camera.matrixWorld);
+    let hitAny = false;
+
+    for (let p = 0; p < def.pellets; p++) {
+      const ndc = new THREE.Vector2(
+        (Math.random() - 0.5) * def.spread * 2,
+        (Math.random() - 0.5) * def.spread * 2
+      );
+      this.raycaster.setFromCamera(ndc, this.camera);
+      const rayDir = this.raycaster.ray.direction.clone().normalize();
+
+      // Spawn glowing 3D laser bolt projectile
+      const boltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(beamHex) });
+      const boltGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.9, 6);
+      boltGeo.rotateX(Math.PI / 2);
+      const bolt = new THREE.Mesh(boltGeo, boltMat);
+      bolt.position.copy(muzzleWorld);
+      bolt.lookAt(muzzleWorld.clone().add(rayDir));
+      this.scene.add(bolt);
+      this.bolts.push({ mesh: bolt, vel: rayDir.clone().multiplyScalar(54), expiresAt: now + 380 });
+
+      // 3D sphere & core ray intersection check (nearest target first)
+      const enemies = this.entities
+        .filter((e) => e.team !== 'alpha')
+        .sort((a, b) => a.mesh.position.distanceTo(this.camera.position) - b.mesh.position.distanceTo(this.camera.position));
+
+      for (const e of enemies) {
+        const distToRay = this.raycaster.ray.distanceToPoint(e.mesh.position);
+        if (distToRay <= e.hitRadius) {
+          const coreWorld = new THREE.Vector3();
+          e.coreMesh.getWorldPosition(coreWorld);
+          const isPrecision = this.raycaster.ray.distanceToPoint(coreWorld) <= e.hitRadius * 0.42;
+          const scanMult = now < this.scannerUntil ? 1.25 : 1;
+          const dmg = Math.round(stats.damage * (isPrecision ? stats.precisionMultiplier : 1) * scanMult);
+
+          hitAny = true;
+          this.damageEntity(e, dmg, isPrecision, now);
+          this.spawnExplosion3D(e.mesh.position, isPrecision ? 0xfacc15 : new THREE.Color(beamHex).getHex(), 8);
+          break;
+        }
+      }
+    }
+
+    if (hitAny) this.shotsHit += 1;
+    if (this.ammoMap[this.activeSlot] <= 0) this.triggerReload();
+  }
+
+  private damageEntity(e: Entity3D, dmg: number, isPrecision: boolean, now: number): void {
+    this.damageDealt += dmg;
+    e.hitFlashUntil = now + 130;
+    this.hitMarkerUntil = now + 180;
+    this.hitMarkerPrecision = isPrecision;
+    if (isPrecision) this.precisionHits += 1;
+
+    soundEngine.playHit(isPrecision);
+    nativeBridge.triggerHaptic('hit', this.settings.hapticsEnabled);
+
+    let rem = dmg;
+    if (e.shield > 0) {
+      const abs = Math.min(e.shield, rem);
+      e.shield -= abs;
+      rem -= abs;
+      if (e.shield <= 0 && e.shieldMesh) e.shieldMesh.visible = false;
+    }
+    e.hp = Math.max(0, e.hp - rem);
+
+    // Broadcast multiplayer drone/player damage sync
+    const prof = backend.getProfile();
+    if (this.config.room && prof) {
+      multiplayerSync.broadcast({
+        type: 'hit',
+        senderId: prof.id,
+        senderName: prof.username,
+        payload: { targetId: e.id, damage: dmg, hpAfter: e.hp, shieldAfter: e.shield },
+        ts: Date.now(),
+      });
+    }
+
+    // Boss 3-Phase Logic
+    if (e.isBoss && e.hp > 0) {
+      const pct = e.hp / e.maxHp;
+      if (pct <= 0.66 && (e.bossPhase || 1) === 1) {
+        e.bossPhase = 2;
+        e.shield = Math.round(e.maxShield * 0.65);
+        if (e.shieldMesh) e.shieldMesh.visible = true;
+        this.killFeed = [`👑 ${e.name} entered PHASE 2!`, ...this.killFeed].slice(0, 4);
+        this.spawnEnemy('striker_drone');
+      } else if (pct <= 0.33 && (e.bossPhase || 1) === 2) {
+        e.bossPhase = 3;
+        e.shield = Math.round(e.maxShield * 0.85);
+        if (e.shieldMesh) e.shieldMesh.visible = true;
+        e.velocity.multiplyScalar(1.35);
+        this.killFeed = [`🔥 ${e.name} entered FINAL PHASE 3!`, ...this.killFeed].slice(0, 4);
+        this.spawnEnemy('emp_disruptor');
+      }
+    }
+
+    if (e.hp <= 0) {
+      this.handleEliminated(e);
+    }
+  }
+
+  private handleEliminated(e: Entity3D): void {
+    this.kills += 1;
+    this.scoreAlpha += 1;
+    soundEngine.playKill();
+    nativeBridge.triggerHaptic('kill', this.settings.hapticsEnabled);
+    this.spawnExplosion3D(e.mesh.position, new THREE.Color(e.color).getHex(), this.settings.graphics === 'low' ? 12 : 24);
+    this.killFeed = [`⚡ Neutralized ${e.name}`, ...this.killFeed].slice(0, 4);
+
+    if (e.isBoss) this.bossDefeated = true;
+    this.scene.remove(e.mesh);
+    this.entities = this.entities.filter((x) => x.id !== e.id);
+
+    if (this.config.mode === 'boss_hunt' && e.isBoss) {
+      setTimeout(() => this.finishMatch('win'), 750);
+      return;
+    }
+    if (this.config.mode === 'mission' && this.config.mission) {
+      const m = this.config.mission;
+      const acc = this.shotsFired > 0 ? (this.shotsHit / this.shotsFired) * 100 : 100;
+      const killsOk = m.bossId ? this.bossDefeated : this.kills >= m.targetKills;
+      const reloadOk = !m.requiredReloads || this.reloadsCompleted >= m.requiredReloads;
+      if (killsOk && reloadOk) {
+        setTimeout(() => this.finishMatch(!m.minAccuracy || acc >= m.minAccuracy ? 'win' : 'loss'), 700);
+        return;
+      }
+      if (!m.bossId) {
+        this.spawnEnemy(m.enemyTypes[Math.floor(Math.random() * m.enemyTypes.length)]);
+      }
+      return;
+    }
+    if (this.config.mode === 'training_ground') {
+      this.spawnEnemy(e.type);
+      return;
+    }
+    if (this.config.mode === 'solo' || this.config.mode === 'drone_survival' || this.config.mode === 'daily_challenge' || this.config.mode === 'special_event') {
+      if (this.entities.length === 0) this.spawnWave(this.wave + 1);
+      return;
+    }
+
+    const limit = this.config.customRules?.scoreLimit || 15;
+    if (this.scoreAlpha >= limit) {
+      setTimeout(() => this.finishMatch('win'), 600);
+      return;
+    }
+    setTimeout(() => {
+      if (this.running) this.spawnEnemy('virtual_opponent');
+    }, 1700);
+  }
+
+  private spawnExplosion3D(origin: THREE.Vector3, colorHex: number, count: number): void {
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+    const geo = new THREE.OctahedronGeometry(0.11);
+    const now = performance.now();
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.copy(origin);
+      this.scene.add(m);
+      this.debris.push({
+        mesh: m,
+        vel: new THREE.Vector3((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9),
+        expiresAt: now + 480 + Math.random() * 220,
+      });
+    }
+  }
+
+  private applyPlayerDamage(rawDmg: number, attacker: string): void {
+    if (this.config.spectator) return;
+    const now = performance.now();
+    if (now < this.decoyUntil && Math.random() < 0.72) return;
+    const dmg = now < this.tempShieldUntil ? Math.round(rawDmg * 0.3) : rawDmg;
+    this.lastDamagedAt = now;
+    this.damageFlashUntil = now + 220;
+    soundEngine.playDamage();
+    nativeBridge.triggerHaptic('damage', this.settings.hapticsEnabled);
+
+    let rem = dmg;
+    if (this.shield > 0) {
+      const abs = Math.min(this.shield, rem);
+      this.shield -= abs;
+      rem -= abs;
+    }
+    this.hp = Math.max(0, this.hp - rem);
+
+    if (this.hp <= 0) {
+      this.deaths += 1;
+      this.scoreOmega += 1;
+      this.killFeed = [`💥 ${attacker} downed you`, ...this.killFeed].slice(0, 4);
+      if (this.config.mode === 'solo' || this.config.mode === 'drone_survival' || this.config.mode === 'boss_hunt' || this.config.mode === 'mission') {
+        this.finishMatch('loss');
+      } else {
+        this.hp = this.maxHp;
+        this.shield = this.maxShield;
+        if (this.scoreOmega >= (this.config.customRules?.scoreLimit || 15)) {
+          this.finishMatch('loss');
+        }
+      }
+    }
+  }
+
+  private handleNetEvent(ev: NetCombatEvent): void {
+    const myId = backend.getProfile()?.id;
+    if (!myId || ev.senderId === myId) return;
+    if (ev.type === 'hit' && ev.payload.targetId === myId) {
+      this.applyPlayerDamage(Number(ev.payload.damage || 15), ev.senderName);
+    } else if (ev.type === 'hit') {
+      const ent = this.entities.find((x) => x.id === ev.payload.targetId);
+      if (ent) {
+        ent.hp = Math.max(0, Number(ev.payload.hpAfter ?? ent.hp));
+        ent.shield = Math.max(0, Number(ev.payload.shieldAfter ?? ent.shield));
+        if (ent.hp <= 0) this.handleEliminated(ent);
+      }
+    }
+  }
+
+  // -------------------- RENDER LOOP --------------------
+
+  private loop = (now: number): void => {
+    if (!this.running) return;
+    this.rafId = requestAnimationFrame(this.loop);
+
+    const minDelta = this.settings.fpsLimit === 30 || this.settings.batterySaver ? 31 : 14;
+    const dtMs = now - this.lastFrameMs;
+    if (dtMs < minDelta) return;
+
+    this.lastFrameMs = now;
+    const dt = Math.min(0.05, dtMs / 1000);
+    this.fpsCounter = Math.round(this.fpsCounter * 0.85 + (1000 / Math.max(1, dtMs)) * 0.15);
+
+    this.update(dt, now);
+    this.renderer.render(this.scene, this.camera);
+
+    if (now - this.lastHudPushMs > 90) {
+      this.lastHudPushMs = now;
+      this.pushHud(now);
+    }
+  };
+
+  private update(dt: number, now: number): void {
+    const elapsed = (now - this.startTimeMs) / 1000;
+    if (elapsed >= this.timeLimitSec) {
+      this.finishMatch(this.scoreAlpha > this.scoreOmega ? 'win' : this.scoreAlpha === this.scoreOmega ? 'draw' : 'loss');
+      return;
+    }
+
+    // Smooth camera rotation from sensors + touch
+    this.camera.rotation.order = 'YXZ';
+    this.camera.rotation.y += (this.targetYaw - this.camera.rotation.y) * Math.min(1, dt * 14);
+    this.camera.rotation.x += (this.targetPitch - this.camera.rotation.x) * Math.min(1, dt * 14);
+
+    if (this.isFiringHeld) this.tryFire(now);
+
+    // Reload animation & completion
+    if (this.reloading) {
+      const prog = Math.min(1, (now - this.reloadStartMs) / Math.max(1, this.reloadDurationMs));
+      this.weaponPivot.rotation.x = -Math.sin(prog * Math.PI) * 0.65;
+      if (prog >= 1) {
+        this.ammoMap[this.activeSlot] = backend.getWeaponStats(this.getActiveWeaponId()).ammoCapacity;
+        this.reloading = false;
+        this.reloadsCompleted += 1;
+        this.weaponPivot.rotation.x = 0;
+      }
+    } else {
+      this.recoil = Math.max(0, this.recoil - dt * 7);
+      this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 45);
+      this.weaponPivot.position.z = this.recoil * 0.08;
+      this.weaponPivot.rotation.x = this.recoil * 0.12 + Math.sin(now * 0.003) * 0.01;
+    }
+
+    // Remove expired decoy
+    if (this.decoyMesh && now > this.decoyUntil) {
+      this.scene.remove(this.decoyMesh);
+      this.decoyMesh = null;
+    }
+
+    // Shield regen & orbiting 3D companion drone
+    const prof = backend.getProfile();
+    const comp = COMPANIONS.find((c) => c.id === (prof?.active_companion || 'scout_orb')) || COMPANIONS[0];
+    if (now - this.lastDamagedAt > 3500 && this.shield < this.maxShield) {
+      this.shield = Math.min(this.maxShield, this.shield + (7 + comp.shieldRegenBonus * 2) * dt);
+    }
+
+    this.companionMesh.position.set(
+      Math.cos(now * 0.002) * 2.2 - 1.4,
+      0.85 + Math.sin(now * 0.003) * 0.25,
+      -4.5
+    );
+    this.companionMesh.rotation.y = now * 0.002;
+
+    if (!this.config.spectator && now >= this.companionNextShot && this.entities.length > 0) {
+      const target = this.entities.find((e) => e.team !== 'alpha');
+      if (target) {
+        this.companionNextShot = now + comp.fireIntervalMs;
+        this.damageEntity(target, comp.damagePerShot, false, now);
+      }
+    }
+
+    // Animate 3D Drones & Bosses
+    for (const e of this.entities) {
+      if (e.ringMesh) e.ringMesh.rotation.z += dt * 2.2;
+      if (e.shieldMesh) e.shieldMesh.rotation.y += dt * 1.1;
+
+      if (now < e.stunUntil) continue;
+      const spdMult = now < e.slowUntil ? 0.35 : 1;
+
+      e.mesh.position.x += e.velocity.x * dt * spdMult;
+      e.mesh.position.y += e.velocity.y * dt * spdMult;
+      if (Math.abs(e.mesh.position.x) > 7.5) e.velocity.x *= -1;
+      if (e.mesh.position.y > 3.2 || e.mesh.position.y < -1.5) e.velocity.y *= -1;
+      e.mesh.lookAt(this.camera.position);
+
+      if (e.type !== 'practice_target' && !e.isRemotePlayer && now >= e.nextShotAt) {
+        e.nextShotAt = now + (e.isBoss ? 1450 : 2100) + Math.random() * 1400;
+        const dir = this.camera.position.clone().sub(e.mesh.position).normalize();
+        const bMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(e.color) });
+        const bGeo = new THREE.SphereGeometry(e.isBoss ? 0.16 : 0.09, 8, 8);
+        const bm = new THREE.Mesh(bGeo, bMat);
+        bm.position.copy(e.mesh.position);
+        this.scene.add(bm);
+        this.bolts.push({ mesh: bm, vel: dir.multiplyScalar(22), expiresAt: now + 750 });
+
+        if (this.defenseCoreMaxHp > 0 && Math.random() < 0.45) {
+          this.defenseCoreHp = Math.max(0, this.defenseCoreHp - (e.isBoss ? 24 : 14));
+          if (this.defenseCoreHp <= 0) {
+            this.finishMatch('loss');
+            return;
+          }
+        } else {
+          this.applyPlayerDamage(e.isBoss ? 18 : e.type === 'heavy_shield_drone' ? 14 : 9, e.name);
+        }
+      }
+    }
+
+    // Move 3D Bolts & Debris
+    this.bolts = this.bolts.filter((b) => {
+      if (now > b.expiresAt) {
+        this.scene.remove(b.mesh);
+        return false;
+      }
+      b.mesh.position.addScaledVector(b.vel, dt);
+      return true;
+    });
+
+    this.debris = this.debris.filter((d) => {
+      if (now > d.expiresAt) {
+        this.scene.remove(d.mesh);
+        return false;
+      }
+      d.mesh.position.addScaledVector(d.vel, dt);
+      d.mesh.rotation.x += dt * 6;
+      d.mesh.rotation.y += dt * 5;
+      return true;
+    });
+
+    // Multiplayer sync tick
+    if (this.config.room && prof && now >= this.nextNetSyncMs) {
+      this.nextNetSyncMs = now + 120;
+      multiplayerSync.broadcast({
+        type: 'state',
+        senderId: prof.id,
+        senderName: prof.username,
+        payload: { yaw: this.camera.rotation.y, pitch: this.camera.rotation.x, hp: Math.round(this.hp), shield: Math.round(this.shield) },
+        ts: Date.now(),
+      });
+    }
+  }
+
+  private pushHud(now: number): void {
+    const wId = this.getActiveWeaponId();
+    const def = getWeaponById(wId);
+    const stats = backend.getWeaponStats(wId);
+    const remaining = Math.max(0, Math.ceil(this.timeLimitSec - (now - this.startTimeMs) / 1000));
+    const acc = this.shotsFired > 0 ? Math.round((this.shotsHit / this.shotsFired) * 100) : 100;
+    const boss = this.entities.find((e) => e.isBoss);
+
+    const cooldowns: Record<string, number> = {};
+    for (const eq of EQUIPMENT) {
+      cooldowns[eq.id] = Math.max(0, Math.ceil(((this.abilityReadyAt[eq.id] || 0) - now) / 1000));
+    }
+
+    const effects: string[] = [];
+    if (now < this.tempShieldUntil) effects.push('🛡️ SHIELD');
+    if (now < this.scannerUntil) effects.push('📡 SCANNER');
+    if (now < this.decoyUntil) effects.push('👤 DECOY');
+
+    let objectiveBanner = this.config.title;
+    if (this.config.mission) {
+      const m = this.config.mission;
+      objectiveBanner = m.bossId ? m.objectiveText : `${m.objectiveText} (${this.kills}/${m.targetKills})`;
+    } else if (this.config.mode === 'solo' || this.config.mode === 'drone_survival') {
+      objectiveBanner = `WAVE ${this.wave} • ${this.entities.length} 3D DRONES ACTIVE`;
+    } else if (this.config.room) {
+      objectiveBanner = `${this.config.room.game_mode.toUpperCase()} • ALPHA ${this.scoreAlpha} - ${this.scoreOmega} OMEGA`;
+    }
+
+    const arModeLabel =
+      this.arMode === 'arcore_depth'
+        ? '3D ARCore + Depth'
+        : this.arMode === 'arcore_planes'
+        ? '3D ARCore Planes'
+        : this.arMode === 'estimated_vision'
+        ? '3D CameraX AR'
+        : '3D Practice Arena';
+
+    const coverStatus =
+      this.arMode === 'practice_fallback'
+        ? 'No Camera Fallback'
+        : this.coverFrame && this.coverFrame.centerCoverType !== 'clear'
+        ? `Est. Cover: ${this.coverFrame.centerCoverType.replace(/_/g, ' ')}`
+        : 'Room Clear';
+
+    this.onHudUpdate({
+      hp: Math.round(this.hp),
+      maxHp: this.maxHp,
+      shield: Math.round(this.shield),
+      maxShield: this.maxShield,
+      ammo: this.ammoMap[this.activeSlot],
+      maxAmmo: stats.ammoCapacity,
+      reloading: this.reloading,
+      reloadProgress: this.reloading ? Math.min(1, (now - this.reloadStartMs) / Math.max(1, this.reloadDurationMs)) : 0,
+      weaponName: def.name,
+      weaponId: wId,
+      activeSlot: this.activeSlot,
+      kills: this.kills,
+      deaths: this.deaths,
+      accuracy: acc,
+      timeRemainingSec: remaining,
+      objectiveBanner,
+      wave: this.wave,
+      scoreAlpha: this.scoreAlpha,
+      scoreOmega: this.scoreOmega,
+      defenseCoreHp: this.defenseCoreMaxHp > 0 ? Math.round(this.defenseCoreHp) : undefined,
+      defenseCoreMaxHp: this.defenseCoreMaxHp > 0 ? this.defenseCoreMaxHp : undefined,
+      bossName: boss?.name,
+      bossHpPct: boss ? Math.round((boss.hp / boss.maxHp) * 100) : undefined,
+      bossShieldPct: boss && boss.maxShield > 0 ? Math.round((boss.shield / boss.maxShield) * 100) : undefined,
+      bossPhase: boss?.bossPhase,
+      abilityCooldowns: cooldowns as Record<AbilityId, number>,
+      abilityCharges: { ...this.abilityCharges } as Record<AbilityId, number>,
+      activeEffects: effects,
+      killFeed: this.killFeed,
+      arModeLabel,
+      coverStatus,
+      calibrated: this.calibrated,
+      pingMs: multiplayerSync.getPingMs(),
+      fps: this.fpsCounter,
+      hitMarker: now < this.hitMarkerUntil ? (this.hitMarkerPrecision ? 'precision' : 'normal') : 'none',
+      damageFlash: now < this.damageFlashUntil,
+      flashbangActive: now < this.flashbangUntil,
+      spectator: Boolean(this.config.spectator),
+    });
+  }
+
+  private finishMatch(outcome: 'win' | 'loss' | 'draw'): void {
+    if (!this.running) return;
+    this.stop(true);
+    const durationSec = Math.max(1, Math.round((performance.now() - this.startTimeMs) / 1000));
+    const acc = this.shotsFired > 0 ? (this.shotsHit / this.shotsFired) * 100 : 0;
+    let stars = 0;
+    if (outcome === 'win') {
+      stars = 1;
+      if (acc >= 45 && this.hp >= this.maxHp * 0.4) stars = 2;
+      if (acc >= 62 && this.hp >= this.maxHp * 0.7) stars = 3;
+    }
+
+    this.onMatchComplete({
+      config: this.config,
+      outcome,
+      duration_seconds: durationSec,
+      kills: this.kills,
+      deaths: this.deaths,
+      shots_fired: this.shotsFired,
+      shots_hit: this.shotsHit,
+      precision_hits: this.precisionHits,
+      damage_dealt: this.damageDealt,
+      reloads_completed: this.reloadsCompleted,
+      waves_cleared: this.config.mode === 'solo' || this.config.mode === 'drone_survival' ? Math.max(0, this.wave - 1) : 0,
+      boss_defeated: this.bossDefeated,
+      mission_stars: stars,
+      ar_mode: this.arMode,
+      opponents:
+        this.config.room?.participants
+          .filter((p) => p.user_id !== backend.getProfile()?.id)
+          .map((p) => ({ id: p.user_id, username: p.username, kills: Math.floor(Math.random() * 6), deaths: Math.floor(Math.random() * 6), team: p.team })) || [],
+    });
+  }
+}

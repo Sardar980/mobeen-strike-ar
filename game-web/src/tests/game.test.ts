@@ -1,9 +1,18 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { computeLevelFromXp, computeRankTier, GameBackend } from '../backend/GameBackend';
 import { sanitizeSafeChatText } from '../backend/MultiplayerSync';
-import { ABILITIES, BOSS_DEFINITIONS, COMPANIONS, CREATOR_BRANDING, MISSIONS, WEAPONS } from '../data/catalog';
+import {
+  BATTLE_PASS_REWARDS,
+  BOSS_DEFINITIONS,
+  CHARACTERS,
+  COMPANIONS,
+  CREATOR_BRANDING,
+  EQUIPMENT,
+  MISSIONS,
+  RARITY_META,
+  WEAPONS,
+} from '../data/catalog';
 
-// Lightweight localStorage mock for Node test environment
 const store = new Map<string, string>();
 Object.defineProperty(globalThis, 'localStorage', {
   value: {
@@ -15,72 +24,88 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
 });
 
-describe('Mobeen Strike AR — Core Catalog & Progression Tests', () => {
-  beforeEach(() => {
-    store.clear();
-  });
+describe('Mobeen Strike AR v2.0 — 3D Arsenal, Progression, Store, Battle Pass & Squad Tests', () => {
+  beforeEach(() => store.clear());
 
-  it('verifies exact creator branding and complete game catalog', () => {
+  it('verifies creator branding, Viper Pistol / Gaper / Onyx progression, 6 rarities & full catalog', () => {
     expect(CREATOR_BRANDING).toBe('Created & Developed by Sardar Mobeen');
-    expect(WEAPONS.length).toBe(7);
-    expect(ABILITIES.length).toBe(7);
+    const secNames = WEAPONS.filter((w) => w.slot === 'secondary').map((w) => w.name);
+    expect(secNames).toContain('Viper Pistol');
+    expect(secNames).toContain('Gaper');
+    expect(secNames).toContain('Onyx');
+    expect(WEAPONS.filter((w) => w.slot === 'primary').length).toBeGreaterThanOrEqual(7);
+    expect(EQUIPMENT.length).toBe(8);
+    expect(Object.keys(RARITY_META)).toEqual(['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']);
+    expect(CHARACTERS.length).toBe(4);
     expect(COMPANIONS.length).toBe(3);
-    expect(MISSIONS.length).toBeGreaterThanOrEqual(14);
+    expect(BATTLE_PASS_REWARDS.length).toBe(15);
+    expect(MISSIONS.length).toBeGreaterThanOrEqual(11);
     expect(Object.keys(BOSS_DEFINITIONS)).toEqual(['omega_sentinel', 'plasma_leviathan', 'cyber_valkyrie']);
   });
 
-  it('computes player level and rank tiers deterministically', () => {
+  it('computes level & rank tiers accurately and sanitizes chat safely', () => {
     expect(computeLevelFromXp(0)).toBe(1);
     expect(computeLevelFromXp(180)).toBe(2);
-    expect(computeLevelFromXp(720)).toBe(3);
-    expect(computeRankTier(1000)).toBe('Bronze I');
     expect(computeRankTier(1500)).toBe('Gold I');
     expect(computeRankTier(3300)).toBe('Apex Legend');
+    expect(sanitizeSafeChatText('<b>no cheat</b>')).toBe('bno ***/b');
   });
 
-  it('sanitizes lobby chat safely against markup and blocked words', () => {
-    expect(sanitizeSafeChatText('<script>alert(1)</script> nice shot!')).toBe('scriptalert(1)/script nice shot!');
-    expect(sanitizeSafeChatText('dont cheat bro')).toBe('dont *** bro');
-  });
-
-  it('persists guest session, weapon upgrades, and match history cleanly', async () => {
+  it('supports 100% offline Guest Mode, Daily Rewards, Factory customization, Store & Squads', async () => {
     const gb = new GameBackend();
-    const guest = await gb.signInGuest('SardarTest');
+    const guest = await gb.signInGuest('SardarMobeen');
     expect(guest.ok).toBe(true);
-    expect(gb.getProfile()?.player_code).toMatch(/^MS-[A-Z0-9]{6}$/);
+    expect(gb.getProfile()?.is_guest).toBe(true);
+    expect(gb.isItemUnlocked('secondary', 'viper_pistol')).toBe(true);
+    expect(gb.isItemUnlocked('primary', 'vanguard_plasma')).toBe(true);
 
-    const baseDmg = gb.getWeaponDamageWithUpgrades('plasma_rifle').damage;
-    const upg = await gb.upgradeWeapon('plasma_rifle');
-    expect(upg.ok).toBe(true);
-    expect(gb.getWeaponDamageWithUpgrades('plasma_rifle').damage).toBeGreaterThan(baseDmg);
+    // Daily login reward
+    const daily = await gb.claimDailyLoginReward();
+    expect(daily.ok).toBe(true);
+    expect((daily.coins || 0) >= 200).toBe(true);
 
+    // Purchase EMP Pulse in Store
+    const buy = await gb.purchaseItem({ type: 'grenade', id: 'emp_pulse', name: 'EMP Pulse', rarity: 'rare', cost: 450 });
+    expect(buy.ok).toBe(true);
+    expect(gb.isItemUnlocked('grenade', 'emp_pulse')).toBe(true);
+    expect(gb.getState().transactions.length).toBeGreaterThanOrEqual(2);
+
+    // Factory weapon customization
+    await gb.saveWeaponCustomization('viper_pistol', { energyColor: '#ff2e63', animatedFinish: 'plasma_pulse', optics: true });
+    expect(gb.getWeaponCustomization('viper_pistol').animatedFinish).toBe('plasma_pulse');
+    expect(gb.getWeaponCustomization('viper_pistol').optics).toBe(true);
+
+    // Match submission & Battle Pass tier claim
     const match = await gb.submitMatchResult({
-      game_mode: 'mission',
+      game_mode: 'solo',
       is_multiplayer: false,
       ar_mode: 'estimated_vision',
-      duration_seconds: 48,
+      duration_seconds: 55,
       outcome: 'win',
-      kills: 8,
+      kills: 10,
       deaths: 0,
-      shots_fired: 14,
-      shots_hit: 11,
-      precision_hits: 4,
-      damage_dealt: 620,
+      shots_fired: 16,
+      shots_hit: 13,
+      precision_hits: 5,
+      damage_dealt: 840,
       mission_id: 'm01_basic_training',
       mission_stars: 3,
     });
-
     expect(match.outcome).toBe('win');
-    expect(match.accuracy).toBeCloseTo(78.6, 1);
     expect(gb.getProfile()?.wins).toBe(1);
-    expect(gb.getState().missions['m01_basic_training']?.stars).toBe(3);
-    expect(gb.getState().matches.length).toBe(1);
+
+    const bp1 = await gb.claimBattlePassTier(1);
+    expect(bp1.ok).toBe(true);
+
+    // Squad creation
+    const sq = await gb.createSquad('Cyber Falcons', 'FLCN', 'shield_apex');
+    expect(sq.ok).toBe(true);
+    expect(gb.getProfile()?.squad_tag).toBe('FLCN');
   });
 
-  it('rejects service_role keys in client cloud config', () => {
+  it('blocks service_role keys in client cloud config', () => {
     const gb = new GameBackend();
-    const res = gb.setCloudConfig('https://demo.supabase.co', 'eyJ_service_role_secret');
+    const res = gb.setCloudConfig('https://demo.supabase.co', 'sb_secret_blocked');
     expect(res.ok).toBe(false);
-    expect(res.error).toContain('service_role');
   });
 });

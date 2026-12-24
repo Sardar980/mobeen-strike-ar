@@ -1,86 +1,40 @@
-# Backend & Authentication Setup Guide — Mobeen Strike AR
+# Backend, Live Deployment & Google OAuth Configuration — Mobeen Strike AR v2.0
 
 **Created & Developed by Sardar Mobeen**
 
-Mobeen Strike AR uses a **free-tier-conscious Supabase architecture** (PostgreSQL + Row Level Security + Auth + Realtime + Edge Functions).
+---
 
-> **Important Security Rule:** Never embed `service_role` keys or private OAuth client secrets inside the Android APK or `game-web/` code. Only the public **Project URL** and **Publishable / Anon Key** belong in the client app.
+## Live Supabase Backend Status (Deployed on Existing Free-Tier Project)
+
+- **Supabase Project:** `Sardar980's Project` (`https://ecuzkxkprmjhkesczccp.supabase.co`)
+- **Zero-Collision Namespace:** All Mobeen Strike AR tables use the `msar_*` prefix (`msar_profiles`, `msar_squads`, `msar_squad_members`, `msar_squad_messages`, `msar_inventory`, `msar_transactions`, `msar_friendships`, `msar_blocked_players`, `msar_reports`, `msar_notifications`, `msar_rooms`, `msar_room_participants`, `msar_room_invites`, `msar_lobby_messages`, `msar_matches`, `msar_match_participants`, `msar_mission_progress`, `msar_battle_pass_claims`, `msar_reward_history`, `msar_world_leaderboard`, `msar_squad_leaderboard`). Pre-existing project tables (`profiles`, `favorites`, `search_history`) remain completely untouched.
+- **Live Edge Functions Deployed (`ACTIVE`):**
+  1. `msar-validate-match` — Server-authoritative match validation, anti-cheat rate/damage checks, duplicate-reward `client_match_nonce` rejection, Battle Pass & Squad XP crediting.
+  2. `msar-room-action` — Private room code lookup, SHA-256 room password check, spectator & player capacity enforcement, rematch voting.
+  3. `msar-delete-account` — Scoped deletion of the authenticated user's `msar_*` profile & cascaded records.
+- **Security:** Only the public Supabase URL and Publishable Key (`sb_publishable_...`) are referenced in the client. Zero `service_role` or OAuth secrets exist in the APK or repository.
 
 ---
 
-## Why No Paid Subscription Was Created Automatically
-The existing `Mobeen Digital Solutions` Supabase organization is on the Free Tier (maximum 2 active projects), and both slots are already in use by existing projects (`Pak Wattan LMS` and `Sardar980's Project`). To protect your existing projects and avoid creating paid subscriptions, all database migrations and Edge Functions are provided cleanly in [`supabase/`](../supabase/) ready to deploy to any free-tier Supabase project.
+## Google / Gmail OAuth & Android Signing Fingerprint Setup
 
----
+The existing Supabase project already has **Google OAuth enabled** (`client_id: 247860939881-dinag8qno82qdpbstvvtkfu9on756tf7.apps.googleusercontent.com`) and **Email/Password Auth enabled**.
 
-## Step 1: Create or Select a Free-Tier Supabase Project
-1. Open [Supabase Dashboard](https://supabase.com/dashboard) and create a project (e.g., `mobeen-strike-ar`).
-2. Copy your **Project URL** (`https://<project-ref>.supabase.co`) and **Publishable / Anon Key** from **Project Settings → API**.
-
----
-
-## Step 2: Apply the Database Schema & RLS Migration
-Using Supabase CLI (or by pasting the file into the Supabase SQL Editor):
-```bash
-supabase link --project-ref <your-project-ref>
-supabase db push
+To ensure Android deep-link return works cleanly on every Android 12–16 device, verify these entries in **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**:
+```text
+com.sardarmobeen.mobeenstrikear://auth/callback
+https://mobeen-strike-ar.vercel.app
+https://mobeen-strike-ar.vercel.app/**
 ```
-Migration file: [`supabase/migrations/202612240001_initial_schema.sql`](../supabase/migrations/202612240001_initial_schema.sql)
 
-This creates:
-- `profiles`, `player_inventory`, `friendships`, `blocked_players`, `player_reports`
-- `multiplayer_rooms`, `room_participants`, `room_invites`, `lobby_messages`
-- `matches`, `match_participants`, `mission_progress`, `challenge_progress`, `reward_history`
-- `global_leaderboard` view (`security_invoker = true`)
-- Strict Row-Level Security (RLS) policies on every table using `(select auth.uid())` and explicit `TO authenticated` grants
-- Auto-profile creation trigger assigning unique `MS-XXXXXX` Player IDs and starter weapons
+### Preserved Android Release Signing Identity (`com.sardarmobeen.mobeenstrikear`)
+If you add an Android OAuth client in Google Cloud Console, use the preserved release keystore fingerprints:
+- **Package Name:** `com.sardarmobeen.mobeenstrikear`
+- **SHA-1:** `0C:15:E4:90:6A:E8:FF:FA:31:70:10:7D:3F:2E:05:23:F6:68:6C:38`
+- **SHA-256:** `85:E6:9A:0C:39:9B:E5:89:90:31:EC:A5:AD:E9:FA:D8:17:9F:0D:47:C5:BE:93:54:1D:1A:57:9F:50:C1:39:87`
 
 ---
 
-## Step 3: Deploy the 3 Server-Authoritative Edge Functions
-```bash
-supabase functions deploy validate-match
-supabase functions deploy room-action
-supabase functions deploy delete-account
-```
-- `validate-match`: Validates kill rate, fire rate, damage-per-hit anti-cheat bounds, calculates authoritative XP/coins/rank, updates profile stats, mission stars, and reward history.
-- `room-action`: Verifies private room codes & SHA-256 room passwords, enforces max player/spectator limits, and coordinates rematch voting.
-- `delete-account`: Permanently deletes the authenticated user and cascades all personal data.
-
----
-
-## Step 4: Configure Google OAuth & Anonymous Guest Auth
-1. In **Google Cloud Console → APIs & Services → Credentials**, create an **OAuth 2.0 Web Client ID**.
-2. Add your Supabase callback URI as an **Authorized Redirect URI**:
-   ```text
-   https://<your-project-ref>.supabase.co/auth/v1/callback
-   ```
-3. In **Supabase Dashboard → Authentication → Providers → Google**:
-   - Enable Google provider.
-   - Paste your Google **Client ID** and **Client Secret**.
-4. In **Supabase Dashboard → Authentication → URL Configuration**:
-   - Add **Redirect URL**:
-     ```text
-     com.sardarmobeen.mobeenstrikear://auth/callback
-     ```
-5. In **Supabase Dashboard → Authentication → Providers**:
-   - Enable **Email** sign-up/sign-in.
-   - Enable **Anonymous Sign-Ins** (allows Guest Mode players to sync online and later upgrade to permanent Email/Google accounts without losing progress).
-
----
-
-## Step 5: Connect the Android App (Two Options)
-
-### Option A — Runtime Setup (No Rebuild Needed)
-Open **Mobeen Strike AR → Auth Screen → Cloud Setup** (or **Settings → Supabase Cloud Backend**) and enter:
-- **Supabase Project URL**: `https://<your-project-ref>.supabase.co`
-- **Supabase Publishable / Anon Key**: `sb_publishable_...` (or legacy `anon` JWT)
-
-### Option B — Bake Public Config at APK Build Time
-Add to `android/local.properties` (never committed to Git):
-```properties
-sdk.dir=/path/to/android-sdk
-SUPABASE_URL=https://<your-project-ref>.supabase.co
-SUPABASE_ANON_KEY=your_publishable_or_anon_key
-```
-Then rebuild with `gradle assembleRelease`.
+## Offline Guest Mode & Automatic Progress Merge
+- Guest Mode operates **100% offline** with zero network calls (Solo 3D AR, Drone Survival, Boss Hunt, Army, Factory, Store, Battle Pass, and Local Squads all work offline).
+- When a Guest player later signs in with **Google/Gmail** or **Email/Password**, `GameBackend.hydrateFromCloudUser()` automatically merges their offline Guest Coins, XP, Weapons, and Missions into their cloud `msar_profiles` & `msar_inventory` records without losing progress.

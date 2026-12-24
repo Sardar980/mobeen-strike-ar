@@ -1,4 +1,4 @@
-// Mobeen Strike AR — Core Domain Types
+// Mobeen Strike AR — Complete 3D AR Game Domain Types
 // Created & Developed by Sardar Mobeen
 
 export type GraphicsPreset = 'low' | 'medium' | 'high';
@@ -7,6 +7,7 @@ export type CameraQuality = 'low' | 'medium' | 'high';
 export type ColorblindMode = 'default' | 'protanopia' | 'deuteranopia' | 'tritanopia';
 export type LanguageCode = 'en' | 'ur' | 'ar' | 'es';
 export type CrosshairStyle = 'cyber_dot' | 'tactical_cross' | 'ring_pulse' | 'chevron';
+export type RarityTier = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic';
 
 export type ArModeType =
   | 'arcore_depth'
@@ -55,32 +56,51 @@ export interface CoverFrame {
   zones: CoverZone[];
 }
 
-export type WeaponId =
-  | 'energy_pistol'
-  | 'plasma_rifle'
-  | 'laser_smg'
-  | 'energy_shotgun'
-  | 'precision_blaster'
-  | 'heavy_cannon'
-  | 'dual_blasters';
+export type WeaponSlotCategory = 'primary' | 'secondary';
 
-export type AbilityId =
+export type WeaponId =
+  // Secondary weapons (preserving exact requested Viper Pistol, Gaper, Onyx progression)
+  | 'viper_pistol'
+  | 'gaper'
+  | 'onyx'
+  | 'phantom_9'
+  | 'solaris_sidearm'
+  | 'mythic_eclipse'
+  // Primary futuristic laser-tag weapons
+  | 'vanguard_plasma'
+  | 'hyperion_smg'
+  | 'nova_scatter'
+  | 'spectre_precision'
+  | 'titan_cannon'
+  | 'gemini_dual'
+  | 'helios_carbine';
+
+export type TacticalId =
+  | 'shield_device'
+  | 'decoy_device'
+  | 'repair_module'
+  | 'tactical_scanner'
+  | 'drone_disruptor';
+
+export type GrenadeId =
   | 'energy_grenade'
-  | 'emp_device'
-  | 'temp_shield'
-  | 'healing_pulse'
-  | 'speed_boost'
-  | 'drone_scanner'
-  | 'hologram_decoy';
+  | 'flashbang'
+  | 'emp_pulse';
+
+export type AbilityId = TacticalId | GrenadeId;
 
 export type CompanionId = 'scout_orb' | 'aegis_drone' | 'striker_wasp';
+export type CharacterId = 'vanguard_ops' | 'ghost_recon' | 'aegis_titan' | 'valkyrie_prime';
 
 export interface WeaponDefinition {
   id: WeaponId;
   name: string;
-  category: 'Sidearm' | 'Assault' | 'SMG' | 'Close Quarters' | 'Marksman' | 'Heavy' | 'Akimbo';
+  slot: WeaponSlotCategory;
+  category: string;
+  rarity: RarityTier;
   description: string;
   damage: number;
+  accuracyStat: number; // 0..100 display stat
   fireRateMs: number;
   ammoCapacity: number;
   reloadMs: number;
@@ -89,19 +109,24 @@ export interface WeaponDefinition {
   spread: number;
   precisionMultiplier: number;
   beamColor: string;
+  bodyColor: string;
   accentColor: string;
   unlockLevel: number;
   unlockCost: number;
   soundType: 'pistol' | 'rifle' | 'smg' | 'shotgun' | 'sniper' | 'cannon' | 'dual';
+  modelShape: 'pistol' | 'heavy_pistol' | 'rifle' | 'smg' | 'shotgun' | 'sniper' | 'cannon' | 'dual';
 }
 
-export interface AbilityDefinition {
+export interface EquipmentDefinition {
   id: AbilityId;
   name: string;
+  kind: 'tactical' | 'grenade';
+  rarity: RarityTier;
   icon: string;
   description: string;
   cooldownSec: number;
   durationSec: number;
+  maxChargesPerMatch: number;
   unlockCost: number;
   color: string;
 }
@@ -110,6 +135,7 @@ export interface CompanionDefinition {
   id: CompanionId;
   name: string;
   role: string;
+  rarity: RarityTier;
   description: string;
   damagePerShot: number;
   fireIntervalMs: number;
@@ -118,18 +144,53 @@ export interface CompanionDefinition {
   color: string;
 }
 
+export interface CharacterDefinition {
+  id: CharacterId;
+  name: string;
+  callsign: string;
+  rarity: RarityTier;
+  description: string;
+  primaryColor: string;
+  visorColor: string;
+  unlockCost: number;
+  bonusText: string;
+}
+
+export interface LoadoutPreset {
+  name: string;
+  primary: WeaponId;
+  secondary: WeaponId;
+  tactical: TacticalId;
+  grenade: GrenadeId;
+  character: CharacterId;
+}
+
+export interface WeaponCustomization {
+  skinId: string;
+  primaryColor: string;
+  energyColor: string;
+  animatedFinish: 'none' | 'plasma_pulse' | 'holo_grid' | 'solar_flux';
+  optics?: boolean;
+  energyCore?: boolean;
+  coolingVent?: boolean;
+}
+
 export type GameModeId =
-  | 'tdm'
+  | 'solo'
   | 'ffa'
-  | 'private_friends'
+  | 'tdm'
   | '2v2'
-  | '3v3'
   | '4v4'
+  | '6v6'
+  | 'private_friends'
+  | 'ranked'
+  | 'casual'
   | 'drone_survival'
-  | 'boss_battle'
+  | 'boss_hunt'
   | 'mission'
-  | 'practice_range'
-  | 'tutorial';
+  | 'training_ground'
+  | 'daily_challenge'
+  | 'special_event';
 
 export type MissionCategory =
   | 'training'
@@ -141,6 +202,18 @@ export type MissionCategory =
   | 'survival'
   | 'timed'
   | 'boss';
+
+export type EnemyType =
+  | 'scout_drone'
+  | 'striker_drone'
+  | 'heavy_shield_drone'
+  | 'emp_disruptor'
+  | 'stealth_assassin'
+  | 'practice_target'
+  | 'virtual_opponent'
+  | 'boss_omega'
+  | 'boss_leviathan'
+  | 'boss_valkyrie';
 
 export interface MissionDefinition {
   id: string;
@@ -162,34 +235,51 @@ export interface MissionDefinition {
   coinReward: number;
 }
 
-export type EnemyType =
-  | 'scout_drone'
-  | 'striker_drone'
-  | 'heavy_shield_drone'
-  | 'emp_disruptor'
-  | 'stealth_assassin'
-  | 'practice_target'
-  | 'virtual_opponent'
-  | 'boss_omega'
-  | 'boss_leviathan'
-  | 'boss_valkyrie';
+export interface PrivacySettings {
+  profileVisibility: 'public' | 'friends' | 'private';
+  showOnline: boolean;
+  allowFriendRequests: boolean;
+  allowInvites: boolean;
+  showMatchHistory: boolean;
+  safePlayParentalLock: boolean;
+}
+
+export interface AlertSettings {
+  matchInvites: boolean;
+  friendRequests: boolean;
+  dailyRewards: boolean;
+  missionReminders: boolean;
+  squadAlerts: boolean;
+  events: boolean;
+}
 
 export interface PlayerProfile {
   id: string;
   player_code: string;
   username: string;
   display_name: string;
+  country_code: string;
   avatar_id: string;
   avatar_url?: string | null;
+  character_id: CharacterId;
   armor_skin: string;
+  drone_skin: string;
   title: string;
   badge: string;
+  squad_id?: string | null;
+  squad_name?: string | null;
+  squad_tag?: string | null;
   is_guest: boolean;
   email?: string | null;
   email_verified?: boolean;
+  google_linked?: boolean;
   level: number;
   xp: number;
   coins: number;
+  battle_pass_xp: number;
+  battle_pass_tier: number;
+  daily_login_streak: number;
+  last_daily_claim_date?: string | null;
   rank_points: number;
   rank_tier: string;
   wins: number;
@@ -208,21 +298,38 @@ export interface PlayerProfile {
   shield_level: number;
   active_companion: CompanionId;
   online_status: 'online' | 'in_match' | 'in_lobby' | 'offline';
-  privacy_allow_invites: boolean;
-  privacy_show_online: boolean;
+  privacy_settings: PrivacySettings;
+  alert_settings: AlertSettings;
 }
 
 export interface InventoryItemState {
-  item_type: 'weapon' | 'ability' | 'skin' | 'weapon_skin' | 'companion' | 'title' | 'badge' | 'attachment';
+  item_type: 'primary' | 'secondary' | 'tactical' | 'grenade' | 'skin' | 'weapon_skin' | 'drone_skin' | 'character' | 'companion' | 'title' | 'badge' | 'attachment';
   item_id: string;
+  rarity: RarityTier;
   upgrade_level: number;
-  attachments: {
-    optics?: boolean;
-    energyCore?: boolean;
-    coolingVent?: boolean;
-    skin?: string;
-  };
+  mastery_xp: number;
+  custom_config: Partial<WeaponCustomization>;
   equipped_slot?: string | null;
+}
+
+export interface StoreTransaction {
+  id: string;
+  item_id: string;
+  item_name: string;
+  category: string;
+  coins_spent: number;
+  coins_earned: number;
+  balance_after: number;
+  created_at: string;
+}
+
+export interface BattlePassReward {
+  tier: number;
+  title: string;
+  type: 'coins' | 'skin' | 'weapon' | 'title' | 'badge' | 'drone_skin';
+  value: string | number;
+  rarity: RarityTier;
+  icon: string;
 }
 
 export interface MissionProgressRecord {
@@ -238,6 +345,7 @@ export interface MatchRecord {
   id: string;
   game_mode: string;
   is_multiplayer: boolean;
+  is_ranked?: boolean;
   ar_mode: ArModeType;
   duration_seconds: number;
   outcome: 'win' | 'loss' | 'draw';
@@ -271,7 +379,7 @@ export interface RewardHistoryEntry {
 
 export interface ChallengeRecord {
   id: string;
-  type: 'daily' | 'weekly' | 'event' | 'achievement';
+  type: 'daily' | 'weekly' | 'event' | 'achievement' | 'collection';
   title: string;
   description: string;
   progress: number;
@@ -279,6 +387,29 @@ export interface ChallengeRecord {
   xpReward: number;
   coinReward: number;
   claimed: boolean;
+}
+
+export interface NotificationItem {
+  id: string;
+  category: 'match_invite' | 'friend_request' | 'squad_invite' | 'daily_reward' | 'event' | 'system';
+  title: string;
+  body: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface SquadInfo {
+  id: string;
+  name: string;
+  tag: string;
+  badge: string;
+  description: string;
+  leader_id: string;
+  total_xp: number;
+  total_wins: number;
+  total_matches: number;
+  member_count: number;
+  members?: Array<{ user_id: string; username: string; role: 'leader' | 'officer' | 'member'; level: number }>;
 }
 
 export interface GameSettings {
@@ -294,7 +425,10 @@ export interface GameSettings {
   crosshairColor: string;
   crosshairSize: number;
   cameraSensitivity: number;
+  aimSensitivity: number;
   leftHanded: boolean;
+  autoRotation: boolean;
+  hudOpacity: number;
   colorblindMode: ColorblindMode;
   language: LanguageCode;
   showCoverOverlay: boolean;
@@ -341,6 +475,7 @@ export interface MultiplayerRoom {
 export interface MatchLaunchConfig {
   mode: GameModeId;
   title: string;
+  isRanked?: boolean;
   mission?: MissionDefinition;
   bossId?: 'omega_sentinel' | 'plasma_leviathan' | 'cyber_valkyrie';
   room?: MultiplayerRoom;

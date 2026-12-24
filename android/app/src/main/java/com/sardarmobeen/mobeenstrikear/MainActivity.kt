@@ -26,6 +26,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -33,14 +34,8 @@ import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 
 /**
- * MainActivity — Mobeen Strike AR
+ * MainActivity — Mobeen Strike AR (v2.0 3D Edition)
  * Created & Developed by Sardar Mobeen
- *
- * Hosts:
- *  - Layer 1: Native CameraX PreviewView (live real-world camera feed)
- *  - Layer 2: Transparent hardware-accelerated WebView serving bundled HTML5/CSS3/TypeScript app
- *             via WebViewAssetLoader (https://appassets.androidplatform.net/assets/www/index.html)
- *  - Native ARCore capability probe, 3DoF sensor tracker, LAN Wi-Fi multiplayer relay, and OAuth Custom Tabs.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -54,10 +49,11 @@ class MainActivity : AppCompatActivity() {
 
     private var resumeCameraOnForeground = false
     private var lastCameraQuality = "medium"
+    private var webPageLoaded = false
+    private var pendingOAuthUrl: String? = null
 
     private val cameraPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            // Re-probe ARCore Depth capability once camera permission is granted
             arCoreController.probeCapabilities(forceRefresh = true)
             dispatchToJs(
                 "native:cameraPermission",
@@ -73,7 +69,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        enableImmersiveSystemBars()
+        enableEdgeToEdgeSafeArea()
 
         previewView = findViewById(R.id.cameraPreviewView)
         webView = findViewById(R.id.gameWebView)
@@ -113,8 +109,14 @@ class MainActivity : AppCompatActivity() {
         handleOAuthIntent(intent)
     }
 
-    private fun enableImmersiveSystemBars() {
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+    private fun enableEdgeToEdgeSafeArea() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val root = findViewById<View>(R.id.rootContainer)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
         val controller = WindowInsetsControllerCompat(window, window.decorView)
         controller.isAppearanceLightStatusBars = false
         controller.isAppearanceLightNavigationBars = false
@@ -132,7 +134,6 @@ class MainActivity : AppCompatActivity() {
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            databaseEnabled = true
             mediaPlaybackRequiresUserGesture = false
             allowFileAccess = false
             allowContentAccess = false
@@ -166,18 +167,23 @@ class MainActivity : AppCompatActivity() {
                 }
                 return false
             }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                super.onPageFinished(view, url)
+                webPageLoaded = true
+                pendingOAuthUrl?.let { pending ->
+                    pendingOAuthUrl = null
+                    deliverOAuthCallback(pending)
+                }
+            }
         }
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
-                runOnUiThread {
-                    request.deny() // Camera is handled natively by CameraX for higher performance
-                }
+                runOnUiThread { request.deny() }
             }
 
-            override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
-                return true
-            }
+            override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean = true
         }
 
         webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
@@ -197,9 +203,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun deliverOAuthCallback(callbackUrl: String) {
+        if (!webPageLoaded) {
+            pendingOAuthUrl = callbackUrl
+            return
+        }
         webView.postDelayed({
             dispatchToJs("native:oauthCallback", JSONObject().put("url", callbackUrl))
-        }, 350L)
+        }, 250L)
     }
 
     fun hasCameraPermission(): Boolean {

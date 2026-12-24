@@ -1,0 +1,656 @@
+// Mobeen Strike AR — Standing (6 Leaderboards), Squads, Friends, Profile & 5-Category Settings Screens
+// Created & Developed by Sardar Mobeen
+
+import { soundEngine } from '../audio/SoundEngine';
+import { backend } from '../backend/GameBackend';
+import { multiplayerSync } from '../backend/MultiplayerSync';
+import { AVATARS, getWeaponById, PLAYER_BADGES, PLAYER_TITLES } from '../data/catalog';
+import { nativeBridge } from '../native/NativeBridge';
+import type {
+  CameraQuality,
+  ColorblindMode,
+  CrosshairStyle,
+  FpsLimit,
+  GameModeId,
+  GraphicsPreset,
+  LanguageCode,
+  PlayerProfile,
+  SquadInfo,
+} from '../types/game';
+import {
+  bindCommonNav,
+  esc,
+  getAvatarEmoji,
+  renderBottomNav,
+  renderBrandFooter,
+  renderTopBar,
+  showToast,
+} from './helpers';
+import type { AppActions } from './LobbyAndPlayScreens';
+
+// ============================================================================
+// 1. STANDING — WORLD, FRIENDS, COUNTRY, SQUAD, WEEKLY & SEASONAL LEADERBOARDS
+// ============================================================================
+export function renderStandingScreen(root: HTMLElement, actions: AppActions): void {
+  let tab: 'world' | 'friends' | 'country' | 'squad' | 'weekly' | 'seasonal' = 'world';
+  let live = false;
+  let playerRows: Array<Record<string, unknown>> = [];
+  let squadRows: SquadInfo[] = [];
+
+  const load = async () => {
+    const [w, sq] = await Promise.all([backend.fetchWorldLeaderboard(), backend.fetchPublicSquads()]);
+    live = w.live;
+    playerRows = w.rows;
+    squadRows = sq;
+    draw();
+  };
+
+  const draw = () => {
+    const prof = backend.getProfile()!;
+    const friendIds = new Set(backend.getState().friends.filter((f) => f.status === 'accepted').map((f) => f.user_id));
+
+    const filtered =
+      tab === 'friends'
+        ? playerRows.filter((r) => r.id === prof.id || friendIds.has(String(r.id)))
+        : tab === 'country'
+        ? playerRows.filter((r) => String(r.country_code || 'PK') === prof.country_code)
+        : playerRows;
+
+    root.innerHTML = `
+      <div class="screen">
+        ${renderTopBar('Standing & Leaderboards')}
+        <div class="scroll-body">
+          <div class="card" style="padding:10px 12px;">
+            <div class="row-between">
+              <span class="pill ${live ? 'pill-emerald' : 'pill-gold'}">${live ? '☁️ Live Cloud Rankings' : '📱 Local Player Data (Sign in for Live World Rankings)'}</span>
+              <span class="pill">${esc(prof.rank_tier)} • ${prof.rank_points} RP</span>
+            </div>
+          </div>
+
+          <div class="tabs">
+            <button class="tab ${tab === 'world' ? 'active' : ''}" data-lt="world">World</button>
+            <button class="tab ${tab === 'friends' ? 'active' : ''}" data-lt="friends">Friends</button>
+            <button class="tab ${tab === 'country' ? 'active' : ''}" data-lt="country">Country (${esc(prof.country_code)})</button>
+            <button class="tab ${tab === 'squad' ? 'active' : ''}" data-lt="squad">Squads</button>
+            <button class="tab ${tab === 'weekly' ? 'active' : ''}" data-lt="weekly">Weekly</button>
+            <button class="tab ${tab === 'seasonal' ? 'active' : ''}" data-lt="seasonal">Season 1</button>
+          </div>
+
+          <div class="card">
+            ${
+              tab === 'squad'
+                ? squadRows.length > 0
+                  ? squadRows
+                      .map(
+                        (s, i) => `
+                    <div class="row-between" style="padding:8px 0;border-bottom:1px solid rgba(148,163,184,0.12);">
+                      <div><span class="pill pill-gold">#${i + 1}</span> <b style="margin-left:6px;">[${esc(s.tag)}] ${esc(s.name)}</b><div style="font-size:10px;color:#94a3b8;">Members: ${s.member_count} • Wins: ${s.total_wins}</div></div>
+                      <b style="color:#00f0ff;">${s.total_xp} XP</b>
+                    </div>
+                  `
+                      )
+                      .join('')
+                  : `<div class="empty-state">No squads ranked yet. Create a Squad in the Squads hub!</div>`
+                : filtered.length > 0
+                ? filtered
+                    .map(
+                      (r, i) => `
+                  <div class="row-between" style="padding:8px 0;border-bottom:1px solid rgba(148,163,184,0.12);">
+                    <div class="row">
+                      <span class="pill ${i === 0 ? 'pill-gold' : ''}">#${i + 1}</span>
+                      <span style="font-size:18px;">${getAvatarEmoji(String(r.avatar_id || 'cyber_striker'))}</span>
+                      <div>
+                        <div style="font-weight:800;">${esc(r.display_name || r.username)} ${r.squad_tag ? `<span style="color:#facc15;font-size:11px;">[${esc(r.squad_tag)}]</span>` : ''}</div>
+                        <div style="font-size:10px;color:#94a3b8;">${esc(r.rank_tier)} • LV ${r.level} • ${r.wins}W • ${r.accuracy}% ACC • ${esc(r.country_code || 'PK')}</div>
+                      </div>
+                    </div>
+                    <b style="color:#00f0ff;">${r.rank_points} RP</b>
+                  </div>
+                `
+                    )
+                    .join('')
+                : `<div class="empty-state">No players in this ranking filter yet.</div>`
+            }
+          </div>
+          ${renderBrandFooter()}
+        </div>
+        ${renderBottomNav('lobby')}
+      </div>
+    `;
+    bindCommonNav(root, actions.navigate);
+    root.querySelectorAll<HTMLElement>('[data-lt]').forEach((b) => b.addEventListener('click', () => { tab = b.getAttribute('data-lt') as typeof tab; draw(); }));
+  };
+
+  draw();
+  load();
+}
+
+// ============================================================================
+// 2. SQUADS HUB (Create, Join, Leave, Roster, Squad Stats)
+// ============================================================================
+export function renderSquadsScreen(root: HTMLElement, actions: AppActions): void {
+  let publicSquads: SquadInfo[] = [];
+  const load = async () => { publicSquads = await backend.fetchPublicSquads(); draw(); };
+
+  const draw = () => {
+    const prof = backend.getProfile()!;
+    const mySquad = backend.getState().mySquad;
+
+    root.innerHTML = `
+      <div class="screen">
+        ${renderTopBar('Squads & Clans')}
+        <div class="scroll-body">
+          ${
+            mySquad
+              ? `
+              <div class="card card-neon">
+                <div class="row-between">
+                  <div>
+                    <div style="font-size:18px;font-weight:900;color:#00f0ff;">[${esc(mySquad.tag)}] ${esc(mySquad.name)}</div>
+                    <div style="font-size:11px;color:#94a3b8;">${esc(mySquad.description)}</div>
+                  </div>
+                  <button id="btn-leave-sq" class="btn btn-danger btn-sm">Leave</button>
+                </div>
+                <div class="grid-3" style="margin-top:10px;">
+                  <div class="stat-box"><div class="stat-val">${mySquad.total_xp}</div><div class="stat-lbl">Squad XP</div></div>
+                  <div class="stat-box"><div class="stat-val">${mySquad.total_wins}</div><div class="stat-lbl">Wins</div></div>
+                  <div class="stat-box"><div class="stat-val">${mySquad.member_count}</div><div class="stat-lbl">Members</div></div>
+                </div>
+                <button class="btn btn-primary btn-block btn-sm" data-nav="play" style="margin-top:10px;">⚔️ Deploy Squad in 2v2 / 4v4 / 6v6</button>
+              </div>
+            `
+              : `
+              <div class="card card-neon">
+                <div class="card-title">🛡️ Create New Squad</div>
+                <form id="form-create-sq">
+                  <div class="grid-2">
+                    <div class="field"><label>Squad Name</label><input class="input" id="sq-name" required minlength="3" maxlength="24" placeholder="Cyber Falcons" /></div>
+                    <div class="field"><label>Tag (2-5 chars)</label><input class="input" id="sq-tag" required minlength="2" maxlength="5" placeholder="FLCN" /></div>
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-block">Create Squad</button>
+                </form>
+              </div>
+            `
+          }
+
+          <div class="card">
+            <div class="card-title">🌐 Active Squads</div>
+            ${
+              publicSquads.length > 0
+                ? publicSquads
+                    .map(
+                      (s) => `
+                  <div class="row-between" style="padding:7px 0;border-bottom:1px solid rgba(148,163,184,0.12);">
+                    <div><b>[${esc(s.tag)}] ${esc(s.name)}</b><div style="font-size:10px;color:#94a3b8;">${s.total_xp} XP • ${s.total_wins} Wins • ${s.member_count} Members</div></div>
+                    ${prof.squad_id === s.id ? `<span class="pill pill-emerald">Joined</span>` : `<button class="btn btn-sm btn-emerald" data-join-sq="${s.id}">Join</button>`}
+                  </div>
+                `
+                    )
+                    .join('')
+                : `<div class="empty-state">No public squads yet. Be the first to found one!</div>`
+            }
+          </div>
+          ${renderBrandFooter()}
+        </div>
+        ${renderBottomNav('lobby')}
+      </div>
+    `;
+
+    bindCommonNav(root, actions.navigate);
+    root.querySelector('#form-create-sq')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await backend.createSquad(
+        (root.querySelector('#sq-name') as HTMLInputElement).value,
+        (root.querySelector('#sq-tag') as HTMLInputElement).value,
+        'shield_apex'
+      );
+      showToast(r.ok ? 'Squad created!' : r.error || 'Error');
+      load();
+    });
+    root.querySelector('#btn-leave-sq')?.addEventListener('click', async () => { await backend.leaveSquad(); showToast('Left squad'); load(); });
+    root.querySelectorAll<HTMLElement>('[data-join-sq]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const sq = publicSquads.find((x) => x.id === b.getAttribute('data-join-sq'));
+        if (!sq) return;
+        const r = await backend.joinSquad(sq);
+        showToast(r.ok ? `Joined [${sq.tag}] ${sq.name}!` : r.error || 'Error');
+        load();
+      })
+    );
+  };
+
+  draw();
+  load();
+}
+
+// ============================================================================
+// 3. FRIENDS & SOCIAL
+// ============================================================================
+export function renderFriendsScreen(root: HTMLElement, actions: AppActions): void {
+  let tab: 'friends' | 'requests' | 'search' = 'friends';
+  let searchResults: PlayerProfile[] = [];
+  backend.loadFriends().catch(() => {});
+
+  const draw = () => {
+    const state = backend.getState();
+    const accepted = state.friends.filter((f) => f.status === 'accepted');
+    const incoming = state.friends.filter((f) => f.status === 'pending_incoming');
+
+    root.innerHTML = `
+      <div class="screen">
+        ${renderTopBar('Friends & Invites')}
+        <div class="scroll-body">
+          <div class="tabs">
+            <button class="tab ${tab === 'friends' ? 'active' : ''}" data-ft="friends">Friends (${accepted.length})</button>
+            <button class="tab ${tab === 'requests' ? 'active' : ''}" data-ft="requests">Requests (${incoming.length})</button>
+            <button class="tab ${tab === 'search' ? 'active' : ''}" data-ft="search">Find Player</button>
+          </div>
+          ${
+            tab === 'friends'
+              ? accepted.length > 0
+                ? accepted
+                    .map(
+                      (f) => `<div class="card">
+                    <div class="row-between">
+                      <div><span class="status-dot ${f.online_status === 'online' ? 'dot-online' : 'dot-offline'}"></span> <b>${esc(f.username)}</b> <span style="font-size:11px;color:#94a3b8;">(${esc(f.player_code)})</span></div>
+                      <span class="pill">${esc(f.online_status)}</span>
+                    </div>
+                    <div class="row wrap" style="margin-top:8px;">
+                      <button class="btn btn-sm btn-primary" data-inv="${f.user_id}">⚔️ Invite Match</button>
+                      <button class="btn btn-sm btn-ghost" data-rem="${f.friendship_id}">Remove</button>
+                      <button class="btn btn-sm btn-danger" data-blk="${f.user_id}:${esc(f.username)}">Block & Report</button>
+                    </div>
+                  </div>`
+                    )
+                    .join('')
+                : `<div class="card empty-state">No friends added yet. Search by username or Player ID (MS-XXXXXX).</div>`
+              : tab === 'requests'
+              ? incoming.length > 0
+                ? incoming
+                    .map(
+                      (r) => `<div class="card row-between"><div><b>${esc(r.username)}</b> (${esc(r.player_code)})</div><div class="row"><button class="btn btn-sm btn-emerald" data-acc="${r.friendship_id}">Accept</button><button class="btn btn-sm btn-danger" data-rej="${r.friendship_id}">Reject</button></div></div>`
+                    )
+                    .join('')
+                : `<div class="card empty-state">No incoming requests.</div>`
+              : `<div class="card card-neon">
+                  <form id="form-fsearch" class="row">
+                    <input class="input" id="fq" placeholder="Username or MS-XXXXXX" style="flex:1;" required />
+                    <button type="submit" class="btn btn-primary">Search</button>
+                  </form>
+                  ${!backend.isSignedInCloud ? `<div style="font-size:11px;color:#facc15;margin-top:8px;">Sign in with Google or Email to search & add online friends.</div>` : ''}
+                </div>
+                ${searchResults
+                  .map(
+                    (u) => `<div class="card row-between"><div><b>${esc(u.username)}</b> • ${esc(u.player_code)} • LV ${u.level}</div><button class="btn btn-sm btn-emerald" data-add="${u.id}">➕ Add</button></div>`
+                  )
+                  .join('')}`
+          }
+          ${renderBrandFooter()}
+        </div>
+        ${renderBottomNav('lobby')}
+      </div>
+    `;
+    bindCommonNav(root, actions.navigate);
+    root.querySelectorAll<HTMLElement>('[data-ft]').forEach((b) => b.addEventListener('click', () => { tab = b.getAttribute('data-ft') as typeof tab; draw(); }));
+    root.querySelector('#form-fsearch')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      searchResults = await backend.searchPlayers((root.querySelector('#fq') as HTMLInputElement).value);
+      if (searchResults.length === 0) showToast('No players found.');
+      draw();
+    });
+    root.querySelectorAll<HTMLElement>('[data-add]').forEach((b) => b.addEventListener('click', async () => { const r = await backend.sendFriendRequest(b.getAttribute('data-add') || ''); showToast(r.ok ? 'Request sent!' : r.error || ''); draw(); }));
+    root.querySelectorAll<HTMLElement>('[data-acc]').forEach((b) => b.addEventListener('click', async () => { await backend.respondFriendRequest(b.getAttribute('data-acc') || '', true); draw(); }));
+    root.querySelectorAll<HTMLElement>('[data-rej]').forEach((b) => b.addEventListener('click', async () => { await backend.respondFriendRequest(b.getAttribute('data-rej') || '', false); draw(); }));
+    root.querySelectorAll<HTMLElement>('[data-rem]').forEach((b) => b.addEventListener('click', async () => { await backend.removeFriend(b.getAttribute('data-rem') || ''); draw(); }));
+    root.querySelectorAll<HTMLElement>('[data-inv]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const room = multiplayerSync.getRoom();
+        if (!room) { showToast('Create a FFA or Team room in PLAY first!'); actions.navigate('play'); return; }
+        const r = await backend.sendRoomInvite(room.id, b.getAttribute('data-inv') || '');
+        showToast(r.ok ? 'Match invite sent!' : r.error || '');
+      })
+    );
+    root.querySelectorAll<HTMLElement>('[data-blk]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const [uid, name] = (b.getAttribute('data-blk') || '').split(':');
+        await backend.blockPlayer(uid);
+        await backend.reportPlayer(uid, 'unsportsmanlike', `Reported ${name}`);
+        showToast(`${name} blocked & reported.`);
+        draw();
+      })
+    );
+  };
+  draw();
+}
+
+// ============================================================================
+// 4. PLAYER PROFILE, STATS, FAVOURITE WEAPONS & MATCH HISTORY
+// ============================================================================
+export function renderProfileScreen(root: HTMLElement, actions: AppActions): void {
+  let tab: 'stats' | 'history' | 'edit' = 'stats';
+
+  const draw = () => {
+    const prof = backend.getProfile()!;
+    const state = backend.getState();
+    const lo = backend.getActiveLoadout();
+    const acc = prof.shots_fired > 0 ? ((prof.shots_hit / prof.shots_fired) * 100).toFixed(1) : '0.0';
+    const kd = (prof.kills / Math.max(1, prof.deaths)).toFixed(2);
+
+    root.innerHTML = `
+      <div class="screen">
+        ${renderTopBar('Commander Profile')}
+        <div class="scroll-body">
+          <div class="card card-neon">
+            <div class="row-between">
+              <div class="row">
+                <div style="width:52px;height:52px;border-radius:14px;border:2px solid #00f0ff;background:rgba(0,240,255,0.14);display:flex;align-items:center;justify-content:center;font-size:26px;">${getAvatarEmoji(prof.avatar_id)}</div>
+                <div>
+                  <div style="font-weight:900;font-size:17px;">${esc(prof.display_name)}</div>
+                  <div style="font-size:12px;color:#00f0ff;">${esc(prof.title)} • ${esc(prof.rank_tier)} (${prof.rank_points} RP)</div>
+                  <div style="font-size:11px;color:#94a3b8;">ID: <b>${esc(prof.player_code)}</b> • Squad: <b>${esc(prof.squad_name || 'None')}</b></div>
+                </div>
+              </div>
+              <span class="pill pill-gold">LV ${prof.level}</span>
+            </div>
+          </div>
+
+          ${
+            prof.is_guest
+              ? `<div class="card" style="border-color:#facc15;">
+                  <div class="card-title">🔗 Link Guest Progress to Permanent Cloud Account</div>
+                  <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">All your earned Coins (${prof.coins}), XP (${prof.xp}), Weapons, and Mission Stars will transfer automatically!</div>
+                  <div class="row">
+                    <button id="btn-link-google" class="btn btn-google btn-sm" style="flex:1;">🔵 Link Google</button>
+                    <button class="btn btn-gold btn-sm" data-nav="settings" style="flex:1;">📧 Link Email</button>
+                  </div>
+                </div>`
+              : ''
+          }
+
+          <div class="tabs">
+            <button class="tab ${tab === 'stats' ? 'active' : ''}" data-pt="stats">Stats & Gear</button>
+            <button class="tab ${tab === 'history' ? 'active' : ''}" data-pt="history">Matches (${state.matches.length})</button>
+            <button class="tab ${tab === 'edit' ? 'active' : ''}" data-pt="edit">Customize</button>
+          </div>
+
+          ${
+            tab === 'stats'
+              ? `
+                <div class="grid-3" style="margin-bottom:10px;">
+                  <div class="stat-box"><div class="stat-val">${prof.wins}</div><div class="stat-lbl">Wins</div></div>
+                  <div class="stat-box"><div class="stat-val">${prof.losses}</div><div class="stat-lbl">Losses</div></div>
+                  <div class="stat-box"><div class="stat-val">${acc}%</div><div class="stat-lbl">Accuracy</div></div>
+                  <div class="stat-box"><div class="stat-val">${prof.kills}</div><div class="stat-lbl">Kills</div></div>
+                  <div class="stat-box"><div class="stat-val">${kd}</div><div class="stat-lbl">K/D Ratio</div></div>
+                  <div class="stat-box"><div class="stat-val">🔥 ${prof.best_win_streak}</div><div class="stat-lbl">Best Streak</div></div>
+                </div>
+                <div class="card">
+                  <div class="card-title">🔫 Favourite Active Weapons</div>
+                  <div style="font-size:12px;color:#cbd5e1;">Primary: <b>${esc(getWeaponById(lo.primary).name)}</b> • Secondary: <b>${esc(getWeaponById(lo.secondary).name)}</b></div>
+                </div>
+              `
+              : tab === 'history'
+              ? state.matches.length > 0
+                ? state.matches
+                    .map(
+                      (m) => `<div class="card">
+                    <div class="row-between"><b style="color:${m.outcome === 'win' ? '#10b981' : '#ff2e63'};">${m.outcome.toUpperCase()} • ${esc(m.game_mode.toUpperCase())}</b><span class="pill">${m.server_validated ? 'Verified' : 'Local'}</span></div>
+                    <div style="font-size:12px;color:#cbd5e1;margin:5px 0;">K/D: ${m.kills}/${m.deaths} • Acc: ${m.accuracy}% • +${m.xp_earned} XP • +${m.coins_earned}🪙</div>
+                    <div class="row-between" style="font-size:10px;color:#94a3b8;"><span>${new Date(m.created_at).toLocaleString()}</span><button class="btn btn-sm btn-ghost" data-rep="${esc(m.game_mode)}">🔁 Rematch</button></div>
+                  </div>`
+                    )
+                    .join('')
+                : `<div class="card empty-state">No matches played yet.</div>`
+              : `<div class="card">
+                  <form id="form-ep">
+                    <div class="field"><label>Display Name</label><input class="input" id="ep-name" value="${esc(prof.display_name)}" maxlength="30" required /></div>
+                    <div class="grid-2">
+                      <div class="field"><label>Country Code</label><input class="input" id="ep-cc" value="${esc(prof.country_code)}" maxlength="3" /></div>
+                      <div class="field"><label>Title</label><select class="select" id="ep-title">${PLAYER_TITLES.map((t) => `<option value="${esc(t)}" ${prof.title === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+                    </div>
+                    <div class="field"><label>Badge</label><select class="select" id="ep-badge">${PLAYER_BADGES.map((b) => `<option value="${b.id}" ${prof.badge === b.id ? 'selected' : ''}>${b.icon} ${esc(b.label)}</option>`).join('')}</select></div>
+                    <div class="field"><label>Avatar</label><div class="grid-3">${AVATARS.map((a) => `<button type="button" class="btn btn-sm ${prof.avatar_id === a.id ? 'btn-primary' : 'btn-ghost'}" data-av="${a.id}">${a.emoji} ${esc(a.label.split(' ')[0])}</button>`).join('')}</div></div>
+                    <button type="submit" class="btn btn-primary btn-block">Save Profile</button>
+                  </form>
+                </div>`
+          }
+          ${renderBrandFooter()}
+        </div>
+        ${renderBottomNav('lobby')}
+      </div>
+    `;
+
+    bindCommonNav(root, actions.navigate);
+    root.querySelectorAll<HTMLElement>('[data-pt]').forEach((b) => b.addEventListener('click', () => { tab = b.getAttribute('data-pt') as typeof tab; draw(); }));
+    root.querySelector('#btn-link-google')?.addEventListener('click', async () => { const r = await backend.signInWithGoogle(); showToast(r.ok ? 'Linking Google...' : r.error || ''); });
+    root.querySelectorAll<HTMLElement>('[data-av]').forEach((b) => b.addEventListener('click', async () => { await backend.updateProfile({ avatar_id: b.getAttribute('data-av') || 'cyber_striker' }); draw(); }));
+    root.querySelector('#form-ep')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await backend.updateProfile({
+        display_name: (root.querySelector('#ep-name') as HTMLInputElement).value.trim(),
+        country_code: (root.querySelector('#ep-cc') as HTMLInputElement).value.trim().toUpperCase() || 'PK',
+        title: (root.querySelector('#ep-title') as HTMLSelectElement).value,
+        badge: (root.querySelector('#ep-badge') as HTMLSelectElement).value,
+      });
+      showToast('Profile updated!');
+      draw();
+    });
+    root.querySelectorAll<HTMLElement>('[data-rep]').forEach((b) => b.addEventListener('click', () => actions.launchMatch({ mode: (b.getAttribute('data-rep') || 'solo') as GameModeId, title: 'Rematch' })));
+  };
+  draw();
+}
+
+// ============================================================================
+// 5. COMPLETE 5-CATEGORY SETTINGS (Account, Safety, Game, Alerts, Privacy)
+// ============================================================================
+export function renderSettingsScreen(root: HTMLElement, actions: AppActions): void {
+  let cat: 'account' | 'safety' | 'game' | 'alerts' | 'privacy' = 'game';
+
+  const draw = () => {
+    const s = backend.getSettings();
+    const p = backend.getProfile()!;
+    const blocked = backend.getState().blockedIds;
+
+    root.innerHTML = `
+      <div class="screen">
+        ${renderTopBar('Settings')}
+        <div class="scroll-body">
+          <div class="tabs">
+            <button class="tab ${cat === 'account' ? 'active' : ''}" data-sc="account">Account</button>
+            <button class="tab ${cat === 'safety' ? 'active' : ''}" data-sc="safety">Safety</button>
+            <button class="tab ${cat === 'game' ? 'active' : ''}" data-sc="game">Game</button>
+            <button class="tab ${cat === 'alerts' ? 'active' : ''}" data-sc="alerts">Alerts</button>
+            <button class="tab ${cat === 'privacy' ? 'active' : ''}" data-sc="privacy">Privacy</button>
+          </div>
+
+          ${
+            cat === 'account'
+              ? `
+              <div class="card card-neon">
+                <div class="card-title">👤 Account Identity & Linking</div>
+                <div style="font-size:12px;color:#cbd5e1;line-height:1.7;margin-bottom:10px;">
+                  Username: <b>@${esc(p.username)}</b> • Player ID: <b>${esc(p.player_code)}</b><br/>
+                  Email: <b>${esc(p.email || 'Not linked (Offline Guest)')}</b><br/>
+                  Google Account: <b>${p.google_linked ? 'Linked ✓' : 'Not linked'}</b>
+                </div>
+                ${
+                  p.is_guest
+                    ? `<form id="form-link-email" style="margin-bottom:10px;">
+                        <div class="grid-2"><input class="input" type="email" id="le-email" required placeholder="Email to link" /><input class="input" type="password" id="le-pass" required minlength="6" placeholder="Password" /></div>
+                        <button type="submit" class="btn btn-gold btn-sm btn-block" style="margin-top:6px;">Link Guest Progress to Email Account</button>
+                      </form>
+                      <button id="btn-set-google" class="btn btn-google btn-sm btn-block" style="margin-bottom:10px;">🔵 Link Google Account</button>`
+                    : `<form id="form-chpass" class="row" style="margin-bottom:10px;">
+                        <input class="input" type="password" id="np-pass" minlength="6" placeholder="New password (6+ chars)" style="flex:1;" required />
+                        <button type="submit" class="btn btn-primary btn-sm">Update</button>
+                      </form>`
+                }
+                <div class="grid-2">
+                  <button id="btn-s-logout" class="btn btn-gold btn-sm">🚪 Secure Logout</button>
+                  <button id="btn-s-delete" class="btn btn-danger btn-sm">🗑️ Delete Account</button>
+                </div>
+              </div>
+            `
+              : cat === 'safety'
+              ? `
+              <div class="card">
+                <div class="card-title">🛡️ Safety & Parental Controls</div>
+                <label class="row" style="font-size:12px;margin-bottom:10px;"><input type="checkbox" id="saf-parent" ${p.privacy_settings.safePlayParentalLock ? 'checked' : ''} /> Safe Play Mode (restrict public invites & chat)</label>
+                <div style="font-size:12px;color:#94a3b8;margin-bottom:8px;">Blocked Players: <b>${blocked.length}</b></div>
+                <div style="font-size:11px;color:#cbd5e1;line-height:1.5;">No physical home address is collected or exposed. All weapons are 100% fictional energy laser-tag equipment.</div>
+              </div>
+            `
+              : cat === 'game'
+              ? `
+              <div class="card card-neon">
+                <div class="card-title">🎮 Performance, AR & Controls</div>
+                <div class="grid-2">
+                  <div class="field"><label>Graphics</label><select class="select" id="g-gfx"><option value="low" ${s.graphics === 'low' ? 'selected' : ''}>Low (Infinix Smart 9)</option><option value="medium" ${s.graphics === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${s.graphics === 'high' ? 'selected' : ''}>High (3D Max)</option></select></div>
+                  <div class="field"><label>Frame Rate</label><select class="select" id="g-fps"><option value="30" ${s.fpsLimit === 30 ? 'selected' : ''}>30 FPS</option><option value="60" ${s.fpsLimit === 60 ? 'selected' : ''}>60 FPS</option></select></div>
+                  <div class="field"><label>Camera Quality</label><select class="select" id="g-cam"><option value="low" ${s.cameraQuality === 'low' ? 'selected' : ''}>Low (480p)</option><option value="medium" ${s.cameraQuality === 'medium' ? 'selected' : ''}>Medium (540p)</option><option value="high" ${s.cameraQuality === 'high' ? 'selected' : ''}>High (720p)</option></select></div>
+                  <div class="field"><label>Crosshair</label><select class="select" id="g-xh"><option value="tactical_cross" ${s.crosshairStyle === 'tactical_cross' ? 'selected' : ''}>Tactical Cross</option><option value="cyber_dot" ${s.crosshairStyle === 'cyber_dot' ? 'selected' : ''}>Cyber Dot</option><option value="ring_pulse" ${s.crosshairStyle === 'ring_pulse' ? 'selected' : ''}>Ring Pulse</option><option value="chevron" ${s.crosshairStyle === 'chevron' ? 'selected' : ''}>Chevron</option></select></div>
+                  <div class="field"><label>Colorblind Mode</label><select class="select" id="g-cb"><option value="default" ${s.colorblindMode === 'default' ? 'selected' : ''}>Default</option><option value="protanopia" ${s.colorblindMode === 'protanopia' ? 'selected' : ''}>Protanopia</option><option value="deuteranopia" ${s.colorblindMode === 'deuteranopia' ? 'selected' : ''}>Deuteranopia</option><option value="tritanopia" ${s.colorblindMode === 'tritanopia' ? 'selected' : ''}>Tritanopia</option></select></div>
+                  <div class="field"><label>Language</label><select class="select" id="g-lang"><option value="en" ${s.language === 'en' ? 'selected' : ''}>English</option><option value="ur" ${s.language === 'ur' ? 'selected' : ''}>اردو</option><option value="ar" ${s.language === 'ar' ? 'selected' : ''}>العربية</option><option value="es" ${s.language === 'es' ? 'selected' : ''}>Español</option></select></div>
+                </div>
+                <div class="field"><label>Camera Sensitivity (${s.cameraSensitivity.toFixed(1)}x)</label><input type="range" id="g-csens" min="0.4" max="2.5" step="0.1" value="${s.cameraSensitivity}" style="width:100%;" /></div>
+                <div class="field"><label>Aim Sensitivity (${s.aimSensitivity.toFixed(1)}x)</label><input type="range" id="g-asens" min="0.4" max="2.5" step="0.1" value="${s.aimSensitivity}" style="width:100%;" /></div>
+                <div class="field"><label>HUD Opacity (${Math.round(s.hudOpacity * 100)}%)</label><input type="range" id="g-hud" min="0.4" max="1" step="0.05" value="${s.hudOpacity}" style="width:100%;" /></div>
+                <div class="field"><label>Master Volume (${Math.round(s.masterVolume * 100)}%)</label><input type="range" id="g-vol" min="0" max="1" step="0.05" value="${s.masterVolume}" style="width:100%;" /></div>
+                <div class="row wrap" style="font-size:12px;">
+                  <label class="row"><input type="checkbox" id="g-vib" ${s.hapticsEnabled ? 'checked' : ''} /> Vibration</label>
+                  <label class="row"><input type="checkbox" id="g-rot" ${s.autoRotation ? 'checked' : ''} /> Auto-Rotation</label>
+                  <label class="row"><input type="checkbox" id="g-lh" ${s.leftHanded ? 'checked' : ''} /> Left-Handed Layout</label>
+                  <label class="row"><input type="checkbox" id="g-batt" ${s.batterySaver ? 'checked' : ''} /> Battery Saver</label>
+                </div>
+                <button class="btn btn-ghost btn-sm btn-block" data-nav="compatibility" style="margin-top:10px;">📱 AR Calibration & Hardware Check</button>
+              </div>
+            `
+              : cat === 'alerts'
+              ? `
+              <div class="card">
+                <div class="card-title">🔔 Notification Alerts</div>
+                <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;">
+                  <label class="row"><input type="checkbox" id="al-inv" ${p.alert_settings.matchInvites ? 'checked' : ''} /> Match Invitations</label>
+                  <label class="row"><input type="checkbox" id="al-fr" ${p.alert_settings.friendRequests ? 'checked' : ''} /> Friend Requests</label>
+                  <label class="row"><input type="checkbox" id="al-day" ${p.alert_settings.dailyRewards ? 'checked' : ''} /> Daily Rewards</label>
+                  <label class="row"><input type="checkbox" id="al-mis" ${p.alert_settings.missionReminders ? 'checked' : ''} /> Mission Reminders</label>
+                  <label class="row"><input type="checkbox" id="al-sq" ${p.alert_settings.squadAlerts ? 'checked' : ''} /> Squad Notifications</label>
+                  <label class="row"><input type="checkbox" id="al-ev" ${p.alert_settings.events ? 'checked' : ''} /> Special Events</label>
+                </div>
+              </div>
+            `
+              : `
+              <div class="card">
+                <div class="card-title">🔒 Privacy & Data Controls</div>
+                <div class="field">
+                  <label>Profile Visibility</label>
+                  <select class="select" id="pr-vis">
+                    <option value="public" ${p.privacy_settings.profileVisibility === 'public' ? 'selected' : ''}>Public</option>
+                    <option value="friends" ${p.privacy_settings.profileVisibility === 'friends' ? 'selected' : ''}>Friends Only</option>
+                    <option value="private" ${p.privacy_settings.profileVisibility === 'private' ? 'selected' : ''}>Private</option>
+                  </select>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;margin-bottom:12px;">
+                  <label class="row"><input type="checkbox" id="pr-onl" ${p.privacy_settings.showOnline ? 'checked' : ''} /> Show Online Status</label>
+                  <label class="row"><input type="checkbox" id="pr-fr" ${p.privacy_settings.allowFriendRequests ? 'checked' : ''} /> Allow Friend Requests</label>
+                  <label class="row"><input type="checkbox" id="pr-mh" ${p.privacy_settings.showMatchHistory ? 'checked' : ''} /> Show Match History</label>
+                </div>
+                <button id="btn-clr-cache" class="btn btn-ghost btn-sm btn-block">🧹 Clear Local Cache</button>
+              </div>
+            `
+          }
+          ${renderBrandFooter()}
+        </div>
+        ${renderBottomNav('lobby')}
+      </div>
+    `;
+
+    bindCommonNav(root, actions.navigate);
+    root.querySelectorAll<HTMLElement>('[data-sc]').forEach((b) => b.addEventListener('click', () => { cat = b.getAttribute('data-sc') as typeof cat; draw(); }));
+
+    // Account listeners
+    root.querySelector('#form-link-email')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await backend.linkGuestWithEmail((root.querySelector('#le-email') as HTMLInputElement).value, (root.querySelector('#le-pass') as HTMLInputElement).value);
+      showToast(r.ok ? r.message || 'Account linked!' : r.error || 'Error');
+    });
+    root.querySelector('#btn-set-google')?.addEventListener('click', async () => { const r = await backend.signInWithGoogle(); showToast(r.ok ? 'Opening Google...' : r.error || ''); });
+    root.querySelector('#form-chpass')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await backend.updatePassword((root.querySelector('#np-pass') as HTMLInputElement).value);
+      showToast(r.ok ? 'Password updated!' : r.error || 'Error');
+    });
+    root.querySelector('#btn-s-logout')?.addEventListener('click', async () => { await backend.signOut(); showToast('Logged out.'); actions.navigate('auth'); });
+    root.querySelector('#btn-s-delete')?.addEventListener('click', async () => {
+      if (!window.confirm('Delete your Mobeen Strike AR profile & game data permanently?')) return;
+      const r = await backend.deleteAccount();
+      showToast(r.ok ? 'Profile deleted.' : r.error || 'Error');
+      if (r.ok) actions.navigate('auth');
+    });
+
+    // Game listeners
+    root.querySelectorAll('#g-gfx,#g-fps,#g-cam,#g-xh,#g-cb,#g-lang,#g-csens,#g-asens,#g-hud,#g-vol,#g-vib,#g-rot,#g-lh,#g-batt').forEach((el) =>
+      el.addEventListener('change', () => {
+        const next = backend.updateSettings({
+          graphics: (root.querySelector('#g-gfx') as HTMLSelectElement).value as GraphicsPreset,
+          fpsLimit: Number((root.querySelector('#g-fps') as HTMLSelectElement).value) as FpsLimit,
+          cameraQuality: (root.querySelector('#g-cam') as HTMLSelectElement).value as CameraQuality,
+          crosshairStyle: (root.querySelector('#g-xh') as HTMLSelectElement).value as CrosshairStyle,
+          colorblindMode: (root.querySelector('#g-cb') as HTMLSelectElement).value as ColorblindMode,
+          language: (root.querySelector('#g-lang') as HTMLSelectElement).value as LanguageCode,
+          cameraSensitivity: Number((root.querySelector('#g-csens') as HTMLInputElement).value),
+          aimSensitivity: Number((root.querySelector('#g-asens') as HTMLInputElement).value),
+          hudOpacity: Number((root.querySelector('#g-hud') as HTMLInputElement).value),
+          masterVolume: Number((root.querySelector('#g-vol') as HTMLInputElement).value),
+          hapticsEnabled: (root.querySelector('#g-vib') as HTMLInputElement).checked,
+          autoRotation: (root.querySelector('#g-rot') as HTMLInputElement).checked,
+          leftHanded: (root.querySelector('#g-lh') as HTMLInputElement).checked,
+          batterySaver: (root.querySelector('#g-batt') as HTMLInputElement).checked,
+        });
+        soundEngine.configure(next.masterVolume, next.sfxVolume, next.musicVolume);
+        nativeBridge.setCameraQuality(next.cameraQuality);
+        showToast('Game settings saved!');
+        draw();
+      })
+    );
+
+    // Alerts listeners
+    root.querySelectorAll('#al-inv,#al-fr,#al-day,#al-mis,#al-sq,#al-ev').forEach((el) =>
+      el.addEventListener('change', async () => {
+        await backend.updateProfile({
+          alert_settings: {
+            matchInvites: (root.querySelector('#al-inv') as HTMLInputElement).checked,
+            friendRequests: (root.querySelector('#al-fr') as HTMLInputElement).checked,
+            dailyRewards: (root.querySelector('#al-day') as HTMLInputElement).checked,
+            missionReminders: (root.querySelector('#al-mis') as HTMLInputElement).checked,
+            squadAlerts: (root.querySelector('#al-sq') as HTMLInputElement).checked,
+            events: (root.querySelector('#al-ev') as HTMLInputElement).checked,
+          },
+        });
+        showToast('Alert preferences saved!');
+      })
+    );
+
+    // Safety & Privacy listeners
+    root.querySelector('#saf-parent')?.addEventListener('change', async (e) => {
+      await backend.updateProfile({ privacy_settings: { ...p.privacy_settings, safePlayParentalLock: (e.target as HTMLInputElement).checked } });
+      showToast('Safety control updated!');
+    });
+    root.querySelectorAll('#pr-vis,#pr-onl,#pr-fr,#pr-mh').forEach((el) =>
+      el.addEventListener('change', async () => {
+        await backend.updateProfile({
+          privacy_settings: {
+            ...p.privacy_settings,
+            profileVisibility: (root.querySelector('#pr-vis') as HTMLSelectElement).value as 'public' | 'friends' | 'private',
+            showOnline: (root.querySelector('#pr-onl') as HTMLInputElement).checked,
+            allowFriendRequests: (root.querySelector('#pr-fr') as HTMLInputElement).checked,
+            showMatchHistory: (root.querySelector('#pr-mh') as HTMLInputElement).checked,
+          },
+        });
+        showToast('Privacy settings saved!');
+      })
+    );
+    root.querySelector('#btn-clr-cache')?.addEventListener('click', () => { backend.clearAllCache(); showToast('Cache cleared.'); draw(); });
+  };
+  draw();
+}

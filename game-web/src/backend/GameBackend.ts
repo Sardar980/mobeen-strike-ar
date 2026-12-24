@@ -1,29 +1,48 @@
-// Mobeen Strike AR — Unified Supabase Cloud Backend + Persistent Local Fallback
+// Mobeen Strike AR — Unified Live Supabase (msar_*) + 100% Offline Guest Backend
 // Created & Developed by Sardar Mobeen
-// Never embeds service_role secrets. Connects to user's Supabase project via public URL + anon/publishable key.
+// Uses ONLY public URL + publishable key (never embeds service_role or OAuth secrets).
 
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
-import { DEFAULT_CHALLENGES, WEAPONS } from '../data/catalog';
+import {
+  BATTLE_PASS_REWARDS,
+  DEFAULT_CHALLENGES,
+  EQUIPMENT,
+  STORE_BUNDLES,
+  WEAPONS,
+} from '../data/catalog';
 import { nativeBridge } from '../native/NativeBridge';
 import type {
   AbilityId,
   ArModeType,
   ChallengeRecord,
+  CharacterId,
   CompanionId,
   FriendEntry,
   GameSettings,
+  GrenadeId,
   InventoryItemState,
+  LoadoutPreset,
   MatchRecord,
   MissionProgressRecord,
+  NotificationItem,
   PlayerProfile,
+  RarityTier,
   RewardHistoryEntry,
+  SquadInfo,
+  StoreTransaction,
+  TacticalId,
+  WeaponCustomization,
   WeaponId,
 } from '../types/game';
 
+// Default public Supabase endpoint (publishable key is safe & designed for public clients with RLS)
+export const DEFAULT_PUBLIC_SUPABASE_URL = 'https://ecuzkxkprmjhkesczccp.supabase.co';
+export const DEFAULT_PUBLIC_SUPABASE_KEY = 'sb_publishable_Z7cA3CldyWWrf5qNMHt-pw_r1LhIQQi';
+
 const STORAGE_KEYS = {
-  cloudConfig: 'msar_cloud_config_v1',
-  localState: 'msar_local_state_v1',
-  settings: 'msar_settings_v1',
+  cloudConfig: 'msar_cloud_config_v2',
+  localState: 'msar_local_state_v2',
+  settings: 'msar_settings_v2',
 };
 
 export interface CloudConfig {
@@ -34,15 +53,18 @@ export interface CloudConfig {
 export interface LocalGameState {
   profile: PlayerProfile | null;
   inventory: InventoryItemState[];
+  loadouts: LoadoutPreset[];
+  activeLoadoutIndex: number;
   missions: Record<string, MissionProgressRecord>;
   matches: MatchRecord[];
   rewards: RewardHistoryEntry[];
+  transactions: StoreTransaction[];
+  claimedBattlePassTiers: number[];
   challenges: ChallengeRecord[];
+  notifications: NotificationItem[];
   friends: FriendEntry[];
   blockedIds: string[];
-  equippedPrimary: WeaponId;
-  equippedSecondary: WeaponId;
-  equippedAbilities: [AbilityId, AbilityId, AbilityId];
+  mySquad: SquadInfo | null;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -58,7 +80,10 @@ export const DEFAULT_SETTINGS: GameSettings = {
   crosshairColor: '#00f0ff',
   crosshairSize: 1.0,
   cameraSensitivity: 1.0,
+  aimSensitivity: 1.0,
   leftHanded: false,
+  autoRotation: true,
+  hudOpacity: 0.9,
   colorblindMode: 'default',
   language: 'en',
   showCoverOverlay: true,
@@ -68,9 +93,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
 function randomCode(prefix: string, len: number): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let out = prefix;
-  for (let i = 0; i < len; i++) {
-    out += chars[Math.floor(Math.random() * chars.length)];
-  }
+  for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
   return out;
 }
 
@@ -90,33 +113,55 @@ export function computeRankTier(points: number): string {
 
 function createStarterInventory(): InventoryItemState[] {
   return [
-    { item_type: 'weapon', item_id: 'energy_pistol', upgrade_level: 1, attachments: {}, equipped_slot: 'secondary' },
-    { item_type: 'weapon', item_id: 'plasma_rifle', upgrade_level: 1, attachments: {}, equipped_slot: 'primary' },
-    { item_type: 'ability', item_id: 'energy_grenade', upgrade_level: 1, attachments: {}, equipped_slot: 'ability_1' },
-    { item_type: 'ability', item_id: 'temp_shield', upgrade_level: 1, attachments: {}, equipped_slot: 'ability_2' },
-    { item_type: 'skin', item_id: 'obsidian_neon', upgrade_level: 1, attachments: {}, equipped_slot: 'armor_skin' },
-    { item_type: 'companion', item_id: 'scout_orb', upgrade_level: 1, attachments: {}, equipped_slot: 'companion' },
+    { item_type: 'primary', item_id: 'vanguard_plasma', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'primary' },
+    { item_type: 'secondary', item_id: 'viper_pistol', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'secondary' },
+    { item_type: 'tactical', item_id: 'shield_device', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'tactical' },
+    { item_type: 'grenade', item_id: 'energy_grenade', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'grenade' },
+    { item_type: 'character', item_id: 'vanguard_ops', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'character' },
+    { item_type: 'skin', item_id: 'obsidian_neon', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'armor_skin' },
+    { item_type: 'weapon_skin', item_id: 'tactical_alloy', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
+    { item_type: 'drone_skin', item_id: 'factory_steel', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
+    { item_type: 'companion', item_id: 'scout_orb', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'companion' },
   ];
 }
 
-function createDefaultGuestProfile(username?: string, id?: string, isGuest = true): PlayerProfile {
-  const uid = id || `local_${crypto.randomUUID?.() || Math.random().toString(36).slice(2, 12)}`;
-  const uname = username || `Striker_${Math.floor(1000 + Math.random() * 9000)}`;
+function createStarterLoadouts(): LoadoutPreset[] {
+  return [
+    { name: 'Alpha Assault', primary: 'vanguard_plasma', secondary: 'viper_pistol', tactical: 'shield_device', grenade: 'energy_grenade', character: 'vanguard_ops' },
+    { name: 'Recon Strike', primary: 'vanguard_plasma', secondary: 'viper_pistol', tactical: 'shield_device', grenade: 'energy_grenade', character: 'vanguard_ops' },
+    { name: 'Boss Siege', primary: 'vanguard_plasma', secondary: 'viper_pistol', tactical: 'shield_device', grenade: 'energy_grenade', character: 'vanguard_ops' },
+  ];
+}
+
+function createDefaultProfile(username?: string, id?: string, isGuest = true): PlayerProfile {
+  const uid = id || `guest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const uname = (username || `Striker_${Math.floor(1000 + Math.random() * 9000)}`).replace(/[^a-zA-Z0-9_]/g, '').slice(0, 20) || 'Striker01';
   return {
     id: uid,
     player_code: randomCode('MS-', 6),
     username: uname,
     display_name: uname,
+    country_code: 'PK',
     avatar_id: 'cyber_striker',
+    character_id: 'vanguard_ops',
     armor_skin: 'obsidian_neon',
+    drone_skin: 'factory_steel',
     title: 'Rookie Striker',
     badge: 'starter_bolt',
+    squad_id: null,
+    squad_name: null,
+    squad_tag: null,
     is_guest: isGuest,
     email: null,
     email_verified: false,
+    google_linked: false,
     level: 1,
     xp: 0,
-    coins: 650,
+    coins: 850,
+    battle_pass_xp: 0,
+    battle_pass_tier: 1,
+    daily_login_streak: 1,
+    last_daily_claim_date: null,
     rank_points: 1000,
     rank_tier: 'Bronze I',
     wins: 0,
@@ -135,14 +180,28 @@ function createDefaultGuestProfile(username?: string, id?: string, isGuest = tru
     shield_level: 1,
     active_companion: 'scout_orb',
     online_status: 'online',
-    privacy_allow_invites: true,
-    privacy_show_online: true,
+    privacy_settings: {
+      profileVisibility: 'public',
+      showOnline: true,
+      allowFriendRequests: true,
+      allowInvites: true,
+      showMatchHistory: true,
+      safePlayParentalLock: false,
+    },
+    alert_settings: {
+      matchInvites: true,
+      friendRequests: true,
+      dailyRewards: true,
+      missionReminders: true,
+      squadAlerts: true,
+      events: true,
+    },
   };
 }
 
 export class GameBackend {
   private supabase: SupabaseClient | null = null;
-  private cloudConfig: CloudConfig = { url: '', anonKey: '' };
+  private cloudConfig: CloudConfig = { url: DEFAULT_PUBLIC_SUPABASE_URL, anonKey: DEFAULT_PUBLIC_SUPABASE_KEY };
   private state: LocalGameState;
   private settings: GameSettings;
   private listeners = new Set<() => void>();
@@ -172,6 +231,10 @@ export class GameBackend {
     return this.supabase !== null;
   }
 
+  get isSignedInCloud(): boolean {
+    return this.supabase !== null && Boolean(this.state.profile && !this.state.profile.is_guest);
+  }
+
   getCloudConfig(): CloudConfig {
     return { ...this.cloudConfig };
   }
@@ -181,16 +244,14 @@ export class GameBackend {
     const cleanKey = anonKey.trim();
     if (!cleanUrl || !cleanKey) {
       localStorage.removeItem(STORAGE_KEYS.cloudConfig);
-      this.cloudConfig = { url: '', anonKey: '' };
-      this.supabase = null;
+      this.cloudConfig = { url: DEFAULT_PUBLIC_SUPABASE_URL, anonKey: DEFAULT_PUBLIC_SUPABASE_KEY };
+      this.initCloudClient();
       this.emit();
       return { ok: true };
     }
-    if (!cleanUrl.startsWith('https://')) {
-      return { ok: false, error: 'Supabase URL must start with https://' };
-    }
-    if (cleanKey.includes('service_role')) {
-      return { ok: false, error: 'Never enter a service_role key in the client app. Use the publishable/anon key.' };
+    if (!cleanUrl.startsWith('https://')) return { ok: false, error: 'Supabase URL must start with https://' };
+    if (cleanKey.includes('service_role') || cleanKey.startsWith('sb_secret_')) {
+      return { ok: false, error: 'Security block: never enter a service_role or secret key in the client app.' };
     }
     this.cloudConfig = { url: cleanUrl, anonKey: cleanKey };
     localStorage.setItem(STORAGE_KEYS.cloudConfig, JSON.stringify(this.cloudConfig));
@@ -201,15 +262,15 @@ export class GameBackend {
 
   private initCloudClient(): void {
     const buildCfg = nativeBridge.getBuildSupabaseConfig();
-    let savedCfg: CloudConfig = { url: '', anonKey: '' };
+    let savedCfg: Partial<CloudConfig> = {};
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.cloudConfig);
       if (raw) savedCfg = JSON.parse(raw);
     } catch {
       // ignore
     }
-    const url = savedCfg.url || buildCfg.url || '';
-    const anonKey = savedCfg.anonKey || buildCfg.anonKey || '';
+    const url = savedCfg.url || buildCfg.url || DEFAULT_PUBLIC_SUPABASE_URL;
+    const anonKey = savedCfg.anonKey || buildCfg.anonKey || DEFAULT_PUBLIC_SUPABASE_KEY;
     this.cloudConfig = { url, anonKey };
 
     if (url && anonKey) {
@@ -220,9 +281,7 @@ export class GameBackend {
           detectSessionInUrl: true,
           flowType: 'pkce',
         },
-        realtime: {
-          params: { eventsPerSecond: 20 },
-        },
+        realtime: { params: { eventsPerSecond: 20 } },
       });
     } else {
       this.supabase = null;
@@ -231,26 +290,56 @@ export class GameBackend {
 
   private bindOAuthDeepLink(): void {
     nativeBridge.onOAuthCallback(async (callbackUrl) => {
-      if (!this.supabase) return;
-      try {
-        const parsed = new URL(callbackUrl);
-        const code = parsed.searchParams.get('code');
-        if (code) {
-          const { data, error } = await this.supabase.auth.exchangeCodeForSession(code);
-          if (!error && data.user) {
+      await this.handleOAuthCallbackUrl(callbackUrl);
+    });
+  }
+
+  async handleOAuthCallbackUrl(callbackUrl: string): Promise<{ ok: boolean; error?: string }> {
+    if (!this.supabase) return { ok: false, error: 'Cloud client unavailable' };
+    try {
+      const parsed = new URL(callbackUrl);
+      const code = parsed.searchParams.get('code');
+      const errDesc = parsed.searchParams.get('error_description') || parsed.searchParams.get('error');
+      if (errDesc) return { ok: false, error: decodeURIComponent(errDesc) };
+
+      if (code) {
+        const { data, error } = await this.supabase.auth.exchangeCodeForSession(code);
+        if (error) return { ok: false, error: error.message };
+        if (data.user) {
+          await this.hydrateFromCloudUser(data.user);
+          this.emit();
+          return { ok: true };
+        }
+      }
+
+      // Support implicit fragment tokens if returned by OAuth provider
+      if (parsed.hash && parsed.hash.includes('access_token=')) {
+        const hashParams = new URLSearchParams(parsed.hash.slice(1));
+        const access_token = hashParams.get('access_token');
+        const refresh_token = hashParams.get('refresh_token');
+        if (access_token && refresh_token) {
+          const { data, error } = await this.supabase.auth.setSession({ access_token, refresh_token });
+          if (error) return { ok: false, error: error.message };
+          if (data.user) {
             await this.hydrateFromCloudUser(data.user);
             this.emit();
+            return { ok: true };
           }
         }
-      } catch {
-        // handled via toast in UI
       }
-    });
+      return { ok: false, error: 'OAuth callback contained no authorization code' };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
   }
 
   async restoreSession(): Promise<PlayerProfile | null> {
     if (this.supabase) {
       try {
+        // Handle web OAuth redirect code in URL if opened on Vercel web
+        if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
+          await this.handleOAuthCallbackUrl(window.location.href);
+        }
         const { data } = await this.supabase.auth.getUser();
         if (data.user) {
           await this.hydrateFromCloudUser(data.user);
@@ -258,76 +347,141 @@ export class GameBackend {
           return this.state.profile;
         }
       } catch {
-        // fall through to cached local session if offline
+        // Offline — preserve local session cleanly (Guest Mode works 100% offline!)
       }
     }
     return this.state.profile;
   }
 
+  /**
+   * Hydrates user profile from live `msar_*` Supabase tables.
+   * If user previously earned progress in Offline Guest Mode, merges their guest XP/coins/weapons cleanly!
+   */
   private async hydrateFromCloudUser(user: User): Promise<void> {
     if (!this.supabase) return;
-    const { data: prof } = await this.supabase
-      .from('profiles')
-      .select('*')
+    const prevGuest = this.state.profile?.is_guest ? { ...this.state.profile } : null;
+    const prevGuestInv = prevGuest ? [...this.state.inventory] : [];
+
+    const { data: existing } = await this.supabase
+      .from('msar_profiles')
+      .select('*, msar_squads(name, tag)')
       .eq('id', user.id)
       .maybeSingle();
 
-    if (prof) {
+    const isGoogle = Boolean(user.app_metadata?.provider === 'google' || user.identities?.some((i) => i.provider === 'google'));
+
+    if (existing) {
+      const sq = existing.msar_squads as { name?: string; tag?: string } | null;
+      const mergedCoins = prevGuest ? Math.max(Number(existing.coins), Number(existing.coins) + Math.max(0, prevGuest.coins - 850)) : Number(existing.coins);
+      const mergedXp = prevGuest ? Number(existing.xp) + prevGuest.xp : Number(existing.xp);
+
       this.state.profile = {
-        ...prof,
+        ...createDefaultProfile(existing.username, user.id, false),
+        ...existing,
+        coins: mergedCoins,
+        xp: mergedXp,
+        level: computeLevelFromXp(mergedXp),
+        squad_name: sq?.name || null,
+        squad_tag: sq?.tag || null,
         email: user.email || null,
         email_verified: Boolean(user.email_confirmed_at),
-        is_guest: Boolean(prof.is_guest || user.is_anonymous),
+        google_linked: isGoogle,
+        is_guest: false,
       };
+
+      if (prevGuest && (prevGuest.xp > 0 || prevGuest.coins > 850)) {
+        await this.supabase
+          .from('msar_profiles')
+          .update({ xp: mergedXp, coins: mergedCoins, level: computeLevelFromXp(mergedXp), updated_at: new Date().toISOString() })
+          .eq('id', user.id);
+      }
     } else {
-      const fallback = createDefaultGuestProfile(
-        (user.user_metadata?.username as string) || user.email?.split('@')[0],
-        user.id,
-        Boolean(user.is_anonymous)
-      );
-      fallback.email = user.email || null;
-      fallback.email_verified = Boolean(user.email_confirmed_at);
-      this.state.profile = fallback;
+      // First time playing Mobeen Strike AR with this account — create `msar_profiles` row (migrating guest progress if any!)
+      const baseName = (
+        prevGuest?.username ||
+        (user.user_metadata?.username as string) ||
+        (user.user_metadata?.full_name as string) ||
+        user.email?.split('@')[0] ||
+        'Striker'
+      )
+        .replace(/[^a-zA-Z0-9_]/g, '')
+        .slice(0, 15);
+      const uniqueUsername = `${baseName.length >= 3 ? baseName : 'Striker'}_${user.id.slice(0, 5)}`;
+      const fresh = createDefaultProfile(uniqueUsername, user.id, false);
+      fresh.display_name = (user.user_metadata?.full_name as string) || prevGuest?.display_name || uniqueUsername;
+      fresh.avatar_url = (user.user_metadata?.avatar_url as string) || null;
+      fresh.email = user.email || null;
+      fresh.email_verified = Boolean(user.email_confirmed_at);
+      fresh.google_linked = isGoogle;
+      if (prevGuest) {
+        fresh.xp = prevGuest.xp;
+        fresh.level = computeLevelFromXp(prevGuest.xp);
+        fresh.coins = Math.max(fresh.coins, prevGuest.coins);
+        fresh.wins = prevGuest.wins;
+        fresh.kills = prevGuest.kills;
+        fresh.matches_played = prevGuest.matches_played;
+      }
+
+      await this.supabase.from('msar_profiles').upsert({
+        id: user.id,
+        player_code: fresh.player_code,
+        username: fresh.username,
+        display_name: fresh.display_name,
+        avatar_url: fresh.avatar_url,
+        country_code: fresh.country_code,
+        level: fresh.level,
+        xp: fresh.xp,
+        coins: fresh.coins,
+        wins: fresh.wins,
+        kills: fresh.kills,
+        matches_played: fresh.matches_played,
+        is_guest: false,
+        online_status: 'online',
+      });
+
+      this.state.profile = fresh;
+      const starterAndGuest = prevGuestInv.length > 0 ? prevGuestInv : createStarterInventory();
+      for (const item of starterAndGuest) {
+        await this.supabase.from('msar_inventory').upsert(
+          { user_id: user.id, ...item },
+          { onConflict: 'user_id,item_type,item_id' }
+        );
+      }
     }
 
-    // Hydrate inventory, missions, recent matches, rewards
-    const [invRes, misRes, matRes, rewRes] = await Promise.all([
-      this.supabase.from('player_inventory').select('*').eq('user_id', user.id),
-      this.supabase.from('mission_progress').select('*').eq('user_id', user.id),
+    // Hydrate inventory, missions, battle pass claims, matches, transactions
+    const [invRes, misRes, bpRes, matRes, txRes] = await Promise.all([
+      this.supabase.from('msar_inventory').select('*').eq('user_id', user.id),
+      this.supabase.from('msar_mission_progress').select('*').eq('user_id', user.id),
+      this.supabase.from('msar_battle_pass_claims').select('tier').eq('user_id', user.id),
       this.supabase
-        .from('match_participants')
-        .select('*, matches(game_mode, is_multiplayer, ar_mode, duration_seconds, server_validated, metadata)')
+        .from('msar_match_participants')
+        .select('*, msar_matches(game_mode, is_multiplayer, is_ranked, ar_mode, duration_seconds, server_validated, metadata)')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(25),
-      this.supabase
-        .from('reward_history')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(30),
+      this.supabase.from('msar_transactions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(30),
     ]);
 
-    if (invRes.data && invRes.data.length > 0) {
-      this.state.inventory = invRes.data as InventoryItemState[];
-    }
+    if (invRes.data && invRes.data.length > 0) this.state.inventory = invRes.data as InventoryItemState[];
     if (misRes.data) {
-      const map: Record<string, MissionProgressRecord> = {};
-      for (const m of misRes.data) {
-        map[m.mission_id] = m as MissionProgressRecord;
-      }
-      this.state.missions = map;
+      const mMap: Record<string, MissionProgressRecord> = {};
+      for (const row of misRes.data) mMap[row.mission_id] = row as MissionProgressRecord;
+      this.state.missions = mMap;
     }
+    if (bpRes.data) this.state.claimedBattlePassTiers = bpRes.data.map((r) => Number(r.tier));
+    if (txRes.data) this.state.transactions = txRes.data as StoreTransaction[];
     if (matRes.data) {
       this.state.matches = matRes.data.map((row: Record<string, unknown>) => {
-        const matchMeta = (row.matches || {}) as Record<string, unknown>;
-        const extra = (matchMeta.metadata || {}) as Record<string, unknown>;
+        const m = (row.msar_matches || {}) as Record<string, unknown>;
+        const extra = (m.metadata || {}) as Record<string, unknown>;
         return {
           id: String(row.match_id || row.id),
-          game_mode: String(matchMeta.game_mode || 'battle'),
-          is_multiplayer: Boolean(matchMeta.is_multiplayer),
-          ar_mode: (matchMeta.ar_mode as ArModeType) || 'estimated_vision',
-          duration_seconds: Number(matchMeta.duration_seconds || 0),
+          game_mode: String(m.game_mode || 'solo'),
+          is_multiplayer: Boolean(m.is_multiplayer),
+          is_ranked: Boolean(m.is_ranked),
+          ar_mode: (m.ar_mode as ArModeType) || 'estimated_vision',
+          duration_seconds: Number(m.duration_seconds || 0),
           outcome: (row.outcome as 'win' | 'loss' | 'draw') || 'win',
           kills: Number(row.kills || 0),
           deaths: Number(row.deaths || 0),
@@ -339,7 +493,7 @@ export class GameBackend {
           xp_earned: Number(row.xp_earned || 0),
           coins_earned: Number(row.coins_earned || 0),
           rank_delta: Number(row.rank_delta || 0),
-          server_validated: Boolean(matchMeta.server_validated),
+          server_validated: Boolean(m.server_validated),
           mission_id: (extra.mission_id as string) || null,
           waves_cleared: Number(extra.waves_cleared || 0),
           boss_defeated: Boolean(extra.boss_defeated),
@@ -348,26 +502,15 @@ export class GameBackend {
         };
       });
     }
-    if (rewRes.data) {
-      this.state.rewards = rewRes.data as RewardHistoryEntry[];
-    }
 
-    // Mark user online
-    await this.supabase
-      .from('profiles')
-      .update({ online_status: 'online', last_seen_at: new Date().toISOString() })
-      .eq('id', user.id);
+    await this.supabase.from('msar_profiles').update({ online_status: 'online', last_seen_at: new Date().toISOString() }).eq('id', user.id);
+    this.pushLocalNotification('system', 'Cloud Account Synced', `Welcome back, ${this.state.profile?.display_name}!`);
   }
 
   // -------------------- AUTHENTICATION --------------------
 
   async signInWithGoogle(): Promise<{ ok: boolean; message?: string; error?: string }> {
-    if (!this.supabase) {
-      return {
-        ok: false,
-        error: 'Cloud backend not connected yet. Open "Cloud Backend Setup" below and enter your Supabase Project URL & Anon Key (with Google OAuth enabled).',
-      };
-    }
+    if (!this.supabase) return { ok: false, error: 'Cloud backend not configured.' };
     const redirectTo = nativeBridge.isAndroid
       ? 'com.sardarmobeen.mobeenstrikear://auth/callback'
       : window.location.origin + window.location.pathname;
@@ -377,23 +520,16 @@ export class GameBackend {
       options: {
         redirectTo,
         skipBrowserRedirect: nativeBridge.isAndroid,
-        queryParams: { prompt: 'select_account' },
+        queryParams: { prompt: 'select_account', access_type: 'offline' },
       },
     });
     if (error) return { ok: false, error: error.message };
-    if (data?.url && nativeBridge.isAndroid) {
-      nativeBridge.openExternalAuthUrl(data.url);
-    }
+    if (data?.url && nativeBridge.isAndroid) nativeBridge.openExternalAuthUrl(data.url);
     return { ok: true, message: 'Opening Google Sign-In...' };
   }
 
   async signInEmail(email: string, password: string): Promise<{ ok: boolean; error?: string }> {
-    if (!this.supabase) {
-      return {
-        ok: false,
-        error: 'Supabase Cloud Backend is not configured. Configure your Supabase URL + Anon Key or continue in Guest Mode.',
-      };
-    }
+    if (!this.supabase) return { ok: false, error: 'Cloud backend not configured.' };
     const { data, error } = await this.supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) return { ok: false, error: error.message };
     if (data.user) {
@@ -404,89 +540,64 @@ export class GameBackend {
   }
 
   async signUpEmail(email: string, password: string, username: string): Promise<{ ok: boolean; message?: string; error?: string }> {
-    if (!this.supabase) {
-      return {
-        ok: false,
-        error: 'Supabase Cloud Backend is not configured. Configure your Supabase URL + Anon Key first.',
-      };
-    }
-    const cleanUser = username.trim().replace(/[^a-zA-Z0-9_]/g, '').slice(0, 20);
-    if (cleanUser.length < 3) {
-      return { ok: false, error: 'Username must be at least 3 alphanumeric characters.' };
-    }
+    if (!this.supabase) return { ok: false, error: 'Cloud backend not configured.' };
+    const clean = username.trim().replace(/[^a-zA-Z0-9_]/g, '').slice(0, 20);
+    if (clean.length < 3) return { ok: false, error: 'Username must be at least 3 characters.' };
+
     const { data, error } = await this.supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
-        data: { username: cleanUser, full_name: cleanUser },
+        data: { username: clean, full_name: clean },
+        emailRedirectTo: nativeBridge.isAndroid
+          ? 'com.sardarmobeen.mobeenstrikear://auth/callback'
+          : window.location.origin,
       },
     });
     if (error) return { ok: false, error: error.message };
     if (data.user && data.session) {
       await this.hydrateFromCloudUser(data.user);
       this.emit();
-      return { ok: true, message: 'Account created and signed in!' };
+      return { ok: true, message: 'Account created & signed in!' };
     }
-    return { ok: true, message: 'Account created! Please check your email to verify your address.' };
+    return { ok: true, message: 'Account created! Please verify your email inbox to finish signing in.' };
   }
 
-  async signInGuest(nickname?: string): Promise<{ ok: boolean; message?: string; error?: string }> {
-    if (this.supabase) {
-      const { data, error } = await this.supabase.auth.signInAnonymously({
-        options: { data: { username: nickname || 'GuestStriker' } },
-      });
-      if (!error && data.user) {
-        await this.hydrateFromCloudUser(data.user);
-        this.emit();
-        return { ok: true, message: 'Signed in as Cloud Guest (upgradeable to full account anytime).' };
-      }
-    }
-    // Offline-capable local guest fallback when Supabase is not yet connected
-    if (!this.state.profile) {
-      this.state.profile = createDefaultGuestProfile(nickname?.trim() || undefined, undefined, true);
+  /** 100% OFFLINE-CAPABLE GUEST MODE: works with zero internet, saves locally, and upgrades cleanly to Google/Email later! */
+  async signInGuest(nickname?: string): Promise<{ ok: boolean; message?: string }> {
+    if (!this.state.profile || !this.state.profile.is_guest) {
+      this.state.profile = createDefaultProfile(nickname?.trim() || undefined, undefined, true);
     }
     this.emit();
     return {
       ok: true,
-      message: this.supabase
-        ? 'Entered Local Guest Mode.'
-        : 'Entered Local Guest Mode (connect Supabase Cloud in Settings for online multiplayer & cloud save).',
+      message: 'Offline Guest Mode active — Solo 3D AR, Army, Factory & Coins work offline and merge automatically when you link Google/Email!',
     };
   }
 
-  async upgradeGuestToEmail(email: string, password: string): Promise<{ ok: boolean; message?: string; error?: string }> {
-    if (!this.supabase) {
-      return { ok: false, error: 'Connect Supabase Cloud Backend first to upgrade a guest account.' };
-    }
-    const { data, error } = await this.supabase.auth.updateUser({
-      email: email.trim(),
-      password,
-    });
-    if (error) return { ok: false, error: error.message };
-    if (data.user && this.state.profile) {
-      this.state.profile.is_guest = false;
-      this.state.profile.email = email.trim();
-      await this.supabase.from('profiles').update({ is_guest: false }).eq('id', data.user.id);
-      this.emit();
-    }
-    return { ok: true, message: 'Guest progress linked! Confirm your email to finalize permanent access.' };
+  async linkGuestWithEmail(email: string, password: string): Promise<{ ok: boolean; message?: string; error?: string }> {
+    const uname = this.state.profile?.username || 'Striker';
+    return this.signUpEmail(email, password, uname);
   }
 
   async resetPassword(email: string): Promise<{ ok: boolean; message?: string; error?: string }> {
-    if (!this.supabase) {
-      return { ok: false, error: 'Supabase Cloud Backend is not configured.' };
-    }
-    const { error } = await this.supabase.auth.resetPasswordForEmail(email.trim());
+    if (!this.supabase) return { ok: false, error: 'Cloud backend not configured.' };
+    const { error } = await this.supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: nativeBridge.isAndroid ? 'com.sardarmobeen.mobeenstrikear://auth/callback' : window.location.origin,
+    });
     if (error) return { ok: false, error: error.message };
     return { ok: true, message: 'Password reset link sent to your email.' };
   }
 
+  async updatePassword(newPassword: string): Promise<{ ok: boolean; error?: string }> {
+    if (!this.supabase) return { ok: false, error: 'Cloud account required.' };
+    const { error } = await this.supabase.auth.updateUser({ password: newPassword });
+    return error ? { ok: false, error: error.message } : { ok: true };
+  }
+
   async signOut(): Promise<void> {
-    if (this.supabase && this.state.profile) {
-      await this.supabase
-        .from('profiles')
-        .update({ online_status: 'offline', last_seen_at: new Date().toISOString() })
-        .eq('id', this.state.profile.id);
+    if (this.supabase && this.state.profile && !this.state.profile.is_guest) {
+      await this.supabase.from('msar_profiles').update({ online_status: 'offline', last_seen_at: new Date().toISOString() }).eq('id', this.state.profile.id);
       await this.supabase.auth.signOut();
     }
     this.state.profile = null;
@@ -494,8 +605,8 @@ export class GameBackend {
   }
 
   async deleteAccount(): Promise<{ ok: boolean; error?: string }> {
-    if (this.supabase && this.state.profile) {
-      const { error } = await this.supabase.functions.invoke('delete-account', { body: {} });
+    if (this.supabase && this.state.profile && !this.state.profile.is_guest) {
+      const { error } = await this.supabase.functions.invoke('msar-delete-account', { body: {} });
       if (error) return { ok: false, error: error.message };
       await this.supabase.auth.signOut();
     }
@@ -505,18 +616,37 @@ export class GameBackend {
     return { ok: true };
   }
 
-  // -------------------- PROFILE, INVENTORY & SETTINGS --------------------
+  // -------------------- STATE, LOADOUTS, FACTORY & STORE --------------------
 
-  getState(): LocalGameState {
-    return this.state;
+  getState(): LocalGameState { return this.state; }
+  getProfile(): PlayerProfile | null { return this.state.profile; }
+  getSettings(): GameSettings { return { ...this.settings }; }
+
+  getActiveLoadout(): LoadoutPreset {
+    return this.state.loadouts[this.state.activeLoadoutIndex] || this.state.loadouts[0];
   }
 
-  getProfile(): PlayerProfile | null {
-    return this.state.profile;
+  selectLoadout(idx: number): void {
+    if (idx >= 0 && idx < this.state.loadouts.length) {
+      this.state.activeLoadoutIndex = idx;
+      this.emit();
+    }
   }
 
-  getSettings(): GameSettings {
-    return { ...this.settings };
+  updateActiveLoadout(patch: Partial<LoadoutPreset>): void {
+    const lo = this.getActiveLoadout();
+    this.state.loadouts[this.state.activeLoadoutIndex] = { ...lo, ...patch };
+    if (patch.character && this.state.profile) {
+      this.state.profile.character_id = patch.character;
+    }
+    if (this.isSignedInCloud && this.state.profile) {
+      this.supabase!.from('msar_profiles').update({
+        loadouts: this.state.loadouts,
+        active_loadout_index: this.state.activeLoadoutIndex,
+        character_id: this.state.profile.character_id,
+      }).eq('id', this.state.profile.id);
+    }
+    this.emit();
   }
 
   updateSettings(patch: Partial<GameSettings>): GameSettings {
@@ -529,24 +659,23 @@ export class GameBackend {
   async updateProfile(patch: Partial<PlayerProfile>): Promise<{ ok: boolean; error?: string }> {
     if (!this.state.profile) return { ok: false, error: 'Not signed in' };
     this.state.profile = { ...this.state.profile, ...patch };
-    if (this.supabase) {
-      const { error } = await this.supabase
-        .from('profiles')
-        .update({
-          username: this.state.profile.username,
-          display_name: this.state.profile.display_name,
-          avatar_id: this.state.profile.avatar_id,
-          armor_skin: this.state.profile.armor_skin,
-          title: this.state.profile.title,
-          badge: this.state.profile.badge,
-          armor_level: this.state.profile.armor_level,
-          shield_level: this.state.profile.shield_level,
-          active_companion: this.state.profile.active_companion,
-          privacy_allow_invites: this.state.profile.privacy_allow_invites,
-          privacy_show_online: this.state.profile.privacy_show_online,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', this.state.profile.id);
+    if (this.isSignedInCloud) {
+      const p = this.state.profile;
+      const { error } = await this.supabase!.from('msar_profiles').update({
+        display_name: p.display_name,
+        country_code: p.country_code,
+        avatar_id: p.avatar_id,
+        character_id: p.character_id,
+        armor_skin: p.armor_skin,
+        title: p.title,
+        badge: p.badge,
+        armor_level: p.armor_level,
+        shield_level: p.shield_level,
+        active_companion: p.active_companion,
+        privacy_settings: p.privacy_settings,
+        alert_settings: p.alert_settings,
+        updated_at: new Date().toISOString(),
+      }).eq('id', p.id);
       if (error) return { ok: false, error: error.message };
     }
     this.emit();
@@ -557,154 +686,232 @@ export class GameBackend {
     return this.state.inventory.some((i) => i.item_type === type && i.item_id === id);
   }
 
-  getWeaponState(id: WeaponId): InventoryItemState | undefined {
-    return this.state.inventory.find((i) => i.item_type === 'weapon' && i.item_id === id);
+  getInventoryItem(type: InventoryItemState['item_type'], id: string): InventoryItemState | undefined {
+    return this.state.inventory.find((i) => i.item_type === type && i.item_id === id);
   }
 
-  async unlockItem(
-    type: InventoryItemState['item_type'],
-    id: string,
-    cost: number,
-    requiredLevel = 1
-  ): Promise<{ ok: boolean; error?: string }> {
+  getWeaponCustomization(weaponId: WeaponId): WeaponCustomization {
+    const def = WEAPONS.find((w) => w.id === weaponId) || WEAPONS[0];
+    const item = this.getInventoryItem(def.slot, weaponId);
+    const c = item?.custom_config || {};
+    return {
+      skinId: c.skinId || 'tactical_alloy',
+      primaryColor: c.primaryColor || def.bodyColor,
+      energyColor: c.energyColor || def.beamColor,
+      animatedFinish: c.animatedFinish || 'none',
+      optics: Boolean(c.optics),
+      energyCore: Boolean(c.energyCore),
+      coolingVent: Boolean(c.coolingVent),
+    };
+  }
+
+  async saveWeaponCustomization(weaponId: WeaponId, patch: Partial<WeaponCustomization>): Promise<void> {
+    const def = WEAPONS.find((w) => w.id === weaponId);
+    if (!def) return;
+    const item = this.getInventoryItem(def.slot, weaponId);
+    if (!item) return;
+    item.custom_config = { ...item.custom_config, ...patch };
+    if (this.isSignedInCloud && this.state.profile) {
+      await this.supabase!.from('msar_inventory').update({ custom_config: item.custom_config }).eq('user_id', this.state.profile.id).eq('item_type', def.slot).eq('item_id', weaponId);
+    }
+    this.emit();
+  }
+
+  async purchaseItem(opts: {
+    type: InventoryItemState['item_type'];
+    id: string;
+    name: string;
+    rarity: RarityTier;
+    cost: number;
+    requiredLevel?: number;
+  }): Promise<{ ok: boolean; error?: string }> {
     const p = this.state.profile;
     if (!p) return { ok: false, error: 'Sign in required' };
-    if (this.isItemUnlocked(type, id)) return { ok: true };
-    if (p.level < requiredLevel) return { ok: false, error: `Requires Level ${requiredLevel}` };
-    if (p.coins < cost) return { ok: false, error: `Need ${cost} coins (you have ${p.coins})` };
+    if (this.isItemUnlocked(opts.type, opts.id)) return { ok: true };
+    if (opts.requiredLevel && p.level < opts.requiredLevel) return { ok: false, error: `Requires Level ${opts.requiredLevel}` };
+    if (p.coins < opts.cost) return { ok: false, error: `Insufficient coins (need ${opts.cost}, have ${p.coins})` };
 
-    p.coins -= cost;
-    const item: InventoryItemState = {
-      item_type: type,
-      item_id: id,
+    p.coins -= opts.cost;
+    const inv: InventoryItemState = {
+      item_type: opts.type,
+      item_id: opts.id,
+      rarity: opts.rarity,
       upgrade_level: 1,
-      attachments: {},
-      equipped_slot: null,
+      mastery_xp: 0,
+      custom_config: {},
     };
-    this.state.inventory.push(item);
+    this.state.inventory.push(inv);
 
-    if (this.supabase) {
+    const tx: StoreTransaction = {
+      id: `tx_${Date.now()}`,
+      item_id: opts.id,
+      item_name: opts.name,
+      category: opts.type,
+      coins_spent: opts.cost,
+      coins_earned: 0,
+      balance_after: p.coins,
+      created_at: new Date().toISOString(),
+    };
+    this.state.transactions = [tx, ...this.state.transactions].slice(0, 40);
+
+    // Advance Arsenal Collector challenge
+    const col = this.state.challenges.find((c) => c.id === 'col_weapons_4');
+    if (col && (opts.type === 'primary' || opts.type === 'secondary')) {
+      const totalOwned = this.state.inventory.filter((i) => i.item_type === 'primary' || i.item_type === 'secondary').length;
+      col.progress = Math.min(col.target, totalOwned);
+    }
+
+    if (this.isSignedInCloud) {
       await Promise.all([
-        this.supabase.from('profiles').update({ coins: p.coins }).eq('id', p.id),
-        this.supabase.from('player_inventory').upsert(
-          { user_id: p.id, ...item },
-          { onConflict: 'user_id,item_type,item_id' }
-        ),
+        this.supabase!.from('msar_profiles').update({ coins: p.coins }).eq('id', p.id),
+        this.supabase!.from('msar_inventory').upsert({ user_id: p.id, ...inv }, { onConflict: 'user_id,item_type,item_id' }),
+        this.supabase!.from('msar_transactions').insert({
+          user_id: p.id, item_id: opts.id, item_name: opts.name, category: opts.type, coins_spent: opts.cost, balance_after: p.coins,
+        }),
       ]);
     }
     this.emit();
     return { ok: true };
   }
 
-  async upgradeWeapon(id: WeaponId): Promise<{ ok: boolean; error?: string }> {
+  async purchaseBundle(bundleId: string): Promise<{ ok: boolean; error?: string }> {
+    const b = STORE_BUNDLES.find((x) => x.id === bundleId);
     const p = this.state.profile;
-    const item = this.getWeaponState(id);
-    if (!p || !item) return { ok: false, error: 'Weapon not unlocked' };
-    if (item.upgrade_level >= 5) return { ok: false, error: 'Already at Max Level (5)' };
+    if (!b || !p) return { ok: false, error: 'Bundle unavailable' };
+    if (p.coins < b.cost) return { ok: false, error: `Need ${b.cost} coins` };
+    p.coins -= b.cost;
+
+    const grantMap: Record<string, { type: InventoryItemState['item_type']; rarity: RarityTier }> = {
+      gaper: { type: 'secondary', rarity: 'uncommon' },
+      onyx: { type: 'secondary', rarity: 'rare' },
+      cyber_magenta: { type: 'weapon_skin', rarity: 'rare' },
+      emp_pulse: { type: 'grenade', rarity: 'rare' },
+      ghost_recon: { type: 'character', rarity: 'rare' },
+      tactical_scanner: { type: 'tactical', rarity: 'rare' },
+    };
+
+    for (const id of b.items) {
+      const g = grantMap[id];
+      if (g && !this.isItemUnlocked(g.type, id)) {
+        this.state.inventory.push({ item_type: g.type, item_id: id, rarity: g.rarity, upgrade_level: 1, mastery_xp: 0, custom_config: {} });
+      }
+    }
+    this.state.transactions = [
+      { id: `tx_${Date.now()}`, item_id: b.id, item_name: b.name, category: 'bundle', coins_spent: b.cost, coins_earned: 0, balance_after: p.coins, created_at: new Date().toISOString() },
+      ...this.state.transactions,
+    ].slice(0, 40);
+
+    if (this.isSignedInCloud) {
+      await this.supabase!.from('msar_profiles').update({ coins: p.coins }).eq('id', p.id);
+    }
+    this.emit();
+    return { ok: true };
+  }
+
+  async upgradeWeapon(weaponId: WeaponId): Promise<{ ok: boolean; error?: string }> {
+    const def = WEAPONS.find((w) => w.id === weaponId);
+    const p = this.state.profile;
+    if (!def || !p) return { ok: false, error: 'Weapon not found' };
+    const item = this.getInventoryItem(def.slot, weaponId);
+    if (!item) return { ok: false, error: 'Unlock weapon first' };
+    if (item.upgrade_level >= 5) return { ok: false, error: 'Max upgrade level (5)' };
     const cost = item.upgrade_level * 220;
     if (p.coins < cost) return { ok: false, error: `Need ${cost} coins` };
-
     p.coins -= cost;
     item.upgrade_level += 1;
-    if (this.supabase) {
+    if (this.isSignedInCloud) {
       await Promise.all([
-        this.supabase.from('profiles').update({ coins: p.coins }).eq('id', p.id),
-        this.supabase
-          .from('player_inventory')
-          .update({ upgrade_level: item.upgrade_level })
-          .eq('user_id', p.id)
-          .eq('item_type', 'weapon')
-          .eq('item_id', id),
+        this.supabase!.from('msar_profiles').update({ coins: p.coins }).eq('id', p.id),
+        this.supabase!.from('msar_inventory').update({ upgrade_level: item.upgrade_level }).eq('user_id', p.id).eq('item_type', def.slot).eq('item_id', weaponId),
       ]);
     }
     this.emit();
     return { ok: true };
   }
 
-  async toggleWeaponAttachment(
-    id: WeaponId,
-    attachment: 'optics' | 'energyCore' | 'coolingVent'
-  ): Promise<{ ok: boolean; error?: string }> {
+  async claimDailyLoginReward(): Promise<{ ok: boolean; coins?: number; error?: string }> {
     const p = this.state.profile;
-    const item = this.getWeaponState(id);
-    if (!p || !item) return { ok: false, error: 'Weapon not unlocked' };
-    if (!item.attachments[attachment]) {
-      const cost = 180;
-      if (p.coins < cost) return { ok: false, error: `Need ${cost} coins for attachment` };
-      p.coins -= cost;
-      item.attachments[attachment] = true;
-    } else {
-      item.attachments[attachment] = false;
+    if (!p) return { ok: false, error: 'Sign in required' };
+    const today = new Date().toISOString().slice(0, 10);
+    if (p.last_daily_claim_date === today) return { ok: false, error: 'Already claimed today! Come back tomorrow.' };
+
+    const rewardCoins = 150 + Math.min(6, p.daily_login_streak) * 50;
+    p.coins += rewardCoins;
+    p.daily_login_streak += 1;
+    p.last_daily_claim_date = today;
+    this.state.transactions = [
+      { id: `daily_${Date.now()}`, item_id: 'daily_login', item_name: `Day ${p.daily_login_streak} Login Bonus`, category: 'daily_reward', coins_spent: 0, coins_earned: rewardCoins, balance_after: p.coins, created_at: new Date().toISOString() },
+      ...this.state.transactions,
+    ].slice(0, 40);
+
+    if (this.isSignedInCloud) {
+      await this.supabase!.from('msar_profiles').update({ coins: p.coins, daily_login_streak: p.daily_login_streak, last_daily_claim_date: today }).eq('id', p.id);
     }
-    if (this.supabase) {
+    this.emit();
+    return { ok: true, coins: rewardCoins };
+  }
+
+  async claimBattlePassTier(tier: number): Promise<{ ok: boolean; message?: string; error?: string }> {
+    const p = this.state.profile;
+    const reward = BATTLE_PASS_REWARDS.find((r) => r.tier === tier);
+    if (!p || !reward) return { ok: false, error: 'Reward unavailable' };
+    if (p.battle_pass_tier < tier) return { ok: false, error: `Reach Battle Pass Tier ${tier} first` };
+    if (this.state.claimedBattlePassTiers.includes(tier)) return { ok: false, error: 'Already claimed' };
+
+    this.state.claimedBattlePassTiers.push(tier);
+    if (reward.type === 'coins') {
+      p.coins += Number(reward.value);
+    } else if (reward.type === 'skin') {
+      if (!this.isItemUnlocked('weapon_skin', String(reward.value))) {
+        this.state.inventory.push({ item_type: 'weapon_skin', item_id: String(reward.value), rarity: reward.rarity, upgrade_level: 1, mastery_xp: 0, custom_config: {} });
+      }
+    } else if (reward.type === 'drone_skin') {
+      if (!this.isItemUnlocked('drone_skin', String(reward.value))) {
+        this.state.inventory.push({ item_type: 'drone_skin', item_id: String(reward.value), rarity: reward.rarity, upgrade_level: 1, mastery_xp: 0, custom_config: {} });
+      }
+    } else if (reward.type === 'weapon') {
+      const w = WEAPONS.find((x) => x.id === reward.value);
+      if (w && !this.isItemUnlocked(w.slot, w.id)) {
+        this.state.inventory.push({ item_type: w.slot, item_id: w.id, rarity: w.rarity, upgrade_level: 1, mastery_xp: 0, custom_config: {} });
+      }
+    } else if (reward.type === 'title') {
+      p.title = String(reward.value);
+    } else if (reward.type === 'badge') {
+      p.badge = String(reward.value);
+    }
+
+    if (this.isSignedInCloud) {
       await Promise.all([
-        this.supabase.from('profiles').update({ coins: p.coins }).eq('id', p.id),
-        this.supabase
-          .from('player_inventory')
-          .update({ attachments: item.attachments })
-          .eq('user_id', p.id)
-          .eq('item_type', 'weapon')
-          .eq('item_id', id),
+        this.supabase!.from('msar_battle_pass_claims').upsert({ user_id: p.id, season_id: 'S1_CYBER_VANGUARD', tier }, { onConflict: 'user_id,season_id,tier' }),
+        this.supabase!.from('msar_profiles').update({ coins: p.coins, title: p.title, badge: p.badge }).eq('id', p.id),
       ]);
     }
     this.emit();
-    return { ok: true };
+    return { ok: true, message: `Claimed Tier ${tier}: ${reward.title}!` };
   }
 
-  async setWeaponSkin(id: WeaponId, skinId: string): Promise<void> {
-    const p = this.state.profile;
-    const item = this.getWeaponState(id);
-    if (!p || !item) return;
-    item.attachments.skin = skinId;
-    if (this.supabase) {
-      await this.supabase
-        .from('player_inventory')
-        .update({ attachments: item.attachments })
-        .eq('user_id', p.id)
-        .eq('item_type', 'weapon')
-        .eq('item_id', id);
-    }
-    this.emit();
+  getWeaponStats(weaponId: WeaponId) {
+    const base = WEAPONS.find((w) => w.id === weaponId) || WEAPONS[0];
+    const item = this.getInventoryItem(base.slot, weaponId);
+    const lvl = item?.upgrade_level || 1;
+    const c = item?.custom_config || {};
+    return {
+      damage: Math.round(base.damage * (1 + (lvl - 1) * 0.12) * (c.energyCore ? 1.15 : 1)),
+      accuracyStat: Math.min(99, base.accuracyStat + (lvl - 1) * 2 + (c.optics ? 6 : 0)),
+      fireRateMs: Math.round(base.fireRateMs * (c.coolingVent ? 0.88 : 1)),
+      ammoCapacity: base.ammoCapacity + (lvl - 1) * 2,
+      reloadMs: Math.round(base.reloadMs * (c.coolingVent ? 0.85 : 1)),
+      precisionMultiplier: Number((base.precisionMultiplier + (c.optics ? 0.25 : 0)).toFixed(2)),
+    };
   }
 
-  equipWeapon(slot: 'primary' | 'secondary', id: WeaponId): void {
-    if (!this.isItemUnlocked('weapon', id)) return;
-    if (slot === 'primary') this.state.equippedPrimary = id;
-    else this.state.equippedSecondary = id;
-    this.emit();
-  }
-
-  equipAbility(slotIndex: 0 | 1 | 2, id: AbilityId): void {
-    if (!this.isItemUnlocked('ability', id)) return;
-    this.state.equippedAbilities[slotIndex] = id;
-    this.emit();
-  }
-
-  async upgradeSuit(kind: 'armor' | 'shield'): Promise<{ ok: boolean; error?: string }> {
-    const p = this.state.profile;
-    if (!p) return { ok: false, error: 'Not signed in' };
-    const current = kind === 'armor' ? p.armor_level : p.shield_level;
-    if (current >= 10) return { ok: false, error: 'Already at Max Level (10)' };
-    const cost = current * 200;
-    if (p.coins < cost) return { ok: false, error: `Need ${cost} coins` };
-    p.coins -= cost;
-    if (kind === 'armor') p.armor_level += 1;
-    else p.shield_level += 1;
-    await this.updateProfile({ coins: p.coins, armor_level: p.armor_level, shield_level: p.shield_level });
-    return { ok: true };
-  }
-
-  async equipCompanion(id: CompanionId): Promise<void> {
-    if (!this.isItemUnlocked('companion', id)) return;
-    await this.updateProfile({ active_companion: id });
-  }
-
-  // -------------------- MATCH SUBMISSION & SERVER VALIDATION --------------------
+  // -------------------- MATCH SUBMISSION (LIVE EDGE FUNCTION + DUPLICATE NONCE GUARD) --------------------
 
   async submitMatchResult(payload: {
     room_id?: string | null;
     game_mode: string;
     is_multiplayer: boolean;
+    is_ranked?: boolean;
     ar_mode: ArModeType;
     duration_seconds: number;
     outcome: 'win' | 'loss' | 'draw';
@@ -721,49 +928,31 @@ export class GameBackend {
     opponents?: Array<{ id: string; username: string; kills: number; deaths: number; team: string }>;
   }): Promise<MatchRecord> {
     const p = this.state.profile;
-    const accuracy =
-      payload.shots_fired > 0
-        ? Number(((payload.shots_hit / payload.shots_fired) * 100).toFixed(1))
-        : 0;
+    const accuracy = payload.shots_fired > 0 ? Number(((payload.shots_hit / payload.shots_fired) * 100).toFixed(1)) : 0;
+    const nonce = `msar_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
     let serverValidated = false;
-    let xpEarned =
-      (payload.outcome === 'win' ? 160 : payload.outcome === 'draw' ? 90 : 50) +
-      payload.kills * 22 +
-      payload.precision_hits * 10 +
-      (payload.waves_cleared || 0) * 35 +
-      (payload.boss_defeated ? 150 : 0);
-    let coinsEarned =
-      (payload.outcome === 'win' ? 80 : payload.outcome === 'draw' ? 45 : 25) +
-      payload.kills * 8 +
-      (payload.waves_cleared || 0) * 18 +
-      (payload.boss_defeated ? 120 : 0);
-    let rankDelta = payload.is_multiplayer
-      ? payload.outcome === 'win'
-        ? 28
-        : payload.outcome === 'draw'
-        ? 5
-        : -16
-      : payload.outcome === 'win'
-      ? 10
-      : 0;
-    let matchId = `m_${Date.now()}`;
+    let xpEarned = (payload.outcome === 'win' ? 180 : payload.outcome === 'draw' ? 95 : 55) + payload.kills * 24 + payload.precision_hits * 12 + (payload.waves_cleared || 0) * 40 + (payload.boss_defeated ? 180 : 0);
+    let coinsEarned = (payload.outcome === 'win' ? 95 : payload.outcome === 'draw' ? 50 : 30) + payload.kills * 10 + (payload.waves_cleared || 0) * 20 + (payload.boss_defeated ? 150 : 0);
+    let bpXp = Math.round(xpEarned * 0.65);
+    let rankDelta = payload.is_ranked || payload.is_multiplayer ? (payload.outcome === 'win' ? 30 : payload.outcome === 'draw' ? 6 : -16) : payload.outcome === 'win' ? 10 : 0;
+    let matchId = nonce;
 
-    // Attempt server-authoritative validation via Supabase Edge Function
-    if (this.supabase && p) {
+    if (this.isSignedInCloud && p) {
       try {
-        const { data, error } = await this.supabase.functions.invoke('validate-match', {
-          body: payload,
+        const { data, error } = await this.supabase!.functions.invoke('msar-validate-match', {
+          body: { ...payload, client_match_nonce: nonce },
         });
-        if (!error && data) {
+        if (!error && data && !data.duplicate) {
           serverValidated = Boolean(data.validated);
           xpEarned = Number(data.xp_earned ?? xpEarned);
           coinsEarned = Number(data.coins_earned ?? coinsEarned);
+          bpXp = Number(data.bp_xp_earned ?? bpXp);
           rankDelta = Number(data.rank_delta ?? rankDelta);
           matchId = String(data.match_id || matchId);
         }
       } catch {
-        // Offline / Edge Function unreachable: persist locally and mark server_validated = false
+        // Offline — saved locally
       }
     }
 
@@ -771,6 +960,7 @@ export class GameBackend {
       id: matchId,
       game_mode: payload.game_mode,
       is_multiplayer: payload.is_multiplayer,
+      is_ranked: payload.is_ranked,
       ar_mode: payload.ar_mode,
       duration_seconds: payload.duration_seconds,
       outcome: payload.outcome,
@@ -792,11 +982,12 @@ export class GameBackend {
       created_at: new Date().toISOString(),
     };
 
-    // Update local profile state immediately
     if (p) {
       p.xp += xpEarned;
-      p.coins += coinsEarned;
       p.level = computeLevelFromXp(p.xp);
+      p.coins += coinsEarned;
+      p.battle_pass_xp += bpXp;
+      p.battle_pass_tier = Math.min(15, Math.floor(p.battle_pass_xp / 450) + 1);
       p.rank_points = Math.max(0, p.rank_points + rankDelta);
       p.rank_tier = computeRankTier(p.rank_points);
       p.matches_played += 1;
@@ -816,9 +1007,13 @@ export class GameBackend {
       p.shots_hit += payload.shots_hit;
       p.precision_hits += payload.precision_hits;
       p.total_play_seconds += payload.duration_seconds;
+
+      // Weapon mastery XP for equipped primary
+      const lo = this.getActiveLoadout();
+      const primInv = this.getInventoryItem('primary', lo.primary);
+      if (primInv) primInv.mastery_xp = (primInv.mastery_xp || 0) + payload.kills * 15 + 25;
     }
 
-    // Update mission progress
     if (payload.mission_id) {
       const prev = this.state.missions[payload.mission_id];
       const stars = payload.mission_stars || (payload.outcome === 'win' ? 1 : 0);
@@ -827,30 +1022,23 @@ export class GameBackend {
         completed: Boolean(prev?.completed || payload.outcome === 'win'),
         stars: Math.max(prev?.stars || 0, stars),
         best_score: Math.max(prev?.best_score || 0, payload.damage_dealt + payload.kills * 100),
-        best_time_seconds:
-          payload.outcome === 'win'
-            ? prev?.best_time_seconds
-              ? Math.min(prev.best_time_seconds, payload.duration_seconds)
-              : payload.duration_seconds
-            : prev?.best_time_seconds || null,
+        best_time_seconds: payload.outcome === 'win' ? (prev?.best_time_seconds ? Math.min(prev.best_time_seconds, payload.duration_seconds) : payload.duration_seconds) : prev?.best_time_seconds || null,
         attempts: (prev?.attempts || 0) + 1,
       };
     }
 
-    // Update daily/weekly/event/achievement challenges
-    this.advanceChallenges(payload);
+    for (const ch of this.state.challenges) {
+      if (ch.id === 'daily_elim_15' || ch.id === 'weekly_kills_60') ch.progress = Math.min(ch.target, ch.progress + payload.kills);
+      else if (ch.id === 'daily_precision_5') ch.progress = Math.min(ch.target, ch.progress + payload.precision_hits);
+      else if (ch.id === 'daily_mission_1' && payload.outcome === 'win') ch.progress = Math.min(ch.target, ch.progress + 1);
+      else if (ch.id === 'weekly_wins_5' && payload.outcome === 'win') ch.progress = Math.min(ch.target, ch.progress + 1);
+      else if ((ch.id === 'event_neon_surge' || ch.id === 'ach_boss_slayer') && payload.boss_defeated) ch.progress = Math.min(ch.target, ch.progress + 1);
+      else if (ch.id === 'ach_first_blood') ch.progress = Math.min(ch.target, ch.progress + 1);
+    }
 
-    // Append match and reward logs
     this.state.matches = [record, ...this.state.matches].slice(0, 50);
     this.state.rewards = [
-      {
-        id: `rew_${Date.now()}`,
-        source: payload.mission_id ? `Mission ${payload.mission_id}` : payload.game_mode,
-        title: `${payload.game_mode.toUpperCase()} — ${payload.outcome.toUpperCase()}`,
-        xp_delta: xpEarned,
-        coins_delta: coinsEarned,
-        created_at: new Date().toISOString(),
-      },
+      { id: `rew_${Date.now()}`, source: payload.game_mode, title: `${payload.game_mode.toUpperCase()} (${payload.outcome.toUpperCase()})`, xp_delta: xpEarned, coins_delta: coinsEarned, created_at: new Date().toISOString() },
       ...this.state.rewards,
     ].slice(0, 50);
 
@@ -858,246 +1046,248 @@ export class GameBackend {
     return record;
   }
 
-  private advanceChallenges(payload: {
-    outcome: 'win' | 'loss' | 'draw';
-    kills: number;
-    precision_hits: number;
-    mission_id?: string | null;
-    boss_defeated?: boolean;
-  }): void {
-    for (const ch of this.state.challenges) {
-      if (ch.id === 'daily_elim_15' || ch.id === 'weekly_kills_60') {
-        ch.progress = Math.min(ch.target, ch.progress + payload.kills);
-      } else if (ch.id === 'daily_precision_5' || ch.id === 'ach_sharpshooter') {
-        ch.progress = Math.min(ch.target, ch.progress + payload.precision_hits);
-      } else if (ch.id === 'daily_mission_1' && payload.outcome === 'win') {
-        ch.progress = Math.min(ch.target, ch.progress + 1);
-      } else if (ch.id === 'weekly_wins_5' && payload.outcome === 'win') {
-        ch.progress = Math.min(ch.target, ch.progress + 1);
-      } else if ((ch.id === 'event_neon_surge' || ch.id === 'ach_boss_slayer') && payload.boss_defeated) {
-        ch.progress = Math.min(ch.target, ch.progress + 1);
-      } else if (ch.id === 'ach_first_blood') {
-        ch.progress = Math.min(ch.target, ch.progress + 1);
-      }
-    }
-  }
-
-  claimChallenge(challengeId: string): { ok: boolean; error?: string } {
-    const ch = this.state.challenges.find((c) => c.id === challengeId);
+  claimChallenge(id: string): { ok: boolean; error?: string } {
+    const ch = this.state.challenges.find((c) => c.id === id);
     const p = this.state.profile;
-    if (!ch || !p) return { ok: false, error: 'Challenge unavailable' };
+    if (!ch || !p) return { ok: false, error: 'Challenge not found' };
     if (ch.claimed) return { ok: false, error: 'Already claimed' };
-    if (ch.progress < ch.target) return { ok: false, error: 'Not completed yet' };
-
+    if (ch.progress < ch.target) return { ok: false, error: 'Complete objective first' };
     ch.claimed = true;
     p.xp += ch.xpReward;
     p.coins += ch.coinReward;
     p.level = computeLevelFromXp(p.xp);
-    this.state.rewards = [
-      {
-        id: `ch_${Date.now()}`,
-        source: ch.type,
-        title: `Claimed: ${ch.title}`,
-        xp_delta: ch.xpReward,
-        coins_delta: ch.coinReward,
-        created_at: new Date().toISOString(),
-      },
-      ...this.state.rewards,
-    ].slice(0, 50);
-
-    if (this.supabase) {
-      this.supabase.from('profiles').update({ xp: p.xp, coins: p.coins, level: p.level }).eq('id', p.id);
+    if (this.isSignedInCloud) {
+      this.supabase!.from('msar_profiles').update({ xp: p.xp, coins: p.coins, level: p.level }).eq('id', p.id);
     }
     this.emit();
     return { ok: true };
   }
 
-  // -------------------- FRIENDS, SEARCH, BLOCK, REPORT & LEADERBOARDS --------------------
+  // -------------------- SQUADS, FRIENDS, STANDINGS & NOTIFICATIONS --------------------
+
+  async createSquad(name: string, tag: string, badge: string): Promise<{ ok: boolean; error?: string }> {
+    const p = this.state.profile;
+    if (!p) return { ok: false, error: 'Sign in required' };
+    const cleanName = name.trim().slice(0, 28);
+    const cleanTag = tag.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+    if (cleanName.length < 3 || cleanTag.length < 2) return { ok: false, error: 'Squad name (3+ chars) and tag (2-5 chars) required.' };
+
+    let squadId = `sq_${Date.now()}`;
+    if (this.isSignedInCloud) {
+      const { data, error } = await this.supabase!.from('msar_squads').insert({ name: cleanName, tag: cleanTag, badge, leader_id: p.id }).select('id').single();
+      if (error || !data) return { ok: false, error: error?.message || 'Could not create squad' };
+      squadId = data.id;
+      await Promise.all([
+        this.supabase!.from('msar_squad_members').upsert({ squad_id: squadId, user_id: p.id, role: 'leader' }),
+        this.supabase!.from('msar_profiles').update({ squad_id: squadId }).eq('id', p.id),
+      ]);
+    }
+    p.squad_id = squadId;
+    p.squad_name = cleanName;
+    p.squad_tag = cleanTag;
+    this.state.mySquad = {
+      id: squadId, name: cleanName, tag: cleanTag, badge, description: 'Elite AR Strike Squad', leader_id: p.id,
+      total_xp: p.xp, total_wins: p.wins, total_matches: p.matches_played, member_count: 1,
+      members: [{ user_id: p.id, username: p.username, role: 'leader', level: p.level }],
+    };
+    this.emit();
+    return { ok: true };
+  }
+
+  async fetchPublicSquads(): Promise<SquadInfo[]> {
+    if (this.isSignedInCloud) {
+      const { data } = await this.supabase!.from('msar_squad_leaderboard').select('*').limit(30);
+      if (data && data.length > 0) return data as SquadInfo[];
+    }
+    return this.state.mySquad ? [this.state.mySquad] : [];
+  }
+
+  async joinSquad(squad: SquadInfo): Promise<{ ok: boolean; error?: string }> {
+    const p = this.state.profile;
+    if (!p) return { ok: false, error: 'Sign in required' };
+    if (this.isSignedInCloud) {
+      const { error } = await this.supabase!.from('msar_squad_members').upsert({ squad_id: squad.id, user_id: p.id, role: 'member' }, { onConflict: 'user_id' });
+      if (error) return { ok: false, error: error.message };
+      await this.supabase!.from('msar_profiles').update({ squad_id: squad.id }).eq('id', p.id);
+    }
+    p.squad_id = squad.id;
+    p.squad_name = squad.name;
+    p.squad_tag = squad.tag;
+    this.state.mySquad = squad;
+    this.emit();
+    return { ok: true };
+  }
+
+  async leaveSquad(): Promise<void> {
+    const p = this.state.profile;
+    if (!p) return;
+    if (this.isSignedInCloud && p.squad_id) {
+      await Promise.all([
+        this.supabase!.from('msar_squad_members').delete().eq('user_id', p.id),
+        this.supabase!.from('msar_profiles').update({ squad_id: null }).eq('id', p.id),
+      ]);
+    }
+    p.squad_id = null;
+    p.squad_name = null;
+    p.squad_tag = null;
+    this.state.mySquad = null;
+    this.emit();
+  }
 
   async searchPlayers(query: string): Promise<PlayerProfile[]> {
+    if (!this.isSignedInCloud || !query.trim()) return [];
     const q = query.trim();
-    if (!q || !this.supabase) return [];
-    const { data } = await this.supabase
-      .from('profiles')
-      .select('*')
-      .or(`username.ilike.%${q}%,player_code.ilike.%${q}%`)
-      .limit(15);
+    const { data } = await this.supabase!.from('msar_profiles').select('*').or(`username.ilike.%${q}%,player_code.ilike.%${q}%`).limit(15);
     const myId = this.state.profile?.id;
     return ((data || []) as PlayerProfile[]).filter((u) => u.id !== myId && !this.state.blockedIds.includes(u.id));
   }
 
   async loadFriends(): Promise<FriendEntry[]> {
     const p = this.state.profile;
-    if (!this.supabase || !p) return this.state.friends;
-
-    const { data } = await this.supabase
-      .from('friendships')
-      .select('id, requester_id, addressee_id, status')
-      .or(`requester_id.eq.${p.id},addressee_id.eq.${p.id}`)
-      .in('status', ['pending', 'accepted']);
-
-    if (!data || data.length === 0) {
-      this.state.friends = [];
-      this.emit();
-      return [];
-    }
-
+    if (!this.isSignedInCloud || !p) return this.state.friends;
+    const { data } = await this.supabase!.from('msar_friendships').select('id, requester_id, addressee_id, status').or(`requester_id.eq.${p.id},addressee_id.eq.${p.id}`).in('status', ['pending', 'accepted']);
+    if (!data || data.length === 0) { this.state.friends = []; this.emit(); return []; }
     const otherIds = data.map((f) => (f.requester_id === p.id ? f.addressee_id : f.requester_id));
-    const { data: profiles } = await this.supabase
-      .from('profiles')
-      .select('id, username, display_name, player_code, level, rank_tier, online_status')
-      .in('id', otherIds);
-
-    const map = new Map((profiles || []).map((pr) => [pr.id, pr]));
-    this.state.friends = data
-      .map((row) => {
-        const otherId = row.requester_id === p.id ? row.addressee_id : row.requester_id;
-        const prof = map.get(otherId);
-        if (!prof) return null;
-        const status: FriendEntry['status'] =
-          row.status === 'accepted'
-            ? 'accepted'
-            : row.addressee_id === p.id
-            ? 'pending_incoming'
-            : 'pending_outgoing';
-        return {
-          friendship_id: String(row.id),
-          user_id: otherId,
-          username: prof.username,
-          display_name: prof.display_name,
-          player_code: prof.player_code,
-          level: prof.level,
-          rank_tier: prof.rank_tier,
-          online_status: prof.online_status,
-          status,
-        } as FriendEntry;
-      })
-      .filter((x): x is FriendEntry => x !== null);
-
+    const { data: profs } = await this.supabase!.from('msar_profiles').select('id, username, display_name, player_code, level, rank_tier, online_status').in('id', otherIds);
+    const map = new Map((profs || []).map((pr) => [pr.id, pr]));
+    this.state.friends = data.map((row) => {
+      const otherId = row.requester_id === p.id ? row.addressee_id : row.requester_id;
+      const pr = map.get(otherId);
+      if (!pr) return null;
+      return {
+        friendship_id: String(row.id),
+        user_id: otherId,
+        username: pr.username,
+        display_name: pr.display_name,
+        player_code: pr.player_code,
+        level: pr.level,
+        rank_tier: pr.rank_tier,
+        online_status: pr.online_status,
+        status: row.status === 'accepted' ? 'accepted' : row.addressee_id === p.id ? 'pending_incoming' : 'pending_outgoing',
+      } as FriendEntry;
+    }).filter((x): x is FriendEntry => x !== null);
     this.emit();
     return this.state.friends;
   }
 
-  async sendFriendRequest(targetUserId: string): Promise<{ ok: boolean; error?: string }> {
+  async sendFriendRequest(targetId: string): Promise<{ ok: boolean; error?: string }> {
     const p = this.state.profile;
-    if (!this.supabase || !p) return { ok: false, error: 'Connect Supabase Cloud to add online friends.' };
-    const { error } = await this.supabase.from('friendships').insert({
-      requester_id: p.id,
-      addressee_id: targetUserId,
-      status: 'pending',
-    });
+    if (!this.isSignedInCloud || !p) return { ok: false, error: 'Sign in with Google or Email to add online friends.' };
+    const { error } = await this.supabase!.from('msar_friendships').insert({ requester_id: p.id, addressee_id: targetId, status: 'pending' });
     if (error) return { ok: false, error: error.message };
     await this.loadFriends();
     return { ok: true };
   }
 
-  async respondFriendRequest(friendshipId: string, accept: boolean): Promise<{ ok: boolean; error?: string }> {
-    if (!this.supabase) return { ok: false, error: 'Offline' };
-    const { error } = await this.supabase
-      .from('friendships')
-      .update({ status: accept ? 'accepted' : 'rejected', updated_at: new Date().toISOString() })
-      .eq('id', Number(friendshipId));
-    if (error) return { ok: false, error: error.message };
+  async respondFriendRequest(fid: string, accept: boolean): Promise<void> {
+    if (!this.isSignedInCloud) return;
+    await this.supabase!.from('msar_friendships').update({ status: accept ? 'accepted' : 'rejected' }).eq('id', Number(fid));
     await this.loadFriends();
-    return { ok: true };
   }
 
-  async removeFriend(friendshipId: string): Promise<void> {
-    if (this.supabase) {
-      await this.supabase.from('friendships').delete().eq('id', Number(friendshipId));
+  async removeFriend(fid: string): Promise<void> {
+    if (this.isSignedInCloud) {
+      await this.supabase!.from('msar_friendships').delete().eq('id', Number(fid));
       await this.loadFriends();
     } else {
-      this.state.friends = this.state.friends.filter((f) => f.friendship_id !== friendshipId);
+      this.state.friends = this.state.friends.filter((f) => f.friendship_id !== fid);
       this.emit();
     }
   }
 
-  async blockPlayer(targetUserId: string): Promise<void> {
-    if (!this.state.blockedIds.includes(targetUserId)) {
-      this.state.blockedIds.push(targetUserId);
-    }
-    const p = this.state.profile;
-    if (this.supabase && p) {
-      await this.supabase.from('blocked_players').upsert(
-        { blocker_id: p.id, blocked_id: targetUserId },
-        { onConflict: 'blocker_id,blocked_id' }
-      );
+  async blockPlayer(targetId: string): Promise<void> {
+    if (!this.state.blockedIds.includes(targetId)) this.state.blockedIds.push(targetId);
+    if (this.isSignedInCloud && this.state.profile) {
+      await this.supabase!.from('msar_blocked_players').upsert({ blocker_id: this.state.profile.id, blocked_id: targetId }, { onConflict: 'blocker_id,blocked_id' });
     }
     this.emit();
   }
 
-  async reportPlayer(
-    targetUserId: string,
-    reason: 'cheating' | 'abusive_chat' | 'unsportsmanlike' | 'impersonation' | 'other',
-    details: string
-  ): Promise<{ ok: boolean; error?: string }> {
-    const p = this.state.profile;
-    if (!this.supabase || !p) {
-      return { ok: true };
+  async reportPlayer(targetId: string, reason: 'cheating' | 'abusive_chat' | 'unsportsmanlike' | 'impersonation' | 'other', details: string): Promise<void> {
+    if (this.isSignedInCloud && this.state.profile) {
+      await this.supabase!.from('msar_reports').insert({ reporter_id: this.state.profile.id, reported_id: targetId, reason, details: details.slice(0, 480) });
     }
-    const { error } = await this.supabase.from('player_reports').insert({
-      reporter_id: p.id,
-      reported_id: targetUserId,
-      reason,
-      details: details.slice(0, 480),
-    });
-    if (error) return { ok: false, error: error.message };
-    return { ok: true };
   }
 
   async sendRoomInvite(roomId: string, recipientId: string): Promise<{ ok: boolean; error?: string }> {
     const p = this.state.profile;
-    if (!this.supabase || !p) return { ok: false, error: 'Cloud backend required for online friend invites' };
-    const { error } = await this.supabase.from('room_invites').insert({
-      room_id: roomId,
-      sender_id: p.id,
-      recipient_id: recipientId,
-      status: 'pending',
-    });
-    if (error) return { ok: false, error: error.message };
+    if (!this.isSignedInCloud || !p) return { ok: false, error: 'Online account required for cloud invites.' };
+    const { error } = await this.supabase!.from('msar_room_invites').insert({ room_id: roomId, sender_id: p.id, recipient_id: recipientId });
+    return error ? { ok: false, error: error.message } : { ok: true };
+  }
+
+  async fetchWorldLeaderboard(): Promise<{ live: boolean; rows: Array<Record<string, unknown>> }> {
+    if (this.isSignedInCloud) {
+      const { data } = await this.supabase!.from('msar_world_leaderboard').select('*').limit(50);
+      if (data && data.length > 0) return { live: true, rows: data };
+    }
+    const p = this.state.profile;
+    if (!p) return { live: false, rows: [] };
+    const acc = p.shots_fired > 0 ? Number(((p.shots_hit / p.shots_fired) * 100).toFixed(1)) : 0;
+    return {
+      live: false,
+      rows: [{
+        id: p.id, player_code: p.player_code, username: p.username, display_name: p.display_name,
+        country_code: p.country_code, avatar_id: p.avatar_id, level: p.level, xp: p.xp,
+        rank_points: p.rank_points, rank_tier: p.rank_tier, wins: p.wins, kills: p.kills,
+        squad_name: p.squad_name, accuracy: acc,
+      }],
+    };
+  }
+
+  pushLocalNotification(category: NotificationItem['category'], title: string, body: string): void {
+    this.state.notifications = [
+      { id: `n_${Date.now()}_${Math.random()}`, category, title, body, is_read: false, created_at: new Date().toISOString() },
+      ...this.state.notifications,
+    ].slice(0, 25);
+    this.emit();
+  }
+
+  markAllNotificationsRead(): void {
+    this.state.notifications.forEach((n) => (n.is_read = true));
+    this.emit();
+  }
+
+  async upgradeSuit(kind: 'armor' | 'shield'): Promise<{ ok: boolean; error?: string }> {
+    const p = this.state.profile;
+    if (!p) return { ok: false, error: 'Sign in required' };
+    const cur = kind === 'armor' ? p.armor_level : p.shield_level;
+    if (cur >= 10) return { ok: false, error: 'Already Max Level (10)' };
+    const cost = cur * 200;
+    if (p.coins < cost) return { ok: false, error: `Need ${cost} coins` };
+    p.coins -= cost;
+    if (kind === 'armor') p.armor_level += 1;
+    else p.shield_level += 1;
+    await this.updateProfile({ coins: p.coins, armor_level: p.armor_level, shield_level: p.shield_level });
     return { ok: true };
   }
 
-  async fetchGlobalLeaderboard(): Promise<Array<Record<string, unknown>>> {
-    if (this.supabase) {
-      const { data } = await this.supabase.from('global_leaderboard').select('*').limit(50);
-      if (data && data.length > 0) return data;
-    }
-    // Honest empty/self-only state when offline (no fake leaderboard entries!)
-    const p = this.state.profile;
-    if (!p) return [];
-    const acc = p.shots_fired > 0 ? Number(((p.shots_hit / p.shots_fired) * 100).toFixed(1)) : 0;
-    return [
-      {
-        id: p.id,
-        player_code: p.player_code,
-        username: p.username,
-        display_name: p.display_name,
-        level: p.level,
-        rank_points: p.rank_points,
-        rank_tier: p.rank_tier,
-        wins: p.wins,
-        kills: p.kills,
-        accuracy: acc,
-      },
-    ];
+  clearAllCache(): void {
+    nativeBridge.clearCache();
+    localStorage.removeItem(STORAGE_KEYS.settings);
+    this.settings = this.loadSettings();
+    this.emit();
   }
-
-  // -------------------- LOCAL STORAGE HELPERS --------------------
 
   private createEmptyState(): LocalGameState {
     return {
       profile: null,
       inventory: createStarterInventory(),
+      loadouts: createStarterLoadouts(),
+      activeLoadoutIndex: 0,
       missions: {},
       matches: [],
       rewards: [],
+      transactions: [],
+      claimedBattlePassTiers: [],
       challenges: DEFAULT_CHALLENGES.map((c) => ({ ...c })),
+      notifications: [
+        { id: 'welcome_1', category: 'daily_reward', title: 'Daily Login Bonus Ready!', body: 'Claim your free Arena Coins in the Store.', is_read: false, created_at: new Date().toISOString() },
+        { id: 'welcome_2', category: 'event', title: 'Season 1: Cyber Vanguard Live', body: 'Earn free Battle Pass rewards including Onyx Pistol & Crimson Overdrive skin.', is_read: false, created_at: new Date().toISOString() },
+      ],
       friends: [],
       blockedIds: [],
-      equippedPrimary: 'plasma_rifle',
-      equippedSecondary: 'energy_pistol',
-      equippedAbilities: ['energy_grenade', 'temp_shield', 'healing_pulse'],
+      mySquad: null,
     };
   }
 
@@ -1109,10 +1299,8 @@ export class GameBackend {
         return {
           ...this.createEmptyState(),
           ...parsed,
-          challenges:
-            parsed.challenges && parsed.challenges.length > 0
-              ? parsed.challenges
-              : DEFAULT_CHALLENGES.map((c) => ({ ...c })),
+          loadouts: parsed.loadouts && parsed.loadouts.length > 0 ? parsed.loadouts : createStarterLoadouts(),
+          challenges: parsed.challenges && parsed.challenges.length > 0 ? parsed.challenges : DEFAULT_CHALLENGES.map((c) => ({ ...c })),
         };
       }
     } catch {
@@ -1125,16 +1313,14 @@ export class GameBackend {
     try {
       localStorage.setItem(STORAGE_KEYS.localState, JSON.stringify(this.state));
     } catch {
-      // ignore quota errors
+      // ignore
     }
   }
 
   private loadSettings(): GameSettings {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.settings);
-      if (raw) {
-        return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
-      }
+      if (raw) return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
     } catch {
       // ignore
     }
@@ -1145,33 +1331,6 @@ export class GameBackend {
       fpsLimit: caps.recommendedFps,
       cameraQuality: caps.isLowRamDevice ? 'low' : 'medium',
       batterySaver: caps.isLowRamDevice,
-    };
-  }
-
-  clearAllCache(): void {
-    nativeBridge.clearCache();
-    localStorage.removeItem(STORAGE_KEYS.settings);
-    this.settings = this.loadSettings();
-    this.emit();
-  }
-
-  getWeaponDamageWithUpgrades(weaponId: WeaponId): {
-    damage: number;
-    fireRateMs: number;
-    ammoCapacity: number;
-    reloadMs: number;
-    precisionMultiplier: number;
-  } {
-    const base = WEAPONS.find((w) => w.id === weaponId) || WEAPONS[1];
-    const st = this.getWeaponState(weaponId);
-    const lvl = st?.upgrade_level || 1;
-    const att = st?.attachments || {};
-    return {
-      damage: Math.round(base.damage * (1 + (lvl - 1) * 0.12) * (att.energyCore ? 1.15 : 1)),
-      fireRateMs: Math.round(base.fireRateMs * (att.coolingVent ? 0.88 : 1)),
-      ammoCapacity: base.ammoCapacity + (lvl - 1) * 2,
-      reloadMs: Math.round(base.reloadMs * (att.coolingVent ? 0.85 : 1)),
-      precisionMultiplier: Number((base.precisionMultiplier + (att.optics ? 0.25 : 0)).toFixed(2)),
     };
   }
 }
