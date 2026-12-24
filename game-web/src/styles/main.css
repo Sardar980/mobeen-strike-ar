@@ -785,4 +785,60 @@ body.ar-camera-active .battle-root {
     width: 74px;
     height: 74px;
   }
+  .hud-joystick {
+    width: 78px;
+    height: 78px;
+  }
+  .hud-joystick-knob {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+/* Virtual FPS Movement Thumbstick & Tactical Stance Controls */
+.hud-joystick {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(15, 23, 42, 0.55), rgba(6, 11, 24, 0.72));
+  border: 1.5px solid rgba(148, 163, 184, 0.42);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55);
+  touch-action: none;
+  flex-shrink: 0;
+}
+
+.hud-joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 38px;
+  height: 38px;
+  margin-left: -19px;
+  margin-top: -19px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #e2e8f0, #64748b);
+  border: 2px solid rgba(0, 240, 255, 0.65);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.stance-btn {
+  min-width: 44px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(8, 15, 30, 0.78);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.stance-btn.active {
+  border-color: var(--gold);
+  background: rgba(250, 204, 21, 0.22);
+  color: #fef08a;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.28);
 }

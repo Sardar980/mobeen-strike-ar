@@ -220,4 +220,45 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
     const res = gb.setCloudConfig('https://demo.supabase.co', 'sb_secret_blocked');
     expect(res.ok).toBe(false);
   });
+
+  it('v3.0.0: builds realistic articulated 3D weapons (bolt + magazine) & tactical operators, and enforces AABB building/boundary collision with walkable doorways', async () => {
+    const { buildWeapon3D, buildCharacter3D } = await import('../three/ThreeAssetFactory');
+    const { buildTacticalArena, resolveArenaCollision } = await import('../three/TacticalArenaBuilder');
+
+    const countMeshes = (obj: { traverse: (cb: (o: unknown) => void) => void }) => {
+      let n = 0;
+      obj.traverse((o) => { if ((o as { isMesh?: boolean }).isMesh) n++; });
+      return n;
+    };
+
+    const rifle = buildWeapon3D('vanguard_plasma', { optics: true, energyCore: true, coolingVent: true }, true);
+    expect(countMeshes(rifle.group)).toBeGreaterThan(20);
+    expect(countMeshes(rifle.boltGroup)).toBeGreaterThan(0);
+    expect(countMeshes(rifle.magazineGroup)).toBeGreaterThan(0);
+
+    const pistol = buildWeapon3D('viper_pistol', undefined, true);
+    expect(countMeshes(pistol.group)).toBeGreaterThan(15);
+    expect(countMeshes(pistol.boltGroup)).toBeGreaterThan(0);
+    expect(countMeshes(pistol.magazineGroup)).toBeGreaterThan(0);
+
+    const op = buildCharacter3D(CHARACTERS[0].id, '#3a4638', 'vanguard_plasma');
+    expect(countMeshes(op)).toBeGreaterThan(25);
+
+    const arena = buildTacticalArena('medium');
+    expect(arena.colliders.length).toBeGreaterThan(15);
+
+    // Boundary clamp keeps player inside playable compound (±21.2m)
+    const clamped = resolveArenaCollision(99, -99, 0.52, arena.colliders, arena.mapBounds);
+    expect(clamped.x).toBeLessThanOrEqual(arena.mapBounds);
+    expect(clamped.z).toBeGreaterThanOrEqual(-arena.mapBounds);
+
+    // Command building front doorway (x = -9.0, z = -8.0) is open & walkable
+    const throughDoor = resolveArenaCollision(-9.0, -8.0, 0.52, arena.colliders, arena.mapBounds);
+    expect(Math.abs(throughDoor.x - -9.0)).toBeLessThan(0.05);
+    expect(Math.abs(throughDoor.z - -8.0)).toBeLessThan(0.05);
+
+    // Solid command building wall (x = -12.0, z = -8.0) pushes player out cleanly
+    const blockedWall = resolveArenaCollision(-12.0, -8.0, 0.52, arena.colliders, arena.mapBounds);
+    expect(Math.abs(blockedWall.z - -8.0)).toBeGreaterThan(0.4);
+  });
 });

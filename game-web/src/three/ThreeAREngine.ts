@@ -24,6 +24,8 @@ import type {
   MatchLaunchConfig,
   WeaponId,
 } from '../types/game';
+import { applyTacticalEnvironment } from './PbrMaterials';
+import { buildTacticalArena, resolveArenaCollision, type TacticalArena } from './TacticalArenaBuilder';
 import { buildDrone3D, buildWeapon3D } from './ThreeAssetFactory';
 
 interface Entity3D {
@@ -109,6 +111,10 @@ export interface HudSnapshot3D {
   damageFlash: boolean;
   flashbangActive: boolean;
   spectator: boolean;
+  crouching: boolean;
+  sprinting: boolean;
+  ads: boolean;
+  isTacticalMap: boolean;
 }
 
 export interface MatchSummaryPayload3D {
@@ -141,11 +147,30 @@ export class ThreeAREngine {
 
   // 3D Weapon Rig & Companion
   private weaponPivot = new THREE.Group();
+  private weaponModelGroup: THREE.Group | null = null;
+  private weaponBoltGroup: THREE.Group | null = null;
+  private weaponMagGroup: THREE.Group | null = null;
+  private weaponBoltRestZ = 0;
+  private weaponMagRestY = 0;
+  private weaponBasePos = new THREE.Vector3(0.27, -0.27, -0.58);
   private weaponMuzzleLocal = new THREE.Vector3(0.28, -0.22, -0.95);
-  private muzzleLight = new THREE.PointLight(0x00f0ff, 0, 5);
+  private muzzleLight = new THREE.PointLight(0xffb74d, 0, 5.5);
   private companionMesh = new THREE.Group();
   private decoyMesh: THREE.Group | null = null;
-  private fallbackGrid: THREE.Group | null = null;
+  private tacticalArena: TacticalArena | null = null;
+
+  // FPS Movement, Stance, ADS & Audio Timing
+  private playerPos = new THREE.Vector3(0, 1.68, 9.5);
+  private moveInput = { x: 0, y: 0 };
+  private keysPressed = new Set<string>();
+  private sprinting = false;
+  private crouching = false;
+  private adsActive = false;
+  private adsBlend = 0;
+  private baseFov = 62;
+  private bobPhase = 0;
+  private nextFootstepMs = 0;
+  private reloadAudioStage = 0;
 
   private running = false;
   private rafId = 0;
@@ -247,6 +272,7 @@ export class ThreeAREngine {
     this.onHudUpdate = onHudUpdate;
     this.onMatchComplete = onMatchComplete;
 
+    const enableShadows = this.settings.graphics !== 'low' && !this.settings.batterySaver;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       alpha: true,
@@ -258,18 +284,34 @@ export class ThreeAREngine {
     const scale = Math.max(0.6, Math.min(1.0, this.settings.resolutionScale || 1.0));
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr) * scale);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.2;
+    this.renderer.toneMappingExposure = 1.18;
+    if (enableShadows) {
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    }
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 120);
+    applyTacticalEnvironment(this.renderer, this.scene);
+    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 140);
     this.scene.add(this.camera);
 
-    this.scene.add(new THREE.AmbientLight(0xb8d4f5, 1.1));
-    const sun = new THREE.DirectionalLight(0xffffff, 2.0);
-    sun.position.set(4, 8, 5);
+    this.scene.add(new THREE.HemisphereLight(0xc8dcf5, 0x262d36, 0.92));
+    const sun = new THREE.DirectionalLight(0xfff1dc, 2.2);
+    sun.position.set(14, 22, 12);
+    if (enableShadows) {
+      sun.castShadow = true;
+      const sSize = this.settings.graphics === 'ultra' ? 1024 : 512;
+      sun.shadow.mapSize.set(sSize, sSize);
+      sun.shadow.camera.near = 2;
+      sun.shadow.camera.far = 65;
+      sun.shadow.camera.left = -24;
+      sun.shadow.camera.right = 24;
+      sun.shadow.camera.top = 24;
+      sun.shadow.camera.bottom = -24;
+    }
     this.scene.add(sun);
-    const rim = new THREE.DirectionalLight(0x00f0ff, 1.35);
-    rim.position.set(-5, -2, -4);
+    const rim = new THREE.DirectionalLight(0x6bb7e8, 0.85);
+    rim.position.set(-12, 8, -14);
     this.scene.add(rim);
 
     this.camera.add(this.weaponPivot);
@@ -324,17 +366,26 @@ export class ThreeAREngine {
     while (this.weaponPivot.children.length > 0) {
       this.weaponPivot.remove(this.weaponPivot.children[0]);
     }
+    this.weaponModelGroup = null;
+    this.weaponBoltGroup = null;
+    this.weaponMagGroup = null;
     if (this.config.spectator) return;
 
     const wId = this.getActiveWeaponId();
     const custom = backend.getWeaponCustomization(wId);
-    const { group, muzzlePos } = buildWeapon3D(wId, custom, true);
+    const built = buildWeapon3D(wId, custom, true);
     const leftSign = this.settings.leftHanded ? -1 : 1;
-    group.scale.setScalar(0.55);
-    group.position.set(leftSign * 0.27, -0.27, -0.58);
-    group.rotation.set(0.04, leftSign * 0.08, 0);
-    this.weaponPivot.add(group);
-    this.weaponMuzzleLocal.set(leftSign * 0.24, -0.2, -0.85 + muzzlePos.z * 0.35);
+    built.group.scale.setScalar(0.56);
+    this.weaponBasePos.set(leftSign * 0.25, -0.26, -0.56);
+    built.group.position.copy(this.weaponBasePos);
+    built.group.rotation.set(0.03, leftSign * 0.06, 0);
+    this.weaponPivot.add(built.group);
+    this.weaponModelGroup = built.group;
+    this.weaponBoltGroup = built.boltGroup;
+    this.weaponMagGroup = built.magazineGroup;
+    this.weaponBoltRestZ = built.boltGroup.position.z;
+    this.weaponMagRestY = built.magazineGroup.position.y;
+    this.weaponMuzzleLocal.set(leftSign * 0.22, -0.19, -0.84 + built.muzzlePos.z * 0.35);
     this.muzzleLight.color = new THREE.Color(custom.energyColor || getWeaponById(wId).beamColor);
   }
 
@@ -348,17 +399,13 @@ export class ThreeAREngine {
   }
 
   private buildNonArFallbackRoom(): void {
-    if (this.fallbackGrid) return;
-    const g = new THREE.Group();
-    const floor = new THREE.GridHelper(40, 40, 0x00f0ff, 0x102542);
-    floor.position.y = -2.2;
-    g.add(floor);
-    const ceiling = new THREE.GridHelper(40, 24, 0xa855f7, 0x0e1a36);
-    ceiling.position.y = 6.5;
-    g.add(ceiling);
-    this.fallbackGrid = g;
-    this.scene.add(g);
-    this.renderer.setClearColor(0x050a18, 1);
+    if (this.tacticalArena) return;
+    this.tacticalArena = buildTacticalArena(this.settings.graphics);
+    this.scene.add(this.tacticalArena.group);
+    this.scene.fog = new THREE.FogExp2(0x182538, 0.017);
+    this.renderer.setClearColor(0x182538, 1);
+    this.playerPos.set(0, 1.68, 9.5);
+    this.camera.position.copy(this.playerPos);
   }
 
   private isFriendly(e: Entity3D): boolean {
@@ -370,11 +417,13 @@ export class ThreeAREngine {
   }
 
   private removeNonArFallbackRoom(): void {
-    if (this.fallbackGrid) {
-      this.scene.remove(this.fallbackGrid);
-      this.fallbackGrid = null;
+    if (this.tacticalArena) {
+      this.scene.remove(this.tacticalArena.group);
+      this.tacticalArena = null;
     }
+    this.scene.fog = null;
     this.renderer.setClearColor(0x000000, 0);
+    this.camera.position.set(0, 0, 0);
   }
 
   async retryCamera(): Promise<boolean> {
@@ -433,6 +482,8 @@ export class ThreeAREngine {
     this.resize();
     window.addEventListener('resize', this.resize);
     window.addEventListener('orientationchange', this.onOrientationResize);
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
     this.unsubOrient = nativeBridge.onOrientationChanged(() => this.onOrientationResize());
     this.bindTouchAiming();
 
@@ -457,11 +508,12 @@ export class ThreeAREngine {
         this.basePitch = s.pitch;
         this.calibrated = true;
       }
-      const sens = this.settings.cameraSensitivity;
+      const adsScale = this.adsActive ? Math.max(0.35, this.settings.adsSensitivity || 0.72) : 1;
+      const sens = this.settings.cameraSensitivity * adsScale;
       const dyaw = -this.normalizeDeg(s.yaw - this.baseYaw) * (Math.PI / 180) * sens;
       const dpitch = (s.pitch - (this.basePitch || 0)) * (Math.PI / 180) * 0.75 * sens;
-      this.targetYaw = Math.max(-1.65, Math.min(1.65, dyaw + this.dragYaw));
-      this.targetPitch = Math.max(-0.75, Math.min(0.75, dpitch + this.dragPitch));
+      this.targetYaw = dyaw + this.dragYaw;
+      this.targetPitch = Math.max(-0.85, Math.min(0.85, dpitch + this.dragPitch));
     });
 
     this.unsubCover = nativeBridge.onCoverFrame((frame) => {
@@ -488,6 +540,8 @@ export class ThreeAREngine {
     if (paused) {
       this.pauseStartedAt = now;
       this.isFiringHeld = false;
+      this.keysPressed.clear();
+      this.moveInput = { x: 0, y: 0 };
     } else if (this.pauseStartedAt > 0) {
       this.pausedAccumMs += now - this.pauseStartedAt;
       this.pauseStartedAt = 0;
@@ -499,6 +553,7 @@ export class ThreeAREngine {
   selectWeaponSlot(slot: 'primary' | 'secondary' | 'special'): void {
     if (this.config.spectator || this.paused || this.activeSlot === slot) return;
     this.reloading = false;
+    this.adsActive = false;
     this.activeSlot = slot;
     this.rebuildFirstPersonWeapon();
     soundEngine.playUiClick();
@@ -512,6 +567,8 @@ export class ThreeAREngine {
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.resize);
     window.removeEventListener('orientationchange', this.onOrientationResize);
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keyup', this.onKeyUp);
     this.unsubOrient?.();
     this.unbindTouchAiming();
     this.unsubSensor?.();
@@ -543,7 +600,8 @@ export class ThreeAREngine {
     const h = Math.max(240, rect.height);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.fov = w > h ? 58 : 66;
+    this.baseFov = w > h ? 58 : 66;
+    this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
   };
 
@@ -561,6 +619,26 @@ export class ThreeAREngine {
     this.canvas.removeEventListener('pointercancel', this.onUp);
   }
 
+  private onKeyDown = (e: KeyboardEvent): void => {
+    if (this.paused) return;
+    const code = e.code;
+    this.keysPressed.add(code);
+    if (code === 'ShiftLeft' || code === 'ShiftRight') this.sprinting = true;
+    if (code === 'KeyC') this.toggleCrouch();
+    if (code === 'KeyR') this.triggerReload();
+    if (code === 'Digit1') this.selectWeaponSlot('primary');
+    if (code === 'Digit2') this.selectWeaponSlot('secondary');
+    if (code === 'Digit3') this.selectWeaponSlot('special');
+    if (code === 'Space') this.setFiringHeld(true);
+  };
+
+  private onKeyUp = (e: KeyboardEvent): void => {
+    const code = e.code;
+    this.keysPressed.delete(code);
+    if (code === 'ShiftLeft' || code === 'ShiftRight') this.sprinting = false;
+    if (code === 'Space') this.setFiringHeld(false);
+  };
+
   private onDown = (e: PointerEvent): void => {
     if (this.paused) return;
     this.isDragging = true;
@@ -573,9 +651,10 @@ export class ThreeAREngine {
     const dy = e.clientY - this.lastTouchY;
     this.lastTouchX = e.clientX;
     this.lastTouchY = e.clientY;
-    const sens = 0.0042 * this.settings.aimSensitivity;
-    this.dragYaw = Math.max(-1.6, Math.min(1.6, this.dragYaw - dx * sens));
-    this.dragPitch = Math.max(-0.7, Math.min(0.7, this.dragPitch - dy * sens));
+    const adsScale = this.adsActive ? Math.max(0.35, this.settings.adsSensitivity || 0.72) : 1;
+    const sens = 0.0044 * this.settings.aimSensitivity * adsScale;
+    this.dragYaw = this.tacticalArena ? this.dragYaw - dx * sens : Math.max(-1.6, Math.min(1.6, this.dragYaw - dx * sens));
+    this.dragPitch = Math.max(-0.85, Math.min(0.85, this.dragPitch - dy * sens));
     this.targetYaw = this.dragYaw;
     this.targetPitch = this.dragPitch;
   };
@@ -592,10 +671,47 @@ export class ThreeAREngine {
 
   // -------------------- PUBLIC HUD CONTROLS --------------------
 
+  setMoveInput(x: number, y: number): void {
+    this.moveInput.x = Math.max(-1, Math.min(1, x));
+    this.moveInput.y = Math.max(-1, Math.min(1, y));
+  }
+
+  toggleSprint(): boolean {
+    if (this.paused) return this.sprinting;
+    this.sprinting = !this.sprinting;
+    if (this.sprinting) {
+      this.crouching = false;
+      this.adsActive = false;
+    }
+    this.pushHud(performance.now());
+    return this.sprinting;
+  }
+
+  toggleCrouch(): boolean {
+    if (this.paused) return this.crouching;
+    this.crouching = !this.crouching;
+    if (this.crouching) this.sprinting = false;
+    soundEngine.playUiClick();
+    this.pushHud(performance.now());
+    return this.crouching;
+  }
+
+  toggleAds(): boolean {
+    if (this.config.spectator || this.paused) return this.adsActive;
+    this.adsActive = !this.adsActive;
+    if (this.adsActive) this.sprinting = false;
+    soundEngine.playUiClick();
+    this.pushHud(performance.now());
+    return this.adsActive;
+  }
+
   setFiringHeld(held: boolean): void {
     if (this.config.spectator || this.paused) return;
     this.isFiringHeld = held;
-    if (held) this.tryFire(performance.now());
+    if (held) {
+      this.sprinting = false;
+      this.tryFire(performance.now());
+    }
   }
 
   triggerReload(): void {
@@ -603,9 +719,11 @@ export class ThreeAREngine {
     const stats = backend.getWeaponStats(this.getActiveWeaponId());
     if (this.ammoMap[this.activeSlot] >= stats.ammoCapacity) return;
     this.reloading = true;
+    this.adsActive = false;
+    this.reloadAudioStage = 0;
     this.reloadStartMs = performance.now();
     this.reloadDurationMs = stats.reloadMs;
-    soundEngine.playReload();
+    soundEngine.playMagOut();
     nativeBridge.triggerHaptic('ui', this.settings.hapticsEnabled);
   }
 
@@ -794,7 +912,9 @@ export class ThreeAREngine {
       cyber_valkyrie: 'boss_valkyrie',
     };
     const built = buildDrone3D(typeMap[bossKey], def.color, true);
-    const pos = new THREE.Vector3(0, 0.5, -13);
+    const pos = this.tacticalArena
+      ? new THREE.Vector3(0, 3.6, -11.5)
+      : new THREE.Vector3(0, 0.5, -13);
     built.group.position.copy(pos);
     this.scene.add(built.group);
 
@@ -844,9 +964,28 @@ export class ThreeAREngine {
 
     const s = specs[type];
     const built = buildDrone3D(type, s.color, false);
-    const angle = (Math.random() - 0.5) * 1.45;
-    const dist = 8.5 + Math.random() * 6.5;
-    const pos = new THREE.Vector3(Math.sin(angle) * dist, (Math.random() - 0.5) * 3.0 + 0.3, -Math.cos(angle) * dist);
+    let pos: THREE.Vector3;
+    if (this.tacticalArena) {
+      const openSpots: Array<[number, number]> = [
+        [-2.2, -3.0],
+        [1.2, -6.5],
+        [-3.2, -1.2],
+        [2.2, -10.5],
+        [-8.8, -11.5], // inside command building
+        [10.8, -11.5], // inside watch-house
+        [0.4, -1.5],
+        [-5.2, 0.8],
+      ];
+      const pick = openSpots[Math.floor(Math.random() * openSpots.length)];
+      const jitterX = (Math.random() - 0.5) * 1.4;
+      const jitterZ = (Math.random() - 0.5) * 1.4;
+      const yPos = type === 'virtual_opponent' ? 0.0 : 2.1 + Math.random() * 1.9;
+      pos = new THREE.Vector3(pick[0] + jitterX, yPos, pick[1] + jitterZ);
+    } else {
+      const angle = (Math.random() - 0.5) * 1.45;
+      const dist = 8.5 + Math.random() * 6.5;
+      pos = new THREE.Vector3(Math.sin(angle) * dist, (Math.random() - 0.5) * 3.0 + 0.3, -Math.cos(angle) * dist);
+    }
     built.group.position.copy(pos);
     this.scene.add(built.group);
 
@@ -860,7 +999,11 @@ export class ThreeAREngine {
       shieldMesh: built.shieldMesh,
       ringMesh: built.ringMesh,
       anchorPos: pos.clone(),
-      velocity: new THREE.Vector3((Math.random() > 0.5 ? 1 : -1) * s.speed, (Math.random() - 0.5) * 0.7, 0),
+      velocity: new THREE.Vector3(
+        (Math.random() > 0.5 ? 1 : -1) * s.speed,
+        type === 'virtual_opponent' && this.tacticalArena ? 0 : (Math.random() - 0.5) * 0.7,
+        0
+      ),
       hp: s.hp,
       maxHp: s.hp,
       shield: s.shield,
@@ -873,6 +1016,13 @@ export class ThreeAREngine {
       hitFlashUntil: 0,
       isRemotePlayer: override?.isRemote,
     });
+  }
+
+  private computeSpatialPan(worldPos: THREE.Vector3): number {
+    const rel = worldPos.clone().sub(this.camera.position);
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+    const len = Math.max(0.5, rel.length());
+    return Math.max(-0.9, Math.min(0.9, rel.dot(right) / len));
   }
 
   // -------------------- 3D FIRING & RAYCAST HIT DETECTION --------------------
@@ -894,32 +1044,33 @@ export class ThreeAREngine {
     this.ammoMap[this.activeSlot] -= 1;
     this.shotsFired += 1;
     this.recoil = 1;
-    this.muzzleLight.intensity = 6;
+    this.muzzleLight.intensity = 6.5;
 
     soundEngine.playWeaponFire(def.soundType);
     nativeBridge.triggerHaptic(def.soundType === 'cannon' || def.soundType === 'shotgun' ? 'heavy_fire' : 'fire', this.settings.hapticsEnabled);
 
     const beamHex = custom.energyColor || def.beamColor;
     const muzzleWorld = this.weaponMuzzleLocal.clone().applyMatrix4(this.camera.matrixWorld);
+    const spreadMult = (this.adsActive ? 0.42 : 1.0) * (this.crouching ? 0.75 : 1.0);
     let hitAny = false;
 
     for (let p = 0; p < def.pellets; p++) {
       const ndc = new THREE.Vector2(
-        (Math.random() - 0.5) * def.spread * 2,
-        (Math.random() - 0.5) * def.spread * 2
+        (Math.random() - 0.5) * def.spread * 2 * spreadMult,
+        (Math.random() - 0.5) * def.spread * 2 * spreadMult
       );
       this.raycaster.setFromCamera(ndc, this.camera);
       const rayDir = this.raycaster.ray.direction.clone().normalize();
 
-      // Spawn glowing 3D laser bolt projectile
+      // Spawn glowing 3D laser/tracer bolt projectile
       const boltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(beamHex) });
-      const boltGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.9, 6);
+      const boltGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.95, 6);
       boltGeo.rotateX(Math.PI / 2);
       const bolt = new THREE.Mesh(boltGeo, boltMat);
       bolt.position.copy(muzzleWorld);
       bolt.lookAt(muzzleWorld.clone().add(rayDir));
       this.scene.add(bolt);
-      this.bolts.push({ mesh: bolt, vel: rayDir.clone().multiplyScalar(54), expiresAt: now + 380 });
+      this.bolts.push({ mesh: bolt, vel: rayDir.clone().multiplyScalar(58), expiresAt: now + 380 });
 
       // Broadcast shot visuals to connected friends in multiplayer room
       const profShot = backend.getProfile();
@@ -937,23 +1088,25 @@ export class ThreeAREngine {
         });
       }
 
-      // 3D sphere & core ray intersection check (nearest target first)
+      // 3D sphere & precision head/core ray intersection check (nearest target first)
       const enemies = this.entities
         .filter((e) => !this.isFriendly(e))
         .sort((a, b) => a.mesh.position.distanceTo(this.camera.position) - b.mesh.position.distanceTo(this.camera.position));
 
       for (const e of enemies) {
-        const distToRay = this.raycaster.ray.distanceToPoint(e.mesh.position);
+        const hitCenter = e.mesh.position.clone();
+        if (e.type === 'virtual_opponent') hitCenter.y += 1.05;
+        const distToRay = this.raycaster.ray.distanceToPoint(hitCenter);
         if (distToRay <= e.hitRadius) {
           const coreWorld = new THREE.Vector3();
           e.coreMesh.getWorldPosition(coreWorld);
-          const isPrecision = this.raycaster.ray.distanceToPoint(coreWorld) <= e.hitRadius * 0.42;
+          const isPrecision = this.raycaster.ray.distanceToPoint(coreWorld) <= e.hitRadius * 0.45;
           const scanMult = now < this.scannerUntil ? 1.25 : 1;
           const dmg = Math.round(stats.damage * (isPrecision ? stats.precisionMultiplier : 1) * scanMult);
 
           hitAny = true;
           this.damageEntity(e, dmg, isPrecision, now);
-          this.spawnExplosion3D(e.mesh.position, isPrecision ? 0xfacc15 : new THREE.Color(beamHex).getHex(), 8);
+          this.spawnExplosion3D(hitCenter, isPrecision ? 0xfacc15 : new THREE.Color(beamHex).getHex(), 8);
           break;
         }
       }
@@ -1419,22 +1572,133 @@ export class ThreeAREngine {
     this.camera.rotation.y += (this.targetYaw - this.camera.rotation.y) * Math.min(1, dt * 14);
     this.camera.rotation.x += (this.targetPitch - this.camera.rotation.x) * Math.min(1, dt * 14);
 
+    // FPS Movement, Crouch, Sprint & AABB Collision (Active in Non-AR Tactical Arena)
+    let moveX = this.moveInput.x;
+    let moveY = this.moveInput.y;
+    if (this.keysPressed.has('KeyA') || this.keysPressed.has('ArrowLeft')) moveX -= 1;
+    if (this.keysPressed.has('KeyD') || this.keysPressed.has('ArrowRight')) moveX += 1;
+    if (this.keysPressed.has('KeyW') || this.keysPressed.has('ArrowUp')) moveY += 1;
+    if (this.keysPressed.has('KeyS') || this.keysPressed.has('ArrowDown')) moveY -= 1;
+    const moveMag = Math.hypot(moveX, moveY);
+    if (moveMag > 1) {
+      moveX /= moveMag;
+      moveY /= moveMag;
+    }
+    const isMoving = moveMag > 0.08;
+    const activeSprint = this.sprinting && isMoving && moveY > 0.15 && !this.crouching && !this.adsActive && !this.reloading;
+
+    if (this.tacticalArena) {
+      if (isMoving) {
+        const speed = activeSprint ? 6.8 : this.crouching ? 2.5 : this.adsActive ? 2.8 : 4.4;
+        const yaw = this.camera.rotation.y;
+        const fwdX = -Math.sin(yaw);
+        const fwdZ = -Math.cos(yaw);
+        const rightX = Math.cos(yaw);
+        const rightZ = -Math.sin(yaw);
+        const nx = this.playerPos.x + (fwdX * moveY + rightX * moveX) * speed * dt;
+        const nz = this.playerPos.z + (fwdZ * moveY + rightZ * moveX) * speed * dt;
+        const resolved = resolveArenaCollision(nx, nz, 0.52, this.tacticalArena.colliders, this.tacticalArena.mapBounds);
+        this.playerPos.x = resolved.x;
+        this.playerPos.z = resolved.z;
+
+        this.bobPhase += dt * (activeSprint ? 13 : this.crouching ? 6.5 : 9.2);
+        if (now >= this.nextFootstepMs) {
+          this.nextFootstepMs = now + (activeSprint ? 330 : this.crouching ? 620 : 480);
+          soundEngine.playFootstep(activeSprint);
+        }
+      }
+      const targetEyeY = this.crouching ? 1.08 : 1.68;
+      this.playerPos.y += (targetEyeY - this.playerPos.y) * Math.min(1, dt * 10);
+      const headBob = isMoving ? Math.sin(this.bobPhase) * (activeSprint ? 0.055 : 0.028) : 0;
+      this.camera.position.set(this.playerPos.x, this.playerPos.y + headBob, this.playerPos.z);
+
+      // Drift atmospheric dust/weather particles smoothly
+      this.tacticalArena.weatherParticles.rotation.y += dt * 0.015;
+    }
+
+    // Smooth ADS + Sprint FOV zoom
+    this.adsBlend += ((this.adsActive && !this.reloading ? 1 : 0) - this.adsBlend) * Math.min(1, dt * 12);
+    const desiredFov = this.baseFov - this.adsBlend * 16 + (activeSprint ? 5 : 0);
+    if (Math.abs(this.camera.fov - desiredFov) > 0.05) {
+      this.camera.fov += (desiredFov - this.camera.fov) * Math.min(1, dt * 12);
+      this.camera.updateProjectionMatrix();
+    }
+
     if (this.isFiringHeld) this.tryFire(now);
 
+    // 3-Stage Realistic Reload Animation (Tilt -> Drop Mag -> Insert Mag -> Rack Bolt)
     if (this.reloading) {
       const prog = Math.min(1, (now - this.reloadStartMs) / Math.max(1, this.reloadDurationMs));
-      this.weaponPivot.rotation.x = -Math.sin(prog * Math.PI) * 0.65;
+      const tilt = Math.sin(prog * Math.PI);
+      this.weaponPivot.rotation.x = -tilt * 0.42;
+      this.weaponPivot.rotation.z = tilt * 0.28;
+      this.weaponPivot.position.set(0, -tilt * 0.06, 0);
+
+      if (this.weaponMagGroup) {
+        if (prog < 0.38) {
+          this.weaponMagGroup.position.y = this.weaponMagRestY - (prog / 0.38) * 0.38;
+        } else if (prog < 0.72) {
+          if (this.reloadAudioStage < 1) {
+            this.reloadAudioStage = 1;
+            soundEngine.playMagIn();
+          }
+          const up = (prog - 0.38) / 0.34;
+          this.weaponMagGroup.position.y = this.weaponMagRestY - (1 - up) * 0.38;
+        } else {
+          this.weaponMagGroup.position.y = this.weaponMagRestY;
+        }
+      }
+      if (this.weaponBoltGroup && prog >= 0.72) {
+        if (this.reloadAudioStage < 2) {
+          this.reloadAudioStage = 2;
+          soundEngine.playBoltRack();
+        }
+        const bp = (prog - 0.72) / 0.28;
+        this.weaponBoltGroup.position.z = this.weaponBoltRestZ + Math.sin(bp * Math.PI) * 0.14;
+      }
+
       if (prog >= 1) {
         this.ammoMap[this.activeSlot] = backend.getWeaponStats(this.getActiveWeaponId()).ammoCapacity;
         this.reloading = false;
         this.reloadsCompleted += 1;
-        this.weaponPivot.rotation.x = 0;
+        this.weaponPivot.rotation.set(0, 0, 0);
+        this.weaponPivot.position.set(0, 0, 0);
+        if (this.weaponMagGroup) this.weaponMagGroup.position.y = this.weaponMagRestY;
+        if (this.weaponBoltGroup) this.weaponBoltGroup.position.z = this.weaponBoltRestZ;
       }
     } else {
-      this.recoil = Math.max(0, this.recoil - dt * 7);
-      this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 45);
-      this.weaponPivot.position.z = this.recoil * 0.08;
-      this.weaponPivot.rotation.x = this.recoil * 0.12 + Math.sin(now * 0.003) * 0.01;
+      this.recoil = Math.max(0, this.recoil - dt * 7.5);
+      this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 48);
+      if (this.weaponBoltGroup) {
+        this.weaponBoltGroup.position.z = this.weaponBoltRestZ + this.recoil * 0.11;
+      }
+      if (this.weaponMagGroup) {
+        this.weaponMagGroup.position.y = this.weaponMagRestY;
+      }
+
+      // Smooth ADS weapon alignment vs hip-fire + tactical walk/sprint weapon sway
+      const leftSign = this.settings.leftHanded ? -1 : 1;
+      if (this.weaponModelGroup) {
+        const adsX = 0;
+        const adsY = -0.175;
+        const adsZ = -0.44;
+        this.weaponModelGroup.position.set(
+          THREE.MathUtils.lerp(this.weaponBasePos.x, adsX, this.adsBlend),
+          THREE.MathUtils.lerp(this.weaponBasePos.y, adsY, this.adsBlend),
+          THREE.MathUtils.lerp(this.weaponBasePos.z, adsZ, this.adsBlend)
+        );
+        this.weaponModelGroup.rotation.y = THREE.MathUtils.lerp(leftSign * 0.06, 0, this.adsBlend);
+      }
+
+      const swayScale = (1 - this.adsBlend * 0.8) * (isMoving ? (activeSprint ? 1.8 : 1.0) : 0.25);
+      const swayX = Math.cos(this.bobPhase * 0.5) * 0.016 * swayScale;
+      const swayY = Math.abs(Math.sin(this.bobPhase)) * -0.014 * swayScale;
+      this.weaponPivot.position.set(swayX, swayY, this.recoil * (this.adsActive ? 0.045 : 0.085));
+      this.weaponPivot.rotation.set(
+        this.recoil * (this.adsActive ? 0.055 : 0.11) + Math.sin(now * 0.0028) * 0.006 * (1 - this.adsBlend * 0.7) - (activeSprint ? 0.14 : 0),
+        activeSprint ? -leftSign * 0.22 : 0,
+        activeSprint ? leftSign * 0.18 : 0
+      );
     }
 
     if (this.decoyMesh && now > this.decoyUntil) {
@@ -1450,9 +1714,9 @@ export class ThreeAREngine {
     }
 
     this.companionMesh.position.set(
-      Math.cos(now * 0.002) * 2.2 - 1.4,
-      0.85 + Math.sin(now * 0.003) * 0.25,
-      -4.5
+      this.camera.position.x + Math.cos(now * 0.002) * 2.2 - 1.4,
+      this.camera.position.y + 0.65 + Math.sin(now * 0.003) * 0.22,
+      this.camera.position.z - 4.2
     );
     this.companionMesh.rotation.y = now * 0.002;
 
@@ -1469,9 +1733,9 @@ export class ThreeAREngine {
       if (e.ringMesh) e.ringMesh.rotation.z += dt * 2.2;
       if (e.shieldMesh) e.shieldMesh.rotation.y += dt * 1.1;
 
-      if (e.hp < e.maxHp * 0.45) {
-        e.mesh.rotation.z = Math.sin(now * 0.025) * 0.18;
-        if (Math.random() < 0.08) this.spawnExplosion3D(e.mesh.position, 0xff6b35, 1);
+      if (e.hp < e.maxHp * 0.45 && e.type !== 'virtual_opponent') {
+        e.mesh.rotation.z = Math.sin(now * 0.025) * 0.14;
+        if (Math.random() < 0.07) this.spawnExplosion3D(e.mesh.position, 0xff6b35, 1);
       }
 
       if (now < e.stunUntil) continue;
@@ -1481,20 +1745,38 @@ export class ThreeAREngine {
         // Smoothly interpolate real synchronized remote player 3D position
         e.mesh.position.lerp(e.targetPos, Math.min(1, dt * 8));
       } else {
-        e.mesh.position.x += e.velocity.x * dt * spdMult;
-        e.mesh.position.y += e.velocity.y * dt * spdMult;
-        if (Math.abs(e.mesh.position.x) > 7.5) e.velocity.x *= -1;
-        if (e.mesh.position.y > 3.2 || e.mesh.position.y < -1.5) e.velocity.y *= -1;
+        const nextX = e.mesh.position.x + e.velocity.x * dt * spdMult;
+        const nextY = e.mesh.position.y + e.velocity.y * dt * spdMult;
+        if (this.tacticalArena) {
+          const res = resolveArenaCollision(nextX, e.mesh.position.z, 0.7, this.tacticalArena.colliders, this.tacticalArena.mapBounds - 1);
+          if (Math.abs(res.x - nextX) > 0.02 || Math.abs(res.x) > 10.5) e.velocity.x *= -1;
+          e.mesh.position.x = res.x;
+          if (e.type !== 'virtual_opponent') {
+            e.mesh.position.y = nextY;
+            if (e.mesh.position.y > 4.6 || e.mesh.position.y < 1.7) e.velocity.y *= -1;
+          }
+        } else {
+          e.mesh.position.x = nextX;
+          e.mesh.position.y = nextY;
+          if (Math.abs(e.mesh.position.x) > 7.5) e.velocity.x *= -1;
+          if (e.mesh.position.y > 3.2 || e.mesh.position.y < -1.5) e.velocity.y *= -1;
+        }
       }
-      e.mesh.lookAt(this.camera.position);
+      if (e.type === 'virtual_opponent' && this.tacticalArena) {
+        e.mesh.lookAt(this.camera.position.x, e.mesh.position.y, this.camera.position.z);
+      } else {
+        e.mesh.lookAt(this.camera.position);
+      }
 
       if (e.type !== 'practice_target' && !e.isRemotePlayer && !this.isFriendly(e) && now >= e.nextShotAt) {
         e.nextShotAt = now + (e.isBoss ? 1450 : 2100) + Math.random() * 1400;
-        const dir = this.camera.position.clone().sub(e.mesh.position).normalize();
+        const origin = e.mesh.position.clone();
+        if (e.type === 'virtual_opponent') origin.y += 1.3;
+        const dir = this.camera.position.clone().sub(origin).normalize();
         const bMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(e.color) });
-        const bGeo = new THREE.SphereGeometry(e.isBoss ? 0.16 : 0.09, 8, 8);
+        const bGeo = new THREE.SphereGeometry(e.isBoss ? 0.16 : 0.08, 8, 8);
         const bm = new THREE.Mesh(bGeo, bMat);
-        bm.position.copy(e.mesh.position);
+        bm.position.copy(origin);
         this.scene.add(bm);
         this.bolts.push({ mesh: bm, vel: dir.multiplyScalar(22), expiresAt: now + 750 });
 
@@ -1505,6 +1787,7 @@ export class ThreeAREngine {
             return;
           }
         } else {
+          soundEngine.playDamage(this.computeSpatialPan(origin));
           this.applyPlayerDamage(e.isBoss ? 18 : e.type === 'heavy_shield_drone' ? 14 : 9, e.name);
         }
       }
@@ -1533,9 +1816,9 @@ export class ThreeAREngine {
     if (this.config.room && prof && now >= this.nextNetSyncMs) {
       this.nextNetSyncMs = now + 110;
       const orbitAngle = this.camera.rotation.y;
-      const syncX = Math.sin(orbitAngle) * 5.2;
-      const syncY = 0.2 + this.camera.rotation.x * 2.0;
-      const syncZ = -Math.max(4.5, 8.5 + Math.cos(orbitAngle) * 2.4);
+      const syncX = this.tacticalArena ? this.playerPos.x : Math.sin(orbitAngle) * 5.2;
+      const syncY = this.tacticalArena ? 0 : 0.2 + this.camera.rotation.x * 2.0;
+      const syncZ = this.tacticalArena ? this.playerPos.z : -Math.max(4.5, 8.5 + Math.cos(orbitAngle) * 2.4);
       multiplayerSync.broadcast({
         type: 'state',
         senderId: prof.id,
@@ -1577,6 +1860,8 @@ export class ThreeAREngine {
     if (now < this.decoyUntil) effects.push('👤 DECOY');
     if (now < this.overchargeEventUntil) effects.push('⚡ OVERCHARGE +35%');
     if (now < this.empHazardUntil) effects.push('🌪️ ION STORM');
+    if (this.adsActive) effects.push('🎯 ADS');
+    if (this.crouching) effects.push('🧎 CROUCH');
 
     let objectiveBanner = this.config.title;
     if (this.config.mission) {
@@ -1608,11 +1893,11 @@ export class ThreeAREngine {
         ? '3D ARCore Planes'
         : this.arMode === 'estimated_vision'
         ? '3D CameraX AR'
-        : 'NON-AR FALLBACK';
+        : 'TACTICAL 3D (NON-AR)';
 
     const coverStatus =
       this.arMode === 'practice_fallback'
-        ? 'Non-AR (No Camera)'
+        ? 'Urban Outpost (Non-AR)'
         : this.coverFrame && this.coverFrame.centerCoverType !== 'clear'
         ? `Est. Cover: ${this.coverFrame.centerCoverType.replace(/_/g, ' ')}`
         : 'Live Rear Camera';
@@ -1620,10 +1905,12 @@ export class ThreeAREngine {
     const cosY = Math.cos(-this.camera.rotation.y);
     const sinY = Math.sin(-this.camera.rotation.y);
     const radarBlips = this.entities.map((e) => {
-      const rx = e.mesh.position.x * cosY - e.mesh.position.z * sinY;
-      const rz = e.mesh.position.x * sinY + e.mesh.position.z * cosY;
+      const dx = e.mesh.position.x - this.camera.position.x;
+      const dz = e.mesh.position.z - this.camera.position.z;
+      const rx = dx * cosY - dz * sinY;
+      const rz = dx * sinY + dz * cosY;
       return {
-        x: Math.max(-1, Math.min(1, rx / 14)),
+        x: Math.max(-1, Math.min(1, rx / 18)),
         z: Math.max(-1, Math.min(1, rz / 18)),
         color: this.isFriendly(e) ? '#10b981' : e.isBoss ? '#facc15' : '#ff2e63',
         isBoss: e.isBoss,
@@ -1678,6 +1965,10 @@ export class ThreeAREngine {
       damageFlash: now < this.damageFlashUntil,
       flashbangActive: now < this.flashbangUntil,
       spectator: Boolean(this.config.spectator),
+      crouching: this.crouching,
+      sprinting: this.sprinting,
+      ads: this.adsActive,
+      isTacticalMap: Boolean(this.tacticalArena),
     });
   }
 

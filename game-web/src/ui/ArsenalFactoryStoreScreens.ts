@@ -85,7 +85,10 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
                     <b style="font-size:15px;color:${RARITY_META[previewDef.rarity].color};">${esc(previewDef.name)}</b>
                     <span style="margin-left:6px;">${rarityBadge(previewDef.rarity)}</span>
                   </div>
-                  <button id="btn-test-fire-3d" class="btn btn-sm btn-danger" style="min-height:30px;">🔥 Test Fire 3D</button>
+                  <div class="row" style="gap:5px;">
+                    <button id="btn-test-fire-3d" class="btn btn-sm btn-danger" style="min-height:30px;">🔥 Fire</button>
+                    <button id="btn-test-reload-3d" class="btn btn-sm btn-gold" style="min-height:30px;">🔋 Reload</button>
+                  </div>
                 </div>
                 <div style="position:relative;height:185px;border-radius:12px;background:radial-gradient(circle,#122444 0%,#060b18 80%);overflow:hidden;border:1px solid rgba(0,240,255,0.22);">
                   <canvas id="army-3d-canvas" style="width:100%;height:100%;display:block;"></canvas>
@@ -259,6 +262,12 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
         soundEngine.playWeaponFire(previewDef.soundType);
         inspector?.triggerTestFire();
       });
+      root.querySelector('#btn-test-reload-3d')?.addEventListener('click', () => {
+        soundEngine.playMagOut();
+        setTimeout(() => soundEngine.playMagIn(), 360);
+        setTimeout(() => soundEngine.playBoltRack(), 700);
+        inspector?.triggerTestReload();
+      });
     }
 
     root.querySelectorAll<HTMLElement>('[data-atab]').forEach((b) =>
@@ -391,7 +400,8 @@ export function renderFactoryScreen(root: HTMLElement, actions: AppActions): () 
               <select class="select" id="fac-weapon" style="flex:1;min-height:36px;">
                 ${unlockedWeapons.map((w) => `<option value="${w.id}" ${w.id === selectedWeapon ? 'selected' : ''}>${esc(w.name)} (${w.slot.toUpperCase()})</option>`).join('')}
               </select>
-              <button id="fac-fire" class="btn btn-sm btn-danger">🔥 Test</button>
+              <button id="fac-fire" class="btn btn-sm btn-danger">🔥 Fire</button>
+              <button id="fac-reload" class="btn btn-sm btn-gold">🔋 Reload</button>
             </div>
             <div style="height:200px;border-radius:12px;background:radial-gradient(circle,#162a4d 0%,#050915 80%);border:1px solid rgba(0,240,255,0.28);overflow:hidden;">
               <canvas id="factory-3d-canvas" style="width:100%;height:100%;display:block;"></canvas>
@@ -518,6 +528,12 @@ export function renderFactoryScreen(root: HTMLElement, actions: AppActions): () 
     root.querySelector('#fac-fire')?.addEventListener('click', () => {
       soundEngine.playWeaponFire(wDef.soundType);
       inspector?.triggerTestFire();
+    });
+    root.querySelector('#fac-reload')?.addEventListener('click', () => {
+      soundEngine.playMagOut();
+      setTimeout(() => soundEngine.playMagIn(), 360);
+      setTimeout(() => soundEngine.playBoltRack(), 700);
+      inspector?.triggerTestReload();
     });
     root.querySelector('#fac-body-col')?.addEventListener('change', async (e) => {
       await backend.saveWeaponCustomization(selectedWeapon, { primaryColor: (e.target as HTMLInputElement).value });
@@ -963,34 +979,50 @@ export function mountBattleScreen3D(
           </div>
 
           <div class="hud-controls ${settings.leftHanded ? 'left-handed' : ''}">
-            <div class="hud-interactive" style="display:flex;flex-direction:column;gap:5px;">
-              <!-- 3-Weapon-Slot Tactical Switcher -->
-              <div class="row" style="gap:4px;">
-                <button class="slot-pill active" id="slot-primary" data-wslot="primary">1: PRI</button>
-                <button class="slot-pill" id="slot-secondary" data-wslot="secondary">2: SEC</button>
-                <button class="slot-pill" id="slot-special" data-wslot="special">3: SPC</button>
+            <div class="hud-interactive row" style="align-items:flex-end;gap:10px;">
+              <!-- Virtual FPS Movement Thumbstick (Active in Tactical 3D Arena; unobtrusive in AR) -->
+              <div id="hud-joystick" class="hud-joystick" aria-label="Move Joystick" style="display:none;">
+                <div id="hud-joystick-knob" class="hud-joystick-knob"></div>
               </div>
-              <div class="row">
-                <button class="ability-btn" data-ab="${tactDef.id}" title="${esc(tactDef.name)}">
-                  <span>${tactDef.icon}</span>
-                  <span style="font-size:9px;color:#00f0ff;" id="ab-ch-${tactDef.id}">x${tactDef.maxChargesPerMatch}</span>
-                  <span class="ability-cd" id="ab-cd-${tactDef.id}" style="display:none;">0</span>
-                </button>
-                <button class="ability-btn" data-ab="${grenDef.id}" title="${esc(grenDef.name)}">
-                  <span>${grenDef.icon}</span>
-                  <span style="font-size:9px;color:#facc15;" id="ab-ch-${grenDef.id}">x${grenDef.maxChargesPerMatch}</span>
-                  <span class="ability-cd" id="ab-cd-${grenDef.id}" style="display:none;">0</span>
-                </button>
-                <button class="btn btn-sm btn-ghost" id="hud-swap" style="min-height:42px;padding:4px 8px;">🔄</button>
-                <button class="btn btn-sm btn-gold" id="hud-reload" style="min-height:42px;padding:4px 8px;">🔋</button>
+
+              <div style="display:flex;flex-direction:column;gap:5px;">
+                <!-- 3-Weapon-Slot Tactical Switcher -->
+                <div class="row" style="gap:4px;">
+                  <button class="slot-pill active" id="slot-primary" data-wslot="primary">1: PRI</button>
+                  <button class="slot-pill" id="slot-secondary" data-wslot="secondary">2: SEC</button>
+                  <button class="slot-pill" id="slot-special" data-wslot="special">3: SPC</button>
+                </div>
+                <div class="row" style="gap:5px;">
+                  <button class="ability-btn" data-ab="${tactDef.id}" title="${esc(tactDef.name)}">
+                    <span>${tactDef.icon}</span>
+                    <span style="font-size:9px;color:#00f0ff;" id="ab-ch-${tactDef.id}">x${tactDef.maxChargesPerMatch}</span>
+                    <span class="ability-cd" id="ab-cd-${tactDef.id}" style="display:none;">0</span>
+                  </button>
+                  <button class="ability-btn" data-ab="${grenDef.id}" title="${esc(grenDef.name)}">
+                    <span>${grenDef.icon}</span>
+                    <span style="font-size:9px;color:#facc15;" id="ab-ch-${grenDef.id}">x${grenDef.maxChargesPerMatch}</span>
+                    <span class="ability-cd" id="ab-cd-${grenDef.id}" style="display:none;">0</span>
+                  </button>
+                  <button class="btn btn-sm btn-ghost" id="hud-swap" style="min-height:42px;padding:4px 8px;" title="Switch Weapon">🔄</button>
+                  <button class="btn btn-sm btn-gold" id="hud-reload" style="min-height:42px;padding:4px 8px;" title="Reload Magazine">🔋</button>
+                </div>
+                <div style="font-size:11px;font-weight:800;color:#00f0ff;text-shadow:0 1px 4px #000;" id="hud-ammo">30 / 30</div>
               </div>
-              <div style="font-size:11px;font-weight:800;color:#00f0ff;text-shadow:0 1px 4px #000;" id="hud-ammo">30 / 30</div>
             </div>
 
             ${
               config.spectator
                 ? `<div class="pill pill-gold hud-interactive" style="padding:10px 14px;">👁️ SPECTATOR</div>`
-                : `<button class="fire-btn hud-interactive" id="hud-fire">FIRE</button>`
+                : `
+                <div class="hud-interactive" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+                  <div class="row" style="gap:5px;">
+                    <button class="stance-btn" id="hud-sprint" title="Toggle Sprint (Shift)">🏃</button>
+                    <button class="stance-btn" id="hud-crouch" title="Toggle Crouch (C)">🧎</button>
+                    <button class="stance-btn" id="hud-ads" title="Aim Down Sights">🎯 ADS</button>
+                  </div>
+                  <button class="fire-btn" id="hud-fire">FIRE</button>
+                </div>
+                `
             }
           </div>
         </div>
@@ -1054,6 +1086,12 @@ export function mountBattleScreen3D(
           el.textContent = `${idx + 1}: ${h.slotNames[sl].split(' ')[0]}`;
         }
       });
+
+      const joyEl = root.querySelector('#hud-joystick') as HTMLElement | null;
+      if (joyEl) joyEl.style.display = h.isTacticalMap && !h.spectator ? 'block' : 'none';
+      root.querySelector('#hud-ads')?.classList.toggle('active', h.ads);
+      root.querySelector('#hud-crouch')?.classList.toggle('active', h.crouching);
+      root.querySelector('#hud-sprint')?.classList.toggle('active', h.sprinting);
 
       const camFb = root.querySelector('#hud-cam-fallback') as HTMLElement | null;
       if (camFb) camFb.style.display = h.cameraFailed ? 'flex' : 'none';
@@ -1127,12 +1165,55 @@ export function mountBattleScreen3D(
 
   engine.start();
 
+  // Virtual FPS Joystick pointer handling (multi-touch safe via pointerId)
+  const joy = root.querySelector('#hud-joystick') as HTMLElement | null;
+  const knob = root.querySelector('#hud-joystick-knob') as HTMLElement | null;
+  let joyPointerId: number | null = null;
+  const updateJoystick = (clientX: number, clientY: number) => {
+    if (!joy || !knob) return;
+    const rect = joy.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.36;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR && dist > 0) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    knob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+    engine.setMoveInput(dx / maxR, -dy / maxR);
+  };
+  const resetJoystick = () => {
+    joyPointerId = null;
+    if (knob) knob.style.transform = 'translate(0px, 0px)';
+    engine.setMoveInput(0, 0);
+  };
+  joy?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    joyPointerId = e.pointerId;
+    joy.setPointerCapture?.(e.pointerId);
+    updateJoystick(e.clientX, e.clientY);
+  });
+  joy?.addEventListener('pointermove', (e) => {
+    if (joyPointerId !== e.pointerId) return;
+    e.preventDefault();
+    updateJoystick(e.clientX, e.clientY);
+  });
+  joy?.addEventListener('pointerup', (e) => { if (joyPointerId === e.pointerId) resetJoystick(); });
+  joy?.addEventListener('pointercancel', (e) => { if (joyPointerId === e.pointerId) resetJoystick(); });
+
   const fire = root.querySelector('#hud-fire');
   fire?.addEventListener('pointerdown', (e) => { e.preventDefault(); engine.setFiringHeld(true); });
   fire?.addEventListener('pointerup', () => engine.setFiringHeld(false));
   fire?.addEventListener('pointercancel', () => engine.setFiringHeld(false));
   fire?.addEventListener('pointerleave', () => engine.setFiringHeld(false));
 
+  root.querySelector('#hud-ads')?.addEventListener('click', () => engine.toggleAds());
+  root.querySelector('#hud-crouch')?.addEventListener('click', () => engine.toggleCrouch());
+  root.querySelector('#hud-sprint')?.addEventListener('click', () => engine.toggleSprint());
   root.querySelector('#hud-reload')?.addEventListener('click', () => engine.triggerReload());
   root.querySelector('#hud-swap')?.addEventListener('click', () => engine.swapWeapon());
   root.querySelectorAll<HTMLElement>('[data-wslot]').forEach((b) =>
@@ -1141,7 +1222,7 @@ export function mountBattleScreen3D(
   root.querySelector('#hud-cal')?.addEventListener('click', () => { engine.calibrateRoom(); showToast('AR Horizon Calibrated!'); });
   root.querySelector('#btn-retry-cam')?.addEventListener('click', async () => {
     const ok = await engine.retryCamera();
-    showToast(ok ? 'Live Rear Camera AR Activated!' : 'Camera permission denied — staying in Non-AR Fallback.');
+    showToast(ok ? 'Live Rear Camera AR Activated!' : 'Camera permission denied — staying in Non-AR Tactical Arena.');
   });
   root.querySelectorAll<HTMLElement>('[data-ab]').forEach((b) => b.addEventListener('click', () => engine.triggerAbility(b.getAttribute('data-ab') as AbilityId)));
 
