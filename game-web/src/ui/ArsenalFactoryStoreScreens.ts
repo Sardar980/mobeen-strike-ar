@@ -921,6 +921,10 @@ export function mountBattleScreen3D(
                 <span class="pill pill-gold" id="hud-cover">Scanning...</span>
                 <span class="pill" id="hud-net">60 FPS</span>
               </div>
+              <div id="hud-cam-fallback" class="row hud-interactive" style="display:none;gap:6px;align-items:center;">
+                <span class="pill pill-magenta" style="font-size:10px;">⚠️ NON-AR PRACTICE FALLBACK (CAMERA OFF)</span>
+                <button id="btn-retry-cam" class="btn btn-sm btn-emerald" style="min-height:24px;padding:2px 8px;font-size:10px;">📷 Enable Camera</button>
+              </div>
               <div id="hud-event-banner" class="pill pill-magenta" style="display:none;font-weight:900;width:fit-content;"></div>
               <div id="hud-killfeed" style="font-size:11px;color:#e2e8f0;text-shadow:0 1px 4px #000;padding:0 2px;"></div>
             </div>
@@ -1051,6 +1055,9 @@ export function mountBattleScreen3D(
         }
       });
 
+      const camFb = root.querySelector('#hud-cam-fallback') as HTMLElement | null;
+      if (camFb) camFb.style.display = h.cameraFailed ? 'flex' : 'none';
+
       // Dynamic combat event banner
       const evEl = root.querySelector('#hud-event-banner') as HTMLElement | null;
       if (evEl) {
@@ -1132,6 +1139,10 @@ export function mountBattleScreen3D(
     b.addEventListener('click', () => engine.selectWeaponSlot(b.getAttribute('data-wslot') as 'primary' | 'secondary' | 'special'))
   );
   root.querySelector('#hud-cal')?.addEventListener('click', () => { engine.calibrateRoom(); showToast('AR Horizon Calibrated!'); });
+  root.querySelector('#btn-retry-cam')?.addEventListener('click', async () => {
+    const ok = await engine.retryCamera();
+    showToast(ok ? 'Live Rear Camera AR Activated!' : 'Camera permission denied — staying in Non-AR Fallback.');
+  });
   root.querySelectorAll<HTMLElement>('[data-ab]').forEach((b) => b.addEventListener('click', () => engine.triggerAbility(b.getAttribute('data-ab') as AbilityId)));
 
   // Pause overlay & Quit confirmation

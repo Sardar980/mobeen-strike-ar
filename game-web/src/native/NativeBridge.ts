@@ -60,8 +60,8 @@ export class NativeBridge {
     return {
       appName: 'Mobeen Strike AR',
       packageName: 'com.sardarmobeen.mobeenstrikear',
-      versionName: '1.0.0',
-      versionCode: 1,
+      versionName: '2.2.0',
+      versionCode: 4,
       creator: 'Created & Developed by Sardar Mobeen',
     };
   }
@@ -145,16 +145,51 @@ export class NativeBridge {
   }
 
   async startCamera(quality: CameraQuality): Promise<boolean> {
-    document.body.classList.add('ar-camera-active');
-    if (this.isAndroid && window.MobeenNative) {
-      window.MobeenNative.startCamera(quality);
-      window.MobeenNative.startSensors();
-      this.cameraActive = true;
-      return true;
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.add('ar-camera-active');
+      document.body.classList.add('ar-camera-active');
     }
 
-    // Real getUserMedia camera fallback when previewed in desktop/mobile browser
-    if (navigator.mediaDevices?.getUserMedia) {
+    if (this.isAndroid && window.MobeenNative) {
+      const ok = await new Promise<boolean>((resolve) => {
+        let settled = false;
+        const done = (val: boolean) => {
+          if (settled) return;
+          settled = true;
+          window.removeEventListener('native:cameraState', onState);
+          window.removeEventListener('native:cameraPermission', onPerm);
+          window.clearTimeout(timer);
+          resolve(val);
+        };
+        const onState = (e: Event) => {
+          const st = (e as CustomEvent<{ state?: string }>).detail?.state;
+          if (st === 'active') done(true);
+          else if (st === 'error' || st === 'permission_denied') done(false);
+        };
+        const onPerm = (e: Event) => {
+          const granted = (e as CustomEvent<{ granted?: boolean }>).detail?.granted;
+          if (granted === false) done(false);
+        };
+        const timer = window.setTimeout(() => {
+          done(Boolean(window.MobeenNative?.hasCameraPermission?.()));
+        }, 3500);
+
+        window.addEventListener('native:cameraState', onState);
+        window.addEventListener('native:cameraPermission', onPerm);
+        window.MobeenNative!.startCamera(quality);
+        window.MobeenNative!.startSensors();
+      });
+
+      this.cameraActive = ok;
+      if (!ok && typeof document !== 'undefined') {
+        document.documentElement.classList.remove('ar-camera-active');
+        document.body.classList.remove('ar-camera-active');
+      }
+      return ok;
+    }
+
+    // Real getUserMedia rear camera fallback when previewed in desktop/mobile browser
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
       try {
         const res = quality === 'low' ? { width: 640, height: 480 } : quality === 'high' ? { width: 1280, height: 720 } : { width: 960, height: 540 };
         this.webStream = await navigator.mediaDevices.getUserMedia({
@@ -175,14 +210,25 @@ export class NativeBridge {
         return true;
       } catch {
         this.cameraActive = false;
+        if (typeof document !== 'undefined') {
+          document.documentElement.classList.remove('ar-camera-active');
+          document.body.classList.remove('ar-camera-active');
+        }
         return false;
       }
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.remove('ar-camera-active');
+      document.body.classList.remove('ar-camera-active');
     }
     return false;
   }
 
   stopCamera(): void {
-    document.body.classList.remove('ar-camera-active');
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.remove('ar-camera-active');
+      document.body.classList.remove('ar-camera-active');
+    }
     this.cameraActive = false;
     if (this.isAndroid && window.MobeenNative) {
       window.MobeenNative.stopCamera();

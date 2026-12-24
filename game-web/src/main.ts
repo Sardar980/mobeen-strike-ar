@@ -131,7 +131,7 @@ function renderCurrent(): void {
     case 'play': {
       const code = pendingRoomJoinCode;
       pendingRoomJoinCode = '';
-      renderPlayModeScreen(appRoot, actions, code);
+      activeCleanup = renderPlayModeScreen(appRoot, actions, code);
       break;
     }
     case 'army':

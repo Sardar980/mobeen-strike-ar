@@ -50,6 +50,7 @@ interface Entity3D {
   nextShotAt: number;
   hitFlashUntil: number;
   isRemotePlayer?: boolean;
+  targetPos?: THREE.Vector3;
 }
 
 interface Bolt3D {
@@ -99,6 +100,7 @@ export interface HudSnapshot3D {
   radarBlips: Array<{ x: number; z: number; color: string; isBoss?: boolean }>;
   arModeLabel: string;
   coverStatus: string;
+  cameraFailed: boolean;
   calibrated: boolean;
   paused: boolean;
   pingMs: number;
@@ -221,6 +223,8 @@ export class ThreeAREngine {
   private timeLimitSec = 180;
   private killFeed: string[] = [];
 
+  private myTeam: 'alpha' | 'omega' | 'ffa' | 'spectator' = 'alpha';
+  private playerScores = new Map<string, { id: string; username: string; kills: number; deaths: number; team: string }>();
   private entities: Entity3D[] = [];
   private bolts: Bolt3D[] = [];
   private debris: Debris3D[] = [];
@@ -357,11 +361,69 @@ export class ThreeAREngine {
     this.renderer.setClearColor(0x050a18, 1);
   }
 
+  private isFriendly(e: Entity3D): boolean {
+    if (this.config.mode === 'ffa') return false;
+    if (this.myTeam === 'alpha' || this.myTeam === 'omega') {
+      return e.team === this.myTeam;
+    }
+    return false;
+  }
+
+  private removeNonArFallbackRoom(): void {
+    if (this.fallbackGrid) {
+      this.scene.remove(this.fallbackGrid);
+      this.fallbackGrid = null;
+    }
+    this.renderer.setClearColor(0x000000, 0);
+  }
+
+  async retryCamera(): Promise<boolean> {
+    const granted = await nativeBridge.requestCameraPermission();
+    if (!granted) return false;
+    const ok = await nativeBridge.startCamera(this.settings.cameraQuality);
+    if (ok) {
+      const caps = nativeBridge.getDeviceCapabilities();
+      this.cameraActive = true;
+      this.arMode = caps.recommendedArMode === 'practice_fallback' ? 'estimated_vision' : caps.recommendedArMode;
+      this.removeNonArFallbackRoom();
+      this.pushHud(performance.now());
+    }
+    return ok;
+  }
+
   async start(): Promise<void> {
     this.running = true;
-    this.startTimeMs = performance.now();
-    this.lastFrameMs = this.startTimeMs;
-    this.nextDynamicEventAt = this.startTimeMs + 24000;
+    const nowPerf = performance.now();
+    // Synchronize countdown timer across all room participants using shared matchStartedAt
+    if (this.config.matchStartedAt) {
+      const elapsedFromHost = Date.now() - this.config.matchStartedAt;
+      const clampedOffset = Math.max(0, Math.min(15000, elapsedFromHost));
+      this.startTimeMs = nowPerf - clampedOffset;
+    } else {
+      this.startTimeMs = nowPerf;
+    }
+    this.lastFrameMs = nowPerf;
+    this.nextDynamicEventAt = nowPerf + 24000;
+
+    // Resolve actual player team in room (FFA = 'ffa', Team modes = 'alpha' or 'omega')
+    const prof = backend.getProfile();
+    if (this.config.room && prof) {
+      const me = this.config.room.participants.find((p) => p.user_id === prof.id);
+      this.myTeam = me?.team || (this.config.mode === 'ffa' ? 'ffa' : 'alpha');
+      this.playerScores.clear();
+      for (const p of this.config.room.participants) {
+        if (p.team === 'spectator') continue;
+        this.playerScores.set(p.user_id, {
+          id: p.user_id,
+          username: p.username,
+          kills: 0,
+          deaths: 0,
+          team: p.team,
+        });
+      }
+    } else {
+      this.myTeam = 'alpha';
+    }
 
     // Automatically rotate Android into bidirectional fullscreen landscape for combat!
     if (this.settings.orientationMode !== 'portrait_menu') {
@@ -377,9 +439,15 @@ export class ThreeAREngine {
     const caps = nativeBridge.getDeviceCapabilities();
     const camStarted = await nativeBridge.startCamera(this.settings.cameraQuality);
     this.cameraActive = camStarted;
-    this.arMode = camStarted ? caps.recommendedArMode : 'practice_fallback';
+    this.arMode = camStarted
+      ? caps.recommendedArMode === 'practice_fallback'
+        ? 'estimated_vision'
+        : caps.recommendedArMode
+      : 'practice_fallback';
     if (!camStarted) {
       this.buildNonArFallbackRoom();
+    } else {
+      this.removeNonArFallbackRoom();
     }
 
     this.unsubSensor = nativeBridge.onSensor((s) => {
@@ -565,7 +633,7 @@ export class ThreeAREngine {
       case 'energy_grenade':
         this.killFeed = ['💥 Plasma Energy Grenade detonated!', ...this.killFeed].slice(0, 4);
         for (const e of [...this.entities]) {
-          if (e.team === 'alpha') continue;
+          if (this.isFriendly(e)) continue;
           this.spawnExplosion3D(e.mesh.position, 0xff6b35, 14);
           this.damageEntity(e, 120, false, now);
         }
@@ -574,13 +642,13 @@ export class ThreeAREngine {
         this.flashbangUntil = now + 260;
         this.killFeed = ['✨ Photon Flashbang blinded hostiles!', ...this.killFeed].slice(0, 4);
         for (const e of this.entities) {
-          if (e.team !== 'alpha') e.stunUntil = now + def.durationSec * 1000;
+          if (!this.isFriendly(e)) e.stunUntil = now + def.durationSec * 1000;
         }
         break;
       case 'emp_pulse':
         this.killFeed = ['⚡ EMP Pulse stripped all shields!', ...this.killFeed].slice(0, 4);
         for (const e of this.entities) {
-          if (e.team !== 'alpha') {
+          if (!this.isFriendly(e)) {
             e.shield = 0;
             if (e.shieldMesh) e.shieldMesh.visible = false;
             e.stunUntil = now + def.durationSec * 1000;
@@ -604,7 +672,7 @@ export class ThreeAREngine {
       case 'drone_disruptor':
         this.killFeed = ['🧲 Drone Disruptor slowed targets by 65%', ...this.killFeed].slice(0, 4);
         for (const e of this.entities) {
-          if (e.team !== 'alpha') e.slowUntil = now + def.durationSec * 1000;
+          if (!this.isFriendly(e)) e.slowUntil = now + def.durationSec * 1000;
         }
         break;
       case 'decoy_device':
@@ -669,22 +737,32 @@ export class ThreeAREngine {
       return;
     }
 
-    // Multiplayer modes (1v1..12v12, FFA, TDM, Ranked, Casual, Private)
+    // Multiplayer modes (FFA 2-24, 1v1..12v12, TDM, Ranked, Casual, Private)
     const room = this.config.room;
     const myId = backend.getProfile()?.id;
     const ops = room?.participants.filter((p) => p.user_id !== myId && p.team !== 'spectator') || [];
     if (ops.length > 0) {
       for (const op of ops) {
-        const isFriendly = op.team === 'alpha' && this.config.mode !== 'ffa';
+        const entityTeam: Entity3D['team'] =
+          this.config.mode === 'ffa' ? 'enemy' : op.team === 'alpha' ? 'alpha' : 'omega';
         this.spawnEnemy('virtual_opponent', {
           id: op.user_id,
-          name: op.username,
-          team: isFriendly ? 'alpha' : 'omega',
+          name: op.is_bot && !op.username.includes('[BOT]') ? `[BOT] ${op.username}` : op.username,
+          team: entityTeam,
           isRemote: !op.is_bot,
         });
       }
+    } else if (!room || room.bots_enabled || room.transport === 'local_bots') {
+      for (let i = 0; i < 3; i++) {
+        this.spawnEnemy('virtual_opponent', {
+          id: `bot_${i + 1}`,
+          name: `[BOT] Striker ${i + 1}`,
+          team: this.myTeam === 'alpha' ? 'omega' : 'alpha',
+          isRemote: false,
+        });
+      }
     } else {
-      for (let i = 0; i < 4; i++) this.spawnEnemy('virtual_opponent');
+      this.killFeed = ['📡 Synced room active — waiting for friends to appear in arena...', ...this.killFeed].slice(0, 4);
     }
   }
 
@@ -843,9 +921,25 @@ export class ThreeAREngine {
       this.scene.add(bolt);
       this.bolts.push({ mesh: bolt, vel: rayDir.clone().multiplyScalar(54), expiresAt: now + 380 });
 
+      // Broadcast shot visuals to connected friends in multiplayer room
+      const profShot = backend.getProfile();
+      if (this.config.room && profShot && p === 0) {
+        multiplayerSync.broadcast({
+          type: 'shot',
+          senderId: profShot.id,
+          senderName: profShot.username,
+          payload: {
+            origin: [muzzleWorld.x, muzzleWorld.y, muzzleWorld.z],
+            dir: [rayDir.x, rayDir.y, rayDir.z],
+            color: beamHex,
+          },
+          ts: Date.now(),
+        });
+      }
+
       // 3D sphere & core ray intersection check (nearest target first)
       const enemies = this.entities
-        .filter((e) => e.team !== 'alpha')
+        .filter((e) => !this.isFriendly(e))
         .sort((a, b) => a.mesh.position.distanceTo(this.camera.position) - b.mesh.position.distanceTo(this.camera.position));
 
       for (const e of enemies) {
@@ -920,19 +1014,85 @@ export class ThreeAREngine {
     }
 
     if (e.hp <= 0) {
-      this.handleEliminated(e);
+      this.handleEliminated(e, true);
     }
   }
 
-  private handleEliminated(e: Entity3D): void {
-    this.kills += 1;
-    this.scoreAlpha += 1;
-    soundEngine.playKill();
-    nativeBridge.triggerHaptic('kill', this.settings.hapticsEnabled);
+  private resolveMultiplayerOutcome(): 'win' | 'loss' | 'draw' {
+    const myId = backend.getProfile()?.id;
+    if (this.config.mode === 'ffa') {
+      const scores = Array.from(this.playerScores.values()).sort((a, b) => b.kills - a.kills);
+      if (scores.length === 0) return this.kills > this.deaths ? 'win' : 'draw';
+      const topKills = scores[0].kills;
+      const myKills = myId ? (this.playerScores.get(myId)?.kills ?? this.kills) : this.kills;
+      if (myKills < topKills) return 'loss';
+      const tiedTop = scores.filter((s) => s.kills === topKills).length > 1;
+      return tiedTop ? 'draw' : 'win';
+    }
+    const myTeamScore = this.myTeam === 'omega' ? this.scoreOmega : this.scoreAlpha;
+    const oppScore = this.myTeam === 'omega' ? this.scoreAlpha : this.scoreOmega;
+    return myTeamScore > oppScore ? 'win' : myTeamScore === oppScore ? 'draw' : 'loss';
+  }
+
+  private broadcastMatchEnd(): void {
+    const prof = backend.getProfile();
+    if (!this.config.room || !prof) return;
+    multiplayerSync.broadcast({
+      type: 'match_end',
+      senderId: prof.id,
+      senderName: prof.username,
+      payload: {
+        scoreAlpha: this.scoreAlpha,
+        scoreOmega: this.scoreOmega,
+        scores: Array.from(this.playerScores.values()),
+      },
+      ts: Date.now(),
+    });
+  }
+
+  private handleEliminated(e: Entity3D, byLocalPlayer = true): void {
+    const prof = backend.getProfile();
+    if (byLocalPlayer) {
+      this.kills += 1;
+      if (this.myTeam === 'omega') this.scoreOmega += 1;
+      else this.scoreAlpha += 1;
+
+      if (prof) {
+        const myRec = this.playerScores.get(prof.id);
+        if (myRec) myRec.kills = this.kills;
+        const vicRec = this.playerScores.get(e.id);
+        if (vicRec) vicRec.deaths += 1;
+      }
+      soundEngine.playKill();
+      nativeBridge.triggerHaptic('kill', this.settings.hapticsEnabled);
+    }
+
     this.spawnExplosion3D(e.mesh.position, new THREE.Color(e.color).getHex(), this.settings.graphics === 'low' ? 12 : 24);
     this.killFeed = [`⚡ Neutralized ${e.name}`, ...this.killFeed].slice(0, 4);
 
+    if (this.config.room && prof && byLocalPlayer) {
+      multiplayerSync.broadcast({
+        type: 'kill',
+        senderId: prof.id,
+        senderName: prof.username,
+        payload: {
+          victimId: e.id,
+          victimName: e.name,
+          killerTeam: this.myTeam,
+          killerKills: this.kills,
+          scoreAlpha: this.scoreAlpha,
+          scoreOmega: this.scoreOmega,
+        },
+        ts: Date.now(),
+      });
+    }
+
     if (e.isBoss) this.bossDefeated = true;
+    const wasRemote = Boolean(e.isRemotePlayer);
+    const savedId = e.id;
+    const savedName = e.name;
+    const savedTeam = e.team;
+
     this.scene.remove(e.mesh);
     this.entities = this.entities.filter((x) => x.id !== e.id);
 
@@ -990,13 +1150,29 @@ export class ThreeAREngine {
     }
 
     const limit = this.config.customRules?.scoreLimit || 15;
-    if (this.scoreAlpha >= limit) {
-      setTimeout(() => this.finishMatch('win'), 600);
+    const hitLimit =
+      this.config.mode === 'ffa'
+        ? this.kills >= limit
+        : this.scoreAlpha >= limit || this.scoreOmega >= limit;
+
+    if (hitLimit) {
+      this.broadcastMatchEnd();
+      setTimeout(() => this.finishMatch(this.resolveMultiplayerOutcome()), 600);
       return;
     }
+
+    // Respawn defeated remote friend or optional bot cleanly
     setTimeout(() => {
-      if (this.running) this.spawnEnemy('virtual_opponent');
-    }, 1700);
+      if (!this.running) return;
+      if (!this.entities.some((x) => x.id === savedId)) {
+        this.spawnEnemy('virtual_opponent', {
+          id: savedId,
+          name: savedName,
+          team: savedTeam,
+          isRemote: wasRemote,
+        });
+      }
+    }, 2200);
   }
 
   private spawnExplosion3D(origin: THREE.Vector3, colorHex: number, count: number): void {
@@ -1035,7 +1211,15 @@ export class ThreeAREngine {
 
     if (this.hp <= 0) {
       this.deaths += 1;
-      this.scoreOmega += 1;
+      if (this.myTeam === 'omega') this.scoreAlpha += 1;
+      else this.scoreOmega += 1;
+
+      const prof = backend.getProfile();
+      if (prof) {
+        const myRec = this.playerScores.get(prof.id);
+        if (myRec) myRec.deaths = this.deaths;
+      }
+
       this.killFeed = [`💥 ${attacker} downed you`, ...this.killFeed].slice(0, 4);
       if (
         this.config.mode === 'solo' ||
@@ -1049,8 +1233,10 @@ export class ThreeAREngine {
       } else {
         this.hp = this.maxHp;
         this.shield = this.maxShield;
-        if (this.scoreOmega >= (this.config.customRules?.scoreLimit || 15)) {
-          this.finishMatch('loss');
+        const limit = this.config.customRules?.scoreLimit || 15;
+        if (this.config.mode !== 'ffa' && (this.scoreAlpha >= limit || this.scoreOmega >= limit)) {
+          this.broadcastMatchEnd();
+          this.finishMatch(this.resolveMultiplayerOutcome());
         }
       }
     }
@@ -1059,15 +1245,112 @@ export class ThreeAREngine {
   private handleNetEvent(ev: NetCombatEvent): void {
     const myId = backend.getProfile()?.id;
     if (!myId || ev.senderId === myId) return;
+
+    // 1. Synchronized remote player 3D movement, position, health & score
+    if (ev.type === 'state') {
+      let ent = this.entities.find((x) => x.id === ev.senderId);
+      const remoteTeam: Entity3D['team'] =
+        this.config.mode === 'ffa'
+          ? 'enemy'
+          : ev.payload.team === 'alpha'
+          ? 'alpha'
+          : 'omega';
+      if (!ent && this.config.room) {
+        this.spawnEnemy('virtual_opponent', {
+          id: ev.senderId,
+          name: ev.senderName,
+          team: remoteTeam,
+          isRemote: true,
+        });
+        ent = this.entities.find((x) => x.id === ev.senderId);
+      }
+      if (ent) {
+        const rx = Number(ev.payload.x);
+        const ry = Number(ev.payload.y);
+        const rz = Number(ev.payload.z);
+        if (Number.isFinite(rx) && Number.isFinite(ry) && Number.isFinite(rz)) {
+          if (!ent.targetPos) ent.targetPos = new THREE.Vector3();
+          ent.targetPos.set(rx, ry, rz);
+        }
+        if (typeof ev.payload.hp === 'number') ent.hp = Math.max(0, ev.payload.hp);
+        if (typeof ev.payload.shield === 'number') ent.shield = Math.max(0, ev.payload.shield);
+      }
+      const existingScore = this.playerScores.get(ev.senderId) || {
+        id: ev.senderId,
+        username: ev.senderName,
+        kills: 0,
+        deaths: 0,
+        team: String(ev.payload.team || remoteTeam),
+      };
+      if (typeof ev.payload.kills === 'number') existingScore.kills = Math.max(existingScore.kills, ev.payload.kills);
+      if (typeof ev.payload.deaths === 'number') existingScore.deaths = Math.max(existingScore.deaths, ev.payload.deaths);
+      this.playerScores.set(ev.senderId, existingScore);
+      return;
+    }
+
+    // 2. Synchronized remote player laser shots
+    if (ev.type === 'shot') {
+      const ent = this.entities.find((x) => x.id === ev.senderId);
+      const origin = ent ? ent.mesh.position.clone() : new THREE.Vector3(0, 0.5, -8);
+      const dir = this.camera.position.clone().sub(origin).normalize();
+      const bMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(String(ev.payload.color || '#ff2e63')) });
+      const bGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6);
+      bGeo.rotateX(Math.PI / 2);
+      const bm = new THREE.Mesh(bGeo, bMat);
+      bm.position.copy(origin);
+      bm.lookAt(origin.clone().add(dir));
+      this.scene.add(bm);
+      this.bolts.push({ mesh: bm, vel: dir.multiplyScalar(32), expiresAt: performance.now() + 520 });
+      return;
+    }
+
+    // 3. Synchronized hit / damage
     if (ev.type === 'hit' && ev.payload.targetId === myId) {
       this.applyPlayerDamage(Number(ev.payload.damage || 15), ev.senderName);
-    } else if (ev.type === 'hit') {
+      return;
+    }
+    if (ev.type === 'hit') {
       const ent = this.entities.find((x) => x.id === ev.payload.targetId);
       if (ent) {
         ent.hp = Math.max(0, Number(ev.payload.hpAfter ?? ent.hp));
         ent.shield = Math.max(0, Number(ev.payload.shieldAfter ?? ent.shield));
-        if (ent.hp <= 0) this.handleEliminated(ent);
+        if (ent.hp <= 0) this.handleEliminated(ent, false);
       }
+      return;
+    }
+
+    // 4. Synchronized kills & FFA/Team scoreboard
+    if (ev.type === 'kill') {
+      const killerScore = this.playerScores.get(ev.senderId) || {
+        id: ev.senderId,
+        username: ev.senderName,
+        kills: 0,
+        deaths: 0,
+        team: String(ev.payload.killerTeam || 'ffa'),
+      };
+      killerScore.kills = Math.max(killerScore.kills + 1, Number(ev.payload.killerKills || killerScore.kills + 1));
+      this.playerScores.set(ev.senderId, killerScore);
+
+      const victimId = String(ev.payload.victimId || '');
+      const victimScore = this.playerScores.get(victimId);
+      if (victimScore) victimScore.deaths += 1;
+
+      if (typeof ev.payload.scoreAlpha === 'number') this.scoreAlpha = Math.max(this.scoreAlpha, ev.payload.scoreAlpha);
+      if (typeof ev.payload.scoreOmega === 'number') this.scoreOmega = Math.max(this.scoreOmega, ev.payload.scoreOmega);
+      this.killFeed = [`⚡ ${ev.senderName} eliminated ${String(ev.payload.victimName || 'Target')}`, ...this.killFeed].slice(0, 4);
+      return;
+    }
+
+    // 5. Synchronized match end & consistent Victory/Defeat
+    if (ev.type === 'match_end') {
+      if (typeof ev.payload.scoreAlpha === 'number') this.scoreAlpha = Math.max(this.scoreAlpha, ev.payload.scoreAlpha);
+      if (typeof ev.payload.scoreOmega === 'number') this.scoreOmega = Math.max(this.scoreOmega, ev.payload.scoreOmega);
+      if (Array.isArray(ev.payload.scores)) {
+        for (const s of ev.payload.scores as Array<{ id: string; username: string; kills: number; deaths: number; team: string }>) {
+          if (s.id && s.id !== myId) this.playerScores.set(s.id, s);
+        }
+      }
+      this.finishMatch(this.resolveMultiplayerOutcome());
     }
   }
 
@@ -1119,11 +1402,16 @@ export class ThreeAREngine {
   private update(dt: number, now: number): void {
     const elapsed = (now - this.startTimeMs - this.pausedAccumMs) / 1000;
     if (elapsed >= this.timeLimitSec) {
-      this.finishMatch(this.scoreAlpha > this.scoreOmega ? 'win' : this.scoreAlpha === this.scoreOmega ? 'draw' : 'loss');
+      if (this.config.room) {
+        this.broadcastMatchEnd();
+        this.finishMatch(this.resolveMultiplayerOutcome());
+      } else {
+        this.finishMatch(this.scoreAlpha > this.scoreOmega ? 'win' : this.scoreAlpha === this.scoreOmega ? 'draw' : 'loss');
+      }
       return;
     }
 
-    if (this.config.mode !== 'training_ground' && now >= this.nextDynamicEventAt) {
+    if (this.config.mode !== 'training_ground' && !this.config.room && now >= this.nextDynamicEventAt) {
       this.triggerRandomCombatEvent(now);
     }
 
@@ -1169,7 +1457,7 @@ export class ThreeAREngine {
     this.companionMesh.rotation.y = now * 0.002;
 
     if (!this.config.spectator && now >= this.companionNextShot && this.entities.length > 0) {
-      const target = this.entities.find((e) => e.team !== 'alpha');
+      const target = this.entities.find((e) => !this.isFriendly(e));
       if (target) {
         this.companionNextShot = now + comp.fireIntervalMs;
         const ovMult = now < this.overchargeEventUntil ? 1.35 : 1;
@@ -1181,7 +1469,6 @@ export class ThreeAREngine {
       if (e.ringMesh) e.ringMesh.rotation.z += dt * 2.2;
       if (e.shieldMesh) e.shieldMesh.rotation.y += dt * 1.1;
 
-      // Enemy damage state visual spark & wobble below 45% HP
       if (e.hp < e.maxHp * 0.45) {
         e.mesh.rotation.z = Math.sin(now * 0.025) * 0.18;
         if (Math.random() < 0.08) this.spawnExplosion3D(e.mesh.position, 0xff6b35, 1);
@@ -1190,13 +1477,18 @@ export class ThreeAREngine {
       if (now < e.stunUntil) continue;
       const spdMult = now < e.slowUntil ? 0.35 : 1;
 
-      e.mesh.position.x += e.velocity.x * dt * spdMult;
-      e.mesh.position.y += e.velocity.y * dt * spdMult;
-      if (Math.abs(e.mesh.position.x) > 7.5) e.velocity.x *= -1;
-      if (e.mesh.position.y > 3.2 || e.mesh.position.y < -1.5) e.velocity.y *= -1;
+      if (e.isRemotePlayer && e.targetPos) {
+        // Smoothly interpolate real synchronized remote player 3D position
+        e.mesh.position.lerp(e.targetPos, Math.min(1, dt * 8));
+      } else {
+        e.mesh.position.x += e.velocity.x * dt * spdMult;
+        e.mesh.position.y += e.velocity.y * dt * spdMult;
+        if (Math.abs(e.mesh.position.x) > 7.5) e.velocity.x *= -1;
+        if (e.mesh.position.y > 3.2 || e.mesh.position.y < -1.5) e.velocity.y *= -1;
+      }
       e.mesh.lookAt(this.camera.position);
 
-      if (e.type !== 'practice_target' && !e.isRemotePlayer && now >= e.nextShotAt) {
+      if (e.type !== 'practice_target' && !e.isRemotePlayer && !this.isFriendly(e) && now >= e.nextShotAt) {
         e.nextShotAt = now + (e.isBoss ? 1450 : 2100) + Math.random() * 1400;
         const dir = this.camera.position.clone().sub(e.mesh.position).normalize();
         const bMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(e.color) });
@@ -1239,12 +1531,27 @@ export class ThreeAREngine {
     });
 
     if (this.config.room && prof && now >= this.nextNetSyncMs) {
-      this.nextNetSyncMs = now + 120;
+      this.nextNetSyncMs = now + 110;
+      const orbitAngle = this.camera.rotation.y;
+      const syncX = Math.sin(orbitAngle) * 5.2;
+      const syncY = 0.2 + this.camera.rotation.x * 2.0;
+      const syncZ = -Math.max(4.5, 8.5 + Math.cos(orbitAngle) * 2.4);
       multiplayerSync.broadcast({
         type: 'state',
         senderId: prof.id,
         senderName: prof.username,
-        payload: { yaw: this.camera.rotation.y, pitch: this.camera.rotation.x, hp: Math.round(this.hp), shield: Math.round(this.shield) },
+        payload: {
+          x: Number(syncX.toFixed(2)),
+          y: Number(syncY.toFixed(2)),
+          z: Number(syncZ.toFixed(2)),
+          yaw: Number(this.camera.rotation.y.toFixed(3)),
+          pitch: Number(this.camera.rotation.x.toFixed(3)),
+          hp: Math.round(this.hp),
+          shield: Math.round(this.shield),
+          kills: this.kills,
+          deaths: this.deaths,
+          team: this.myTeam,
+        },
         ts: Date.now(),
       });
     }
@@ -1284,7 +1591,14 @@ export class ThreeAREngine {
     } else if (this.config.mode === 'solo' || this.config.mode === 'drone_survival' || this.config.mode === 'cyber_war' || this.config.mode === 'alien_invasion') {
       objectiveBanner = `WAVE ${this.wave} • ${this.entities.length} 3D HOSTILES`;
     } else if (this.config.room) {
-      objectiveBanner = `${this.config.room.game_mode.toUpperCase()} • ALPHA ${this.scoreAlpha} - ${this.scoreOmega} OMEGA`;
+      if (this.config.mode === 'ffa') {
+        const leader = Array.from(this.playerScores.values()).sort((a, b) => b.kills - a.kills)[0];
+        objectiveBanner = leader
+          ? `FFA • #1 ${leader.username} (${leader.kills}) • YOU: ${this.kills}`
+          : `FFA • YOUR ELIMS: ${this.kills}`;
+      } else {
+        objectiveBanner = `${this.config.room.game_mode.toUpperCase()} • ALPHA ${this.scoreAlpha} - ${this.scoreOmega} OMEGA`;
+      }
     }
 
     const arModeLabel =
@@ -1294,16 +1608,15 @@ export class ThreeAREngine {
         ? '3D ARCore Planes'
         : this.arMode === 'estimated_vision'
         ? '3D CameraX AR'
-        : '3D Practice Arena';
+        : 'NON-AR FALLBACK';
 
     const coverStatus =
       this.arMode === 'practice_fallback'
-        ? 'No Camera Fallback'
+        ? 'Non-AR (No Camera)'
         : this.coverFrame && this.coverFrame.centerCoverType !== 'clear'
         ? `Est. Cover: ${this.coverFrame.centerCoverType.replace(/_/g, ' ')}`
-        : 'Room Clear';
+        : 'Live Rear Camera';
 
-    // Compute relative radar blips rotated by player camera yaw
     const cosY = Math.cos(-this.camera.rotation.y);
     const sinY = Math.sin(-this.camera.rotation.y);
     const radarBlips = this.entities.map((e) => {
@@ -1312,7 +1625,7 @@ export class ThreeAREngine {
       return {
         x: Math.max(-1, Math.min(1, rx / 14)),
         z: Math.max(-1, Math.min(1, rz / 18)),
-        color: e.team === 'alpha' ? '#10b981' : e.isBoss ? '#facc15' : '#ff2e63',
+        color: this.isFriendly(e) ? '#10b981' : e.isBoss ? '#facc15' : '#ff2e63',
         isBoss: e.isBoss,
       };
     });
@@ -1356,6 +1669,7 @@ export class ThreeAREngine {
       radarBlips,
       arModeLabel,
       coverStatus,
+      cameraFailed: !this.cameraActive,
       calibrated: this.calibrated,
       paused: this.paused,
       pingMs: multiplayerSync.getPingMs(),
@@ -1379,6 +1693,11 @@ export class ThreeAREngine {
       if (acc >= 62 && this.hp >= this.maxHp * 0.7) stars = 3;
     }
 
+    const myId = backend.getProfile()?.id;
+    const syncedStandings = Array.from(this.playerScores.values())
+      .filter((s) => s.id !== myId)
+      .sort((a, b) => b.kills - a.kills);
+
     this.onMatchComplete({
       config: this.config,
       outcome,
@@ -1394,10 +1713,7 @@ export class ThreeAREngine {
       boss_defeated: this.bossDefeated,
       mission_stars: stars,
       ar_mode: this.arMode,
-      opponents:
-        this.config.room?.participants
-          .filter((p) => p.user_id !== backend.getProfile()?.id)
-          .map((p) => ({ id: p.user_id, username: p.username, kills: Math.floor(Math.random() * 6), deaths: Math.floor(Math.random() * 6), team: p.team })) || [],
+      opponents: syncedStandings,
     });
   }
 }

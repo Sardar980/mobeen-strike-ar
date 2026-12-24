@@ -487,6 +487,8 @@ export interface RoomParticipant {
   user_id: string;
   username: string;
   player_code: string;
+  avatar_id?: string;
+  online_status?: 'online' | 'reconnecting' | 'offline';
   team: 'alpha' | 'omega' | 'ffa' | 'spectator';
   is_ready: boolean;
   is_connected: boolean;
@@ -503,6 +505,7 @@ export interface MultiplayerRoom {
   is_private: boolean;
   has_password: boolean;
   require_host_approval?: boolean;
+  bots_enabled?: boolean;
   expires_at?: string;
   max_players: number;
   allow_spectators: boolean;
@@ -511,6 +514,8 @@ export interface MultiplayerRoom {
   transport: 'supabase_realtime' | 'lan_wifi' | 'local_bots';
   lan_ip?: string;
   lan_port?: number;
+  match_id?: string;
+  match_started_at?: number;
   participants: RoomParticipant[];
   pending_requests?: RoomJoinRequest[];
   rematch_votes: string[];
@@ -523,6 +528,8 @@ export interface MatchLaunchConfig {
   mission?: MissionDefinition;
   bossId?: 'omega_sentinel' | 'plasma_leviathan' | 'cyber_valkyrie';
   room?: MultiplayerRoom;
+  matchId?: string;
+  matchStartedAt?: number;
   spectator?: boolean;
   customRules?: RoomRules;
   practiceBots?: boolean;

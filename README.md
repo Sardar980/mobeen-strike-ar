@@ -1,10 +1,10 @@
-# Mobeen Strike AR — Tactical Combat • Next Generation (v2.1.0)
+# Mobeen Strike AR — Tactical Combat • Next Generation (v2.2.0)
 
 **CREATED & DESIGNED BY SARDAR MOBEEN — A MOBEEN DIGITAL STUDIOS PRODUCTION**
 
 - **Live Web Portal:** https://mobeen-strike-ar.vercel.app
-- **Direct Signed Android APK (v2.1.0):** [`release/mobeen-strike-ar-v2.1.0-signed.apk`](https://github.com/Sardar980/mobeen-strike-ar/raw/main/release/mobeen-strike-ar-v2.1.0-signed.apk)
-- **Android Package:** `com.sardarmobeen.mobeenstrikear` (`versionCode=3`, `versionName=2.1.0`, `minSdk=28`, `targetSdk=35`)
+- **Direct Signed Android APK (v2.2.0):** [`release/mobeen-strike-ar-v2.2.0-signed.apk`](https://github.com/Sardar980/mobeen-strike-ar/raw/main/release/mobeen-strike-ar-v2.2.0-signed.apk)
+- **Android Package:** `com.sardarmobeen.mobeenstrikear` (`versionCode=4`, `versionName=2.2.0`, `minSdk=28`, `targetSdk=35`)
 
 A real, installable, signed Android 3D AR multiplayer laser-tag game combining **native Android Kotlin + CameraX + Google ARCore SDK (`1.45.0`) + Android NSD Local Wi-Fi LAN + Native Automatic Landscape Rotation & WhatsApp Share Bridge** with a **hardware-accelerated Three.js WebGL2 3D + HTML5/CSS3/TypeScript engine and AAA UI**.
 
@@ -42,10 +42,10 @@ A real, installable, signed Android 3D AR multiplayer laser-tag game combining *
 
 ## Quick Install & Build
 
-### Install the Pre-Built Signed Android APK (v2.1.0)
-Download [`release/mobeen-strike-ar-v2.1.0-signed.apk`](release/mobeen-strike-ar-v2.1.0-signed.apk) (or `release/mobeen-strike-ar-latest-signed.apk`) to any Android 12–16 device (`minSdk 28+`) and install or upgrade in-place over v1.0.0/v2.0.0:
+### Install the Pre-Built Signed Android APK (v2.2.0)
+Download [`release/mobeen-strike-ar-v2.2.0-signed.apk`](release/mobeen-strike-ar-v2.2.0-signed.apk) (or `release/mobeen-strike-ar-latest-signed.apk`) to any Android 12–16 device (`minSdk 28+`) and install or upgrade in-place over v1.0.0–v2.1.0:
 ```bash
-adb install -r release/mobeen-strike-ar-v2.1.0-signed.apk
+adb install -r release/mobeen-strike-ar-v2.2.0-signed.apk
 ```
 
 ### Build From Source

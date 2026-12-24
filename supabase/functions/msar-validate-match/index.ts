@@ -49,6 +49,21 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    // Room membership authorization check when room_id is provided
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const roomId = body.room_id && uuidRe.test(String(body.room_id)) ? String(body.room_id) : null;
+    if (roomId) {
+      const { data: membership } = await admin
+        .from("msar_room_participants")
+        .select("user_id")
+        .eq("room_id", roomId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (!membership) {
+        return new Response(JSON.stringify({ error: "Unauthorized: you are not a verified participant of this room" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
+
     const flags: string[] = [];
     const duration = Math.max(1, Math.min(3600, Math.round(Number(body.duration_seconds) || 0)));
     const kills = Math.max(0, Math.min(250, Math.round(Number(body.kills) || 0)));

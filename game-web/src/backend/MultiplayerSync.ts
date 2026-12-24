@@ -1,4 +1,4 @@
-// Mobeen Strike AR — Online (Supabase Realtime on msar_rooms) + Local Wi-Fi/Hotspot LAN Sync
+// Mobeen Strike AR — Free Private Rooms, Real-Time Friends Multiplayer (Supabase Realtime + LAN)
 // Created & Developed by Sardar Mobeen
 
 import type { RealtimeChannel } from '@supabase/supabase-js';
@@ -13,7 +13,20 @@ import type {
 import { backend } from './GameBackend';
 
 export interface NetCombatEvent {
-  type: 'state' | 'shot' | 'hit' | 'kill' | 'chat' | 'ready' | 'team' | 'start' | 'rematch' | 'ping' | 'pong';
+  type:
+    | 'state'
+    | 'shot'
+    | 'hit'
+    | 'kill'
+    | 'chat'
+    | 'ready'
+    | 'team'
+    | 'start'
+    | 'match_end'
+    | 'rematch'
+    | 'host_changed'
+    | 'ping'
+    | 'pong';
   senderId: string;
   senderName: string;
   payload: Record<string, unknown>;
@@ -35,8 +48,16 @@ function generateRoomCode(): string {
   return out;
 }
 
+function generateMatchId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `match_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export class MultiplayerSync {
   private activeRoom: MultiplayerRoom | null = null;
+  private pendingApproval: { roomCode: string; password: string; message: string } | null = null;
   private channel: RealtimeChannel | null = null;
   private chatMessages: LobbyChatMessage[] = [];
   private pingMs = 0;
@@ -56,19 +77,49 @@ export class MultiplayerSync {
     return () => this.eventListeners.delete(fn);
   }
 
-  private emit(): void { this.listeners.forEach((fn) => fn()); }
-  private emitEvent(ev: NetCombatEvent): void { this.eventListeners.forEach((fn) => fn(ev)); }
+  private emit(): void {
+    this.listeners.forEach((fn) => fn());
+  }
 
-  getRoom(): MultiplayerRoom | null { return this.activeRoom; }
-  getChat(): LobbyChatMessage[] { return this.chatMessages; }
-  getPingMs(): number { return this.pingMs; }
-  getConnectionState(): string { return this.connectionState; }
+  private emitEvent(ev: NetCombatEvent): void {
+    this.eventListeners.forEach((fn) => fn(ev));
+  }
 
+  getRoom(): MultiplayerRoom | null {
+    return this.activeRoom;
+  }
+
+  getPendingApproval(): { roomCode: string; password: string; message: string } | null {
+    return this.pendingApproval;
+  }
+
+  clearPendingApproval(): void {
+    this.pendingApproval = null;
+    this.emit();
+  }
+
+  getChat(): LobbyChatMessage[] {
+    return this.chatMessages;
+  }
+
+  getPingMs(): number {
+    return this.pingMs;
+  }
+
+  getConnectionState(): string {
+    return this.connectionState;
+  }
+
+  /**
+   * 100% FREE private/friends room creation — zero coins, zero pass, zero purchases required.
+   * Supports Free-for-All (2–24 individual players, including 3 & 5 friends) and Team Battles (1v1..12v12 & custom).
+   */
   async createRoom(opts: {
     roomName: string;
     gameMode: GameModeId;
     isPrivate: boolean;
     requireHostApproval?: boolean;
+    botsEnabled?: boolean;
     password?: string;
     maxPlayers: number;
     allowSpectators: boolean;
@@ -79,15 +130,22 @@ export class MultiplayerSync {
     if (!profile) return { ok: false, error: 'Sign in required' };
 
     await this.leaveRoom();
+    this.pendingApproval = null;
+
+    const clampedMax = Math.max(2, Math.min(24, Math.round(opts.maxPlayers || 4)));
     const roomCode = generateRoomCode();
+    const isFfa = opts.gameMode === 'ffa';
     const selfPart: RoomParticipant = {
       user_id: profile.id,
       username: profile.username,
       player_code: profile.player_code,
-      team: opts.gameMode === 'ffa' ? 'ffa' : 'alpha',
+      avatar_id: profile.avatar_id || 'cyber_striker',
+      online_status: 'online',
+      team: isFfa ? 'ffa' : 'alpha',
       is_ready: true,
       is_connected: true,
       ping_ms: 0,
+      is_bot: false,
     };
 
     let roomId = `room_${Date.now()}`;
@@ -102,12 +160,17 @@ export class MultiplayerSync {
       lanPort = lan.port;
     } else if (opts.transport === 'supabase_realtime') {
       if (!backend.isSignedInCloud || !backend.client) {
-        return { ok: false, error: 'Sign in with Google or Email for Online Cloud Rooms (or use Local Wi-Fi LAN / Bots).' };
+        return {
+          ok: false,
+          error: 'Sign in with Google or Email for Online Free Rooms (or choose Local Wi-Fi LAN / Practice Bots).',
+        };
       }
       let passwordHash: string | null = null;
       if (opts.password?.trim()) {
         const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${roomCode}:${opts.password.trim()}`));
-        passwordHash = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+        passwordHash = Array.from(new Uint8Array(buf))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
       }
       const { data, error } = await backend.client
         .from('msar_rooms')
@@ -120,7 +183,7 @@ export class MultiplayerSync {
           require_host_approval: Boolean(opts.requireHostApproval),
           expires_at: expiresAt,
           password_hash: passwordHash,
-          max_players: opts.maxPlayers,
+          max_players: clampedMax,
           allow_spectators: opts.allowSpectators,
           custom_rules: opts.customRules,
           status: 'waiting',
@@ -136,6 +199,8 @@ export class MultiplayerSync {
       );
     }
 
+    const useBots = opts.transport === 'local_bots' ? true : Boolean(opts.botsEnabled);
+
     this.activeRoom = {
       id: roomId,
       room_code: roomCode,
@@ -145,8 +210,9 @@ export class MultiplayerSync {
       is_private: opts.isPrivate,
       has_password: Boolean(opts.password?.trim()),
       require_host_approval: Boolean(opts.requireHostApproval),
+      bots_enabled: useBots,
       expires_at: expiresAt,
-      max_players: opts.maxPlayers,
+      max_players: clampedMax,
       allow_spectators: opts.allowSpectators,
       custom_rules: opts.customRules,
       status: 'waiting',
@@ -162,17 +228,27 @@ export class MultiplayerSync {
         id: `sys_${Date.now()}`,
         sender_id: 'system',
         sender_name: 'COMMAND',
-        body: `Match Code ${roomCode} created (${opts.requireHostApproval ? 'Host Approval Enabled • ' : ''}${opts.transport === 'lan_wifi' ? `LAN ${lanIp}:${lanPort}` : opts.transport === 'supabase_realtime' ? 'Online Cloud Sync' : 'AI Squad Skirmish'}).`,
+        body: `FREE Room ${roomCode} created (${isFfa ? 'Free-for-All Individual' : opts.gameMode.toUpperCase()} • Max ${clampedMax} Players • ${
+          opts.requireHostApproval ? 'Host Approval ON' : 'Open Code Join'
+        }).`,
         created_at: new Date().toISOString(),
       },
     ];
 
+    if (useBots) this.populateOptionalBots();
     if (opts.transport === 'supabase_realtime') this.connectRealtimeChannel(roomCode);
     else if (opts.transport === 'lan_wifi') this.bindLanListener();
-    else this.populatePracticeBots();
 
     this.emit();
     return { ok: true, room: this.activeRoom };
+  }
+
+  setBotsEnabled(enabled: boolean): void {
+    if (!this.activeRoom) return;
+    this.activeRoom.bots_enabled = enabled;
+    this.activeRoom.participants = this.activeRoom.participants.filter((p) => !p.is_bot);
+    if (enabled) this.populateOptionalBots();
+    this.emit();
   }
 
   buildWhatsAppInviteMessage(): string {
@@ -180,25 +256,46 @@ export class MultiplayerSync {
     const r = this.activeRoom;
     const webLink = `https://mobeen-strike-ar.vercel.app/?join=${r.room_code}`;
     const appLink = `com.sardarmobeen.mobeenstrikear://room/${r.room_code}`;
+    const modeLabel = r.game_mode === 'ffa' ? `FREE-FOR-ALL (Up to ${r.max_players} Players)` : `${r.game_mode.toUpperCase()} TEAM BATTLE`;
     return [
-      `⚡ MOBEEN STRIKE AR — SQUAD MATCH INVITE`,
-      `Mode: ${r.game_mode.toUpperCase()} | Room: ${r.room_name}`,
+      `⚡ MOBEEN STRIKE AR — FREE PRIVATE ROOM INVITE`,
+      `Mode: ${modeLabel}`,
+      `Room: ${r.room_name}`,
       `Room Code: ${r.room_code}`,
-      r.lan_ip ? `Wi-Fi LAN Host: ${r.lan_ip}:${r.lan_port}` : `Join Link: ${webLink}`,
+      r.lan_ip ? `Wi-Fi LAN Host: ${r.lan_ip}:${r.lan_port}` : `Tap to Join: ${webLink}`,
       `Open in Android App: ${appLink}`,
     ].join('\n');
   }
 
-  async refreshPendingJoinRequests(): Promise<void> {
+  async syncRoomStateFromServer(): Promise<void> {
     if (!this.activeRoom || !backend.isSignedInCloud || !backend.client || this.activeRoom.transport !== 'supabase_realtime') return;
-    const { data } = await backend.client
-      .from('msar_room_join_requests')
-      .select('*')
-      .eq('room_id', this.activeRoom.id)
-      .eq('status', 'pending')
-      .order('created_at', { ascending: true });
-    this.activeRoom.pending_requests = (data || []) as MultiplayerRoom['pending_requests'];
+    const { data, error } = await backend.client.functions.invoke('msar-room-action', {
+      body: { action: 'get_room_state', room_id: this.activeRoom.id },
+    });
+    if (error || !data?.room) return;
+    this.activeRoom.host_id = data.room.host_id;
+    this.activeRoom.status = data.room.status;
+    this.activeRoom.rematch_votes = data.room.rematch_votes || [];
+    if (Array.isArray(data.pending_requests)) {
+      this.activeRoom.pending_requests = data.pending_requests;
+    }
+    if (Array.isArray(data.participants) && data.participants.length > 0) {
+      const bots = this.activeRoom.participants.filter((p) => p.is_bot);
+      const merged: RoomParticipant[] = (data.participants as RoomParticipant[]).map((srv) => {
+        const local = this.activeRoom?.participants.find((x) => x.user_id === srv.user_id);
+        return {
+          ...srv,
+          ping_ms: local?.ping_ms ?? srv.ping_ms ?? this.pingMs,
+          is_connected: local?.is_connected ?? srv.is_connected ?? true,
+        };
+      });
+      this.activeRoom.participants = [...merged, ...bots];
+    }
     this.emit();
+  }
+
+  async refreshPendingJoinRequests(): Promise<void> {
+    await this.syncRoomStateFromServer();
   }
 
   async respondJoinRequest(requestId: number, approve: boolean): Promise<{ ok: boolean; error?: string }> {
@@ -207,27 +304,83 @@ export class MultiplayerSync {
       body: { action: 'respond_join_request', request_id: requestId, approve },
     });
     if (error || data?.error) return { ok: false, error: error?.message || data?.error };
-    await this.refreshPendingJoinRequests();
+    if (this.activeRoom && Array.isArray(data?.participants)) {
+      const bots = this.activeRoom.participants.filter((p) => p.is_bot);
+      this.activeRoom.participants = [...(data.participants as RoomParticipant[]), ...bots];
+    }
+    await this.syncRoomStateFromServer();
     return { ok: true };
   }
 
-  async joinRoomByCode(roomCode: string, password = '', asSpectator = false): Promise<{ ok: boolean; pendingApproval?: boolean; message?: string; error?: string }> {
+  async joinRoomByCode(
+    roomCode: string,
+    password = '',
+    asSpectator = false
+  ): Promise<{ ok: boolean; pendingApproval?: boolean; rejected?: boolean; message?: string; error?: string }> {
     const profile = backend.getProfile();
     if (!profile || !backend.isSignedInCloud || !backend.client) {
-      return { ok: false, error: 'Sign in with Google or Email to join Online Room Codes.' };
+      return { ok: false, error: 'Sign in with Google or Email to join Online Free Room Codes.' };
     }
     const code = roomCode.trim().toUpperCase();
+    if (!code || code.length < 4) {
+      return { ok: false, error: 'Invalid room code. Enter a 6-character code.' };
+    }
+
     const { data, error } = await backend.client.functions.invoke('msar-room-action', {
       body: { action: 'request_join', room_code: code, password, as_spectator: asSpectator },
     });
-    if (error) return { ok: false, error: error.message || 'Room not found' };
-    if (data?.pending_approval) {
-      return { ok: true, pendingApproval: true, message: data.message || 'Join request sent — waiting for host approval.' };
-    }
-    if (!data?.room) return { ok: false, error: data?.error || 'Room not found' };
 
+    if (error) {
+      // Surface server JSON error details clearly when Edge Function returns 4xx
+      let msg = error.message || 'Unable to join room.';
+      const ctx = (error as unknown as { context?: Response }).context;
+      if (ctx && typeof ctx.json === 'function') {
+        try {
+          const parsed = await ctx.json();
+          if (parsed?.error) msg = String(parsed.error);
+          if (parsed?.rejected) {
+            this.pendingApproval = null;
+            this.emit();
+            return { ok: false, rejected: true, error: msg };
+          }
+        } catch {
+          // keep fallback message
+        }
+      }
+      return { ok: false, error: msg };
+    }
+
+    if (data?.pending_approval) {
+      const msg = data.message || 'Join request sent — waiting for host approval.';
+      this.pendingApproval = { roomCode: code, password, message: msg };
+      this.emit();
+      return { ok: true, pendingApproval: true, message: msg };
+    }
+    if (!data?.room) {
+      return { ok: false, error: data?.error || 'Room code not found, full, or expired.' };
+    }
+
+    this.pendingApproval = null;
     await this.leaveRoom();
     const r = data.room;
+    const isFfa = r.game_mode === 'ffa';
+    const initialParticipants: RoomParticipant[] =
+      Array.isArray(data.participants) && data.participants.length > 0
+        ? (data.participants as RoomParticipant[])
+        : [
+            {
+              user_id: profile.id,
+              username: profile.username,
+              player_code: profile.player_code,
+              avatar_id: profile.avatar_id || 'cyber_striker',
+              online_status: 'online',
+              team: asSpectator ? 'spectator' : isFfa ? 'ffa' : 'omega',
+              is_ready: false,
+              is_connected: true,
+              ping_ms: 0,
+            },
+          ];
+
     this.activeRoom = {
       id: r.id,
       room_code: r.room_code,
@@ -237,23 +390,34 @@ export class MultiplayerSync {
       is_private: r.is_private,
       has_password: Boolean(r.password_hash),
       require_host_approval: Boolean(r.require_host_approval),
+      bots_enabled: false,
       expires_at: r.expires_at,
       max_players: r.max_players,
       allow_spectators: r.allow_spectators,
       custom_rules: r.custom_rules,
       status: r.status,
       transport: 'supabase_realtime',
-      participants: [{
-        user_id: profile.id, username: profile.username, player_code: profile.player_code,
-        team: asSpectator ? 'spectator' : r.game_mode === 'ffa' ? 'ffa' : 'omega',
-        is_ready: false, is_connected: true, ping_ms: 0,
-      }],
+      participants: initialParticipants,
       pending_requests: [],
       rematch_votes: r.rematch_votes || [],
     };
+    this.chatMessages = [
+      {
+        id: `sys_${Date.now()}`,
+        sender_id: 'system',
+        sender_name: 'COMMAND',
+        body: `Joined FREE Room ${r.room_code} (${isFfa ? 'Free-for-All' : r.game_mode.toUpperCase()}).`,
+        created_at: new Date().toISOString(),
+      },
+    ];
     this.connectRealtimeChannel(r.room_code);
     this.emit();
     return { ok: true };
+  }
+
+  async checkPendingApprovalAndJoin(): Promise<{ ok: boolean; pendingApproval?: boolean; rejected?: boolean; message?: string; error?: string }> {
+    if (!this.pendingApproval) return { ok: false, error: 'No pending join request' };
+    return this.joinRoomByCode(this.pendingApproval.roomCode, this.pendingApproval.password);
   }
 
   joinLanRoom(ip: string, port: number, roomCode: string): { ok: boolean; error?: string } {
@@ -263,30 +427,110 @@ export class MultiplayerSync {
     if (!res.ok) return { ok: false, error: res.error || 'Unable to connect to LAN host' };
 
     this.activeRoom = {
-      id: `lan_${Date.now()}`, room_code: roomCode || 'LAN', host_id: 'lan_host', room_name: `Wi-Fi Arena (${ip})`,
-      game_mode: 'tdm', is_private: true, has_password: false, max_players: 12, allow_spectators: true,
+      id: `lan_${Date.now()}`,
+      room_code: roomCode || 'LAN',
+      host_id: 'lan_host',
+      room_name: `Wi-Fi Arena (${ip})`,
+      game_mode: 'tdm',
+      is_private: true,
+      has_password: false,
+      bots_enabled: false,
+      max_players: 12,
+      allow_spectators: true,
       custom_rules: { scoreLimit: 15, timeLimitSec: 180, friendlyFire: false, abilitiesEnabled: true },
-      status: 'waiting', transport: 'lan_wifi', lan_ip: ip, lan_port: port,
-      participants: [{ user_id: profile.id, username: profile.username, player_code: profile.player_code, team: 'omega', is_ready: false, is_connected: true, ping_ms: 6 }],
+      status: 'waiting',
+      transport: 'lan_wifi',
+      lan_ip: ip,
+      lan_port: port,
+      participants: [
+        {
+          user_id: profile.id,
+          username: profile.username,
+          player_code: profile.player_code,
+          avatar_id: profile.avatar_id || 'cyber_striker',
+          online_status: 'online',
+          team: 'omega',
+          is_ready: false,
+          is_connected: true,
+          ping_ms: 6,
+        },
+      ],
       rematch_votes: [],
     };
     this.bindLanListener();
-    this.broadcast({ type: 'ready', senderId: profile.id, senderName: profile.username, payload: { player_code: profile.player_code, team: 'omega', is_ready: false }, ts: Date.now() });
+    this.broadcast({
+      type: 'ready',
+      senderId: profile.id,
+      senderName: profile.username,
+      payload: {
+        player_code: profile.player_code,
+        avatar_id: profile.avatar_id || 'cyber_striker',
+        team: 'omega',
+        is_ready: false,
+      },
+      ts: Date.now(),
+    });
     this.emit();
     return { ok: true };
   }
 
-  private populatePracticeBots(): void {
+  /**
+   * Optional clearly-labelled AI bots — NEVER added silently to real friends rooms unless host enables bots.
+   */
+  private populateOptionalBots(): void {
     if (!this.activeRoom) return;
     const mode = this.activeRoom.game_mode;
-    const needed = Math.min(this.activeRoom.max_players - 1, mode === '6v6' ? 11 : mode === '4v4' ? 7 : 3);
-    const names = ['ViperBot', 'OnyxUnit', 'ValkyrieAI', 'NovaDroid', 'TitanBot', 'ApexUnit', 'PulseAI', 'SpectreBot', 'HeliosAI', 'GaperUnit', 'CipherBot'];
+    const humans = this.activeRoom.participants.filter((p) => !p.is_bot);
+    const needed = Math.max(0, this.activeRoom.max_players - humans.length);
+    const names = [
+      '[BOT] Viper',
+      '[BOT] Onyx',
+      '[BOT] Valkyrie',
+      '[BOT] Nova',
+      '[BOT] Titan',
+      '[BOT] Apex',
+      '[BOT] Pulse',
+      '[BOT] Spectre',
+      '[BOT] Helios',
+      '[BOT] Gaper',
+      '[BOT] Cipher',
+      '[BOT] Recon',
+    ];
     for (let i = 0; i < needed; i++) {
+      const alphaCount = this.activeRoom.participants.filter((p) => p.team === 'alpha').length;
+      const omegaCount = this.activeRoom.participants.filter((p) => p.team === 'omega').length;
+      const botTeam: RoomParticipant['team'] = mode === 'ffa' ? 'ffa' : alphaCount <= omegaCount ? 'alpha' : 'omega';
       this.activeRoom.participants.push({
-        user_id: `bot_${i + 1}`, username: names[i % names.length], player_code: `BOT-${i + 1}`,
-        team: mode === 'ffa' ? 'ffa' : i % 2 === 0 ? 'omega' : 'alpha',
-        is_ready: true, is_connected: true, ping_ms: 10 + i * 2, is_bot: true,
+        user_id: `bot_${i + 1}`,
+        username: `${names[i % names.length]}${i >= names.length ? ` #${i + 1}` : ''}`,
+        player_code: `BOT-${i + 1}`,
+        avatar_id: 'drone_ace',
+        online_status: 'online',
+        team: botTeam,
+        is_ready: true,
+        is_connected: true,
+        ping_ms: 8,
+        is_bot: true,
       });
+    }
+  }
+
+  private async trackPresence(): Promise<void> {
+    const profile = backend.getProfile();
+    if (!this.channel || !profile || !this.activeRoom) return;
+    const me = this.activeRoom.participants.find((p) => p.user_id === profile.id);
+    try {
+      await this.channel.track({
+        username: profile.username,
+        player_code: profile.player_code,
+        avatar_id: profile.avatar_id || 'cyber_striker',
+        online_status: 'online',
+        team: me?.team || (this.activeRoom.game_mode === 'ffa' ? 'ffa' : 'alpha'),
+        is_ready: Boolean(me?.is_ready),
+        ping_ms: this.pingMs,
+      });
+    } catch {
+      // ignore transient track errors during reconnect
     }
   }
 
@@ -295,27 +539,40 @@ export class MultiplayerSync {
     const profile = backend.getProfile();
     if (!client || !profile) return;
     this.connectionState = 'connecting';
-    const chan = client.channel(`msar_room_${roomCode}`, { config: { presence: { key: profile.id }, broadcast: { self: false } } });
+    const chan = client.channel(`msar_room_${roomCode}`, {
+      config: { presence: { key: profile.id }, broadcast: { self: false } },
+    });
     chan
       .on('broadcast', { event: 'combat' }, ({ payload }) => this.handleIncomingEvent(payload as NetCombatEvent))
       .on('presence', { event: 'sync' }, () => {
         if (!this.activeRoom) return;
         const pres = chan.presenceState();
-        const synced: RoomParticipant[] = [];
+        const syncedHumans: RoomParticipant[] = [];
         for (const [uid, entries] of Object.entries(pres)) {
           const first = (entries as Array<Record<string, unknown>>)[0] || {};
-          synced.push({
-            user_id: uid, username: String(first.username || 'Player'), player_code: String(first.player_code || 'MS-000000'),
-            team: (first.team as RoomParticipant['team']) || 'alpha', is_ready: Boolean(first.is_ready), is_connected: true, ping_ms: Number(first.ping_ms || this.pingMs),
+          syncedHumans.push({
+            user_id: uid,
+            username: String(first.username || 'Player'),
+            player_code: String(first.player_code || 'MS-000000'),
+            avatar_id: String(first.avatar_id || 'cyber_striker'),
+            online_status: 'online',
+            team: (first.team as RoomParticipant['team']) || (this.activeRoom.game_mode === 'ffa' ? 'ffa' : 'alpha'),
+            is_ready: Boolean(first.is_ready),
+            is_connected: true,
+            ping_ms: Number(first.ping_ms || this.pingMs),
+            is_bot: false,
           });
         }
-        if (synced.length > 0) { this.activeRoom.participants = synced; this.emit(); }
+        if (syncedHumans.length > 0) {
+          const bots = this.activeRoom.participants.filter((p) => p.is_bot);
+          this.activeRoom.participants = [...syncedHumans, ...bots];
+          this.emit();
+        }
       })
       .subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
           this.connectionState = 'connected';
-          const me = this.activeRoom?.participants.find((p) => p.user_id === profile.id);
-          await chan.track({ username: profile.username, player_code: profile.player_code, team: me?.team || 'alpha', is_ready: Boolean(me?.is_ready), ping_ms: this.pingMs });
+          await this.trackPresence();
           this.startPingLoop();
           this.emit();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
@@ -338,7 +595,13 @@ export class MultiplayerSync {
     this.pingTimer = window.setInterval(() => {
       const p = backend.getProfile();
       if (!p || !this.activeRoom) return;
-      this.broadcast({ type: 'ping', senderId: p.id, senderName: p.username, payload: { sentAt: Date.now() }, ts: Date.now() });
+      this.broadcast({
+        type: 'ping',
+        senderId: p.id,
+        senderName: p.username,
+        payload: { sentAt: Date.now() },
+        ts: Date.now(),
+      });
     }, 3500);
   }
 
@@ -346,16 +609,34 @@ export class MultiplayerSync {
     if (!this.activeRoom) return;
     const p = backend.getProfile();
     if (ev.type === 'ping' && p && ev.senderId !== p.id) {
-      this.broadcast({ type: 'pong', senderId: p.id, senderName: p.username, payload: { sentAt: ev.payload.sentAt, targetId: ev.senderId }, ts: Date.now() });
+      this.broadcast({
+        type: 'pong',
+        senderId: p.id,
+        senderName: p.username,
+        payload: { sentAt: ev.payload.sentAt, targetId: ev.senderId },
+        ts: Date.now(),
+      });
       return;
     }
     if (ev.type === 'pong' && p && ev.payload.targetId === p.id) {
       const sentAt = Number(ev.payload.sentAt || 0);
-      if (sentAt > 0) { this.pingMs = Math.max(4, Math.min(999, Math.round((Date.now() - sentAt) / 2))); this.emit(); }
+      if (sentAt > 0) {
+        this.pingMs = Math.max(4, Math.min(999, Math.round((Date.now() - sentAt) / 2)));
+        this.emit();
+      }
       return;
     }
     if (ev.type === 'chat') {
-      this.chatMessages = [...this.chatMessages, { id: `m_${ev.ts}`, sender_id: ev.senderId, sender_name: ev.senderName, body: sanitizeSafeChatText(String(ev.payload.body || '')), created_at: new Date(ev.ts).toISOString() }].slice(-40);
+      this.chatMessages = [
+        ...this.chatMessages,
+        {
+          id: `m_${ev.ts}`,
+          sender_id: ev.senderId,
+          sender_name: ev.senderName,
+          body: sanitizeSafeChatText(String(ev.payload.body || '')),
+          created_at: new Date(ev.ts).toISOString(),
+        },
+      ].slice(-40);
       this.emit();
       return;
     }
@@ -364,13 +645,57 @@ export class MultiplayerSync {
       if (ex) {
         if (typeof ev.payload.is_ready === 'boolean') ex.is_ready = ev.payload.is_ready;
         if (typeof ev.payload.team === 'string') ex.team = ev.payload.team as RoomParticipant['team'];
+        if (typeof ev.payload.avatar_id === 'string') ex.avatar_id = ev.payload.avatar_id;
       } else {
         this.activeRoom.participants.push({
-          user_id: ev.senderId, username: ev.senderName, player_code: String(ev.payload.player_code || 'LAN'),
-          team: (ev.payload.team as RoomParticipant['team']) || 'omega', is_ready: Boolean(ev.payload.is_ready), is_connected: true, ping_ms: this.pingMs || 10,
+          user_id: ev.senderId,
+          username: ev.senderName,
+          player_code: String(ev.payload.player_code || 'SYNC'),
+          avatar_id: String(ev.payload.avatar_id || 'cyber_striker'),
+          online_status: 'online',
+          team: (ev.payload.team as RoomParticipant['team']) || (this.activeRoom.game_mode === 'ffa' ? 'ffa' : 'omega'),
+          is_ready: Boolean(ev.payload.is_ready),
+          is_connected: true,
+          ping_ms: this.pingMs || 10,
         });
       }
       this.emit();
+      return;
+    }
+    if (ev.type === 'rematch') {
+      if (!this.activeRoom.rematch_votes.includes(ev.senderId)) {
+        this.activeRoom.rematch_votes.push(ev.senderId);
+        this.chatMessages = [
+          ...this.chatMessages,
+          {
+            id: `rm_${ev.ts}`,
+            sender_id: 'system',
+            sender_name: 'COMMAND',
+            body: `${ev.senderName} voted for a Rematch (${this.activeRoom.rematch_votes.length} votes).`,
+            created_at: new Date(ev.ts).toISOString(),
+          },
+        ].slice(-40);
+        this.emit();
+      }
+      return;
+    }
+    if (ev.type === 'host_changed' && typeof ev.payload.newHostId === 'string') {
+      this.activeRoom.host_id = ev.payload.newHostId;
+      this.emit();
+      return;
+    }
+    if (ev.type === 'start') {
+      this.activeRoom.status = 'in_progress';
+      this.activeRoom.match_id = String(ev.payload.matchId || generateMatchId());
+      this.activeRoom.match_started_at = Number(ev.payload.matchStartedAt || Date.now());
+      if (typeof ev.payload.botsEnabled === 'boolean') {
+        this.activeRoom.bots_enabled = ev.payload.botsEnabled;
+      }
+      if (Array.isArray(ev.payload.participants) && ev.payload.participants.length > 0) {
+        this.activeRoom.participants = ev.payload.participants as RoomParticipant[];
+      }
+      this.emit();
+      this.emitEvent(ev);
       return;
     }
     this.emitEvent(ev);
@@ -378,8 +703,46 @@ export class MultiplayerSync {
 
   broadcast(ev: NetCombatEvent): void {
     if (!this.activeRoom) return;
-    if (this.activeRoom.transport === 'supabase_realtime' && this.channel) this.channel.send({ type: 'broadcast', event: 'combat', payload: ev });
-    else if (this.activeRoom.transport === 'lan_wifi') nativeBridge.sendLanMessage(ev as unknown as Record<string, unknown>);
+    if (this.activeRoom.transport === 'supabase_realtime' && this.channel) {
+      this.channel.send({ type: 'broadcast', event: 'combat', payload: ev });
+    } else if (this.activeRoom.transport === 'lan_wifi') {
+      nativeBridge.sendLanMessage(ev as unknown as Record<string, unknown>);
+    }
+  }
+
+  async startMatchBroadcast(): Promise<{ matchId: string; matchStartedAt: number }> {
+    const profile = backend.getProfile();
+    const matchId = generateMatchId();
+    const matchStartedAt = Date.now() + 2100;
+    if (!this.activeRoom || !profile) return { matchId, matchStartedAt };
+
+    this.activeRoom.status = 'in_progress';
+    this.activeRoom.match_id = matchId;
+    this.activeRoom.match_started_at = matchStartedAt;
+    this.activeRoom.rematch_votes = [];
+
+    if (this.activeRoom.transport === 'supabase_realtime' && backend.isSignedInCloud && backend.client) {
+      backend.client.functions
+        .invoke('msar-room-action', { body: { action: 'start_match', room_id: this.activeRoom.id } })
+        .catch(() => {});
+    }
+
+    this.broadcast({
+      type: 'start',
+      senderId: profile.id,
+      senderName: profile.username,
+      payload: {
+        matchId,
+        matchStartedAt,
+        mode: this.activeRoom.game_mode,
+        customRules: this.activeRoom.custom_rules,
+        botsEnabled: Boolean(this.activeRoom.bots_enabled),
+        participants: this.activeRoom.participants,
+      },
+      ts: Date.now(),
+    });
+    this.emit();
+    return { matchId, matchStartedAt };
   }
 
   toggleReady(): void {
@@ -388,17 +751,51 @@ export class MultiplayerSync {
     const me = this.activeRoom.participants.find((x) => x.user_id === p.id);
     if (!me) return;
     me.is_ready = !me.is_ready;
-    this.broadcast({ type: 'ready', senderId: p.id, senderName: p.username, payload: { is_ready: me.is_ready, team: me.team, player_code: p.player_code }, ts: Date.now() });
+    this.trackPresence();
+    this.broadcast({
+      type: 'ready',
+      senderId: p.id,
+      senderName: p.username,
+      payload: { is_ready: me.is_ready, team: me.team, player_code: p.player_code, avatar_id: p.avatar_id },
+      ts: Date.now(),
+    });
+    if (this.activeRoom.transport === 'supabase_realtime' && backend.isSignedInCloud && backend.client) {
+      backend.client
+        .from('msar_room_participants')
+        .update({ is_ready: me.is_ready })
+        .eq('room_id', this.activeRoom.id)
+        .eq('user_id', p.id)
+        .then(() => {});
+    }
     this.emit();
   }
 
   switchTeam(team: RoomParticipant['team']): void {
     const p = backend.getProfile();
     if (!this.activeRoom || !p) return;
+    // Never force Free-for-All into Alpha/Omega teams
+    if (this.activeRoom.game_mode === 'ffa' && (team === 'alpha' || team === 'omega')) {
+      return;
+    }
     const me = this.activeRoom.participants.find((x) => x.user_id === p.id);
     if (!me) return;
     me.team = team;
-    this.broadcast({ type: 'team', senderId: p.id, senderName: p.username, payload: { team, is_ready: me.is_ready, player_code: p.player_code }, ts: Date.now() });
+    this.trackPresence();
+    this.broadcast({
+      type: 'team',
+      senderId: p.id,
+      senderName: p.username,
+      payload: { team, is_ready: me.is_ready, player_code: p.player_code, avatar_id: p.avatar_id },
+      ts: Date.now(),
+    });
+    if (this.activeRoom.transport === 'supabase_realtime' && backend.isSignedInCloud && backend.client) {
+      backend.client
+        .from('msar_room_participants')
+        .update({ team })
+        .eq('room_id', this.activeRoom.id)
+        .eq('user_id', p.id)
+        .then(() => {});
+    }
     this.emit();
   }
 
@@ -407,30 +804,65 @@ export class MultiplayerSync {
     if (!this.activeRoom || !p) return;
     const clean = sanitizeSafeChatText(raw);
     if (!clean) return;
-    this.chatMessages.push({ id: `m_${Date.now()}`, sender_id: p.id, sender_name: p.username, body: clean, created_at: new Date().toISOString() });
-    this.broadcast({ type: 'chat', senderId: p.id, senderName: p.username, payload: { body: clean }, ts: Date.now() });
+    this.chatMessages.push({
+      id: `m_${Date.now()}`,
+      sender_id: p.id,
+      sender_name: p.username,
+      body: clean,
+      created_at: new Date().toISOString(),
+    });
+    this.broadcast({
+      type: 'chat',
+      senderId: p.id,
+      senderName: p.username,
+      payload: { body: clean },
+      ts: Date.now(),
+    });
     this.emit();
   }
 
   voteRematch(): void {
     const p = backend.getProfile();
     if (!this.activeRoom || !p) return;
+    this.activeRoom.status = 'waiting';
     if (!this.activeRoom.rematch_votes.includes(p.id)) this.activeRoom.rematch_votes.push(p.id);
     this.broadcast({ type: 'rematch', senderId: p.id, senderName: p.username, payload: {}, ts: Date.now() });
     if (backend.isSignedInCloud && backend.client && this.activeRoom.transport === 'supabase_realtime') {
-      backend.client.functions.invoke('msar-room-action', { body: { action: 'vote_rematch', room_id: this.activeRoom.id } });
+      backend.client.functions.invoke('msar-room-action', {
+        body: { action: 'vote_rematch', room_id: this.activeRoom.id },
+      });
     }
     this.emit();
   }
 
   async leaveRoom(): Promise<void> {
     if (this.activeRoom && this.activeRoom.transport === 'supabase_realtime' && backend.isSignedInCloud && backend.client) {
-      backend.client.functions.invoke('msar-room-action', {
-        body: { action: 'transfer_host_or_close', room_id: this.activeRoom.id },
-      }).catch(() => {});
+      const p = backend.getProfile();
+      try {
+        const { data } = await backend.client.functions.invoke('msar-room-action', {
+          body: { action: 'transfer_host_or_close', room_id: this.activeRoom.id },
+        });
+        if (data?.new_host_id && p) {
+          this.broadcast({
+            type: 'host_changed',
+            senderId: p.id,
+            senderName: p.username,
+            payload: { newHostId: data.new_host_id },
+            ts: Date.now(),
+          });
+        }
+      } catch {
+        // ignore network errors on leave
+      }
     }
-    if (this.pingTimer) { clearInterval(this.pingTimer); this.pingTimer = null; }
-    if (this.channel) { await this.channel.unsubscribe(); this.channel = null; }
+    if (this.pingTimer) {
+      clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
+    if (this.channel) {
+      await this.channel.unsubscribe();
+      this.channel = null;
+    }
     this.unsubLan?.();
     this.unsubLan = null;
     nativeBridge.stopLan();

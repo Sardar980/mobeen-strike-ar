@@ -61,6 +61,14 @@ class MainActivity : AppCompatActivity() {
             )
             if (granted && resumeCameraOnForeground) {
                 cameraController.startCamera(lastCameraQuality)
+            } else if (!granted) {
+                resumeCameraOnForeground = false
+                dispatchToJs(
+                    "native:cameraState",
+                    JSONObject()
+                        .put("state", "permission_denied")
+                        .put("error", "Camera permission denied — Non-AR Fallback active")
+                )
             }
         }
 
@@ -287,8 +295,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
+        cameraController.onDisplayRotationChanged()
         val isLand = newConfig.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         webView.postDelayed({
+            cameraController.onDisplayRotationChanged()
             dispatchToJs(
                 "native:orientationChanged",
                 JSONObject()

@@ -42,10 +42,16 @@ html, body {
   font-size: 14px;
 }
 
-/* CRITICAL: Transparent body & app when native CameraX PreviewView is live underneath */
+/* CRITICAL: Transparent html, body, #app & battle-root when native CameraX PreviewView is live underneath */
+html.ar-camera-active,
+html.ar-camera-active body,
+html.ar-camera-active #app,
+html.ar-camera-active .battle-root,
 body.ar-camera-active,
-body.ar-camera-active #app {
+body.ar-camera-active #app,
+body.ar-camera-active .battle-root {
   background: transparent !important;
+  background-color: transparent !important;
 }
 
 #web-camera-bg {

@@ -112,11 +112,87 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
     expect(gb.getProfile()?.squad_tag).toBe('FLCN');
   });
 
-  it('handles expired password recovery deep links, advanced settings, and WhatsApp invite generation', async () => {
+  it('verifies 100% FREE private rooms for 1v1 (2P), 3P FFA, 5P FFA (no forced teams), 2v2 (4P), 3v3 (6P), 4v4 (8P), optional bots & rematch', async () => {
+    const { backend } = await import('../backend/GameBackend');
+    await backend.signInGuest('HostSardar');
+    const coinsBefore = backend.getProfile()!.coins;
+    const mp = new MultiplayerSync();
+
+    // 1. Five-player Free-for-All: 5 friends compete individually, never forced into 2 teams
+    const ffa5 = await mp.createRoom({
+      roomName: 'Five Friends FFA',
+      gameMode: 'ffa',
+      isPrivate: true,
+      requireHostApproval: true,
+      botsEnabled: true,
+      maxPlayers: 5,
+      allowSpectators: true,
+      transport: 'local_bots',
+      customRules: { scoreLimit: 15, timeLimitSec: 180, friendlyFire: false, abilitiesEnabled: true },
+    });
+    expect(ffa5.ok).toBe(true);
+    expect(ffa5.room?.participants.length).toBe(5);
+    expect(ffa5.room?.participants.every((p) => p.team === 'ffa')).toBe(true);
+    expect(ffa5.room?.participants.filter((p) => p.is_bot).every((b) => b.username.startsWith('[BOT]'))).toBe(true);
+    // Attempting to switch to Alpha in FFA must NOT force FFA into teams
+    mp.switchTeam('alpha');
+    expect(mp.getRoom()?.participants[0].team).toBe('ffa');
+    // Zero coins deducted — 100% FREE!
+    expect(backend.getProfile()!.coins).toBe(coinsBefore);
+
+    // 2. Three-player Free-for-All
+    const ffa3 = await mp.createRoom({
+      roomName: 'Three Friends FFA',
+      gameMode: 'ffa',
+      isPrivate: true,
+      maxPlayers: 3,
+      allowSpectators: true,
+      transport: 'local_bots',
+      customRules: { scoreLimit: 15, timeLimitSec: 180, friendlyFire: false, abilitiesEnabled: true },
+    });
+    expect(ffa3.ok).toBe(true);
+    expect(ffa3.room?.participants.length).toBe(3);
+
+    // 3. 1v1 (2P), 2v2 (4P), 3v3 (6P), 4v4 (8P) Team Battles + team switching + synced launch + rematch
+    for (const [mode, expectedCount] of [
+      ['1v1', 2],
+      ['2v2', 4],
+      ['3v3', 6],
+      ['4v4', 8],
+    ] as const) {
+      const rm = await mp.createRoom({
+        roomName: `${mode} Arena`,
+        gameMode: mode,
+        isPrivate: true,
+        requireHostApproval: true,
+        maxPlayers: expectedCount,
+        allowSpectators: true,
+        transport: 'local_bots',
+        customRules: { scoreLimit: 20, timeLimitSec: 210, friendlyFire: false, abilitiesEnabled: true },
+      });
+      expect(rm.ok).toBe(true);
+      expect(rm.room?.participants.length).toBe(expectedCount);
+      mp.switchTeam('omega');
+      expect(mp.getRoom()?.participants[0].team).toBe('omega');
+      mp.toggleReady();
+      const started = await mp.startMatchBroadcast();
+      expect(started.matchId.length).toBeGreaterThan(5);
+      expect(mp.getRoom()?.status).toBe('in_progress');
+      mp.voteRematch();
+      expect(mp.getRoom()?.rematch_votes.length).toBe(1);
+    }
+
+    const waText = mp.buildWhatsAppInviteMessage();
+    expect(waText).toContain('FREE PRIVATE ROOM INVITE');
+    expect(waText).toContain('com.sardarmobeen.mobeenstrikear://room/');
+    expect(waText).toContain('https://mobeen-strike-ar.vercel.app/?join=');
+    await mp.leaveRoom();
+  });
+
+  it('handles expired password recovery deep links and advanced settings', async () => {
     const gb = new GameBackend();
     await gb.signInGuest('CommanderTest');
 
-    // Expired recovery link detection
     const rec = await gb.handleOAuthCallbackUrl(
       'com.sardarmobeen.mobeenstrikear://auth/callback?type=recovery&error=access_denied&error_description=Email+link+is+invalid+or+has+expired'
     );
@@ -126,7 +202,6 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
     gb.clearPasswordRecovery();
     expect(gb.isPasswordRecoveryActive).toBe(false);
 
-    // Advanced v2.1 settings persistence
     const updated = gb.updateSettings({
       graphics: 'ultra',
       orientationMode: 'landscape_lock',
@@ -138,27 +213,6 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
     expect(updated.graphics).toBe('ultra');
     expect(updated.orientationMode).toBe('landscape_lock');
     expect(updated.hudLayout).toBe('claw');
-
-    // WhatsApp invite message builder for 12v12 / Private Room
-    const mp = new MultiplayerSync();
-    const { backend } = await import('../backend/GameBackend');
-    await backend.signInGuest('HostTester');
-    const created = await mp.createRoom({
-      roomName: 'Falcon 12v12',
-      gameMode: '12v12',
-      isPrivate: true,
-      requireHostApproval: true,
-      maxPlayers: 24,
-      allowSpectators: true,
-      transport: 'local_bots',
-      customRules: { scoreLimit: 25, timeLimitSec: 210, friendlyFire: false, abilitiesEnabled: true },
-    });
-    expect(created.ok).toBe(true);
-    const waText = mp.buildWhatsAppInviteMessage();
-    expect(waText).toContain('MOBEEN STRIKE AR');
-    expect(waText).toContain('com.sardarmobeen.mobeenstrikear://room/');
-    expect(waText).toContain('https://mobeen-strike-ar.vercel.app/?join=');
-    await mp.leaveRoom();
   });
 
   it('blocks service_role keys in client cloud config', () => {

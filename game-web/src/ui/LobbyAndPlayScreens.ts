@@ -479,18 +479,104 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
 // ============================================================================
 // 3. PLAY — COMPLETE GAME MODE SELECTION (SOLO, SPECIAL OPS, FFA, TEAMS 1v1-12v12, WHATSAPP INVITE & HOST APPROVAL)
 // ============================================================================
-export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, prefillJoinCode = ''): void {
-  let tab: 'solo' | 'ffa' | 'teams' | 'missions' = prefillJoinCode ? 'ffa' : 'solo';
+export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, prefillJoinCode = ''): () => void {
+  let tab: 'solo' | 'ffa' | 'teams' | 'missions' = prefillJoinCode || multiplayerSync.getPendingApproval() ? 'ffa' : 'solo';
   let lanRooms: Array<{ serviceName: string; ip: string; port: number }> = [];
   let countdown: number | null = null;
+  let countdownTimer: number | null = null;
   let joinCodeDraft = prefillJoinCode.toUpperCase();
+  let disposed = false;
+
+  const stopCountdown = () => {
+    if (countdownTimer !== null) {
+      window.clearInterval(countdownTimer);
+      countdownTimer = null;
+    }
+    countdown = null;
+  };
+
+  const launchSyncedMatch = (matchId?: string, matchStartedAt?: number) => {
+    const room = multiplayerSync.getRoom();
+    const prof = backend.getProfile();
+    if (!room || !prof || disposed) return;
+    stopCountdown();
+    countdown = 3;
+    draw();
+    countdownTimer = window.setInterval(() => {
+      if (disposed || countdown === null) {
+        stopCountdown();
+        return;
+      }
+      countdown -= 1;
+      if (countdown <= 0) {
+        stopCountdown();
+        const latestRoom = multiplayerSync.getRoom() || room;
+        const me = latestRoom.participants.find((p) => p.user_id === prof.id);
+        cleanup();
+        actions.launchMatch({
+          mode: latestRoom.game_mode,
+          title: `${latestRoom.room_name} (${latestRoom.room_code})`,
+          isRanked: latestRoom.game_mode === 'ranked',
+          room: latestRoom,
+          matchId: matchId || latestRoom.match_id,
+          matchStartedAt: matchStartedAt || latestRoom.match_started_at || Date.now(),
+          spectator: me?.team === 'spectator',
+          customRules: latestRoom.custom_rules,
+        });
+      } else {
+        draw();
+      }
+    }, 700);
+  };
 
   const unsubLan = nativeBridge.onLanRooms((rooms) => {
     lanRooms = rooms;
-    draw();
+    if (!disposed) draw();
   });
 
-  const maxPlayersForMode = (mode: GameModeId): number => {
+  const unsubSync = multiplayerSync.subscribe(() => {
+    if (!disposed) draw();
+  });
+
+  const unsubCombat = multiplayerSync.onCombatEvent((ev) => {
+    if (disposed) return;
+    if (ev.type === 'start') {
+      showToast('Host started the match! Deploying squad...');
+      launchSyncedMatch(String(ev.payload.matchId || ''), Number(ev.payload.matchStartedAt || Date.now()));
+    }
+  });
+
+  // Periodic background sync for Host join requests & Friend pending-approval auto-entry
+  const pollTimer = window.setInterval(async () => {
+    if (disposed) return;
+    const room = multiplayerSync.getRoom();
+    const prof = backend.getProfile();
+    if (room && prof && room.transport === 'supabase_realtime' && room.host_id === prof.id) {
+      await multiplayerSync.syncRoomStateFromServer();
+    } else if (!room && multiplayerSync.getPendingApproval()) {
+      const check = await multiplayerSync.checkPendingApprovalAndJoin();
+      if (check.ok && !check.pendingApproval) {
+        showToast('Host approved your request! Entering room...');
+        draw();
+      } else if (check.rejected) {
+        showToast(check.error || 'Join request declined by host.');
+        draw();
+      }
+    }
+  }, 3500);
+
+  const cleanup = () => {
+    if (disposed) return;
+    disposed = true;
+    stopCountdown();
+    window.clearInterval(pollTimer);
+    unsubLan();
+    unsubSync();
+    unsubCombat();
+  };
+
+  const maxPlayersForMode = (mode: GameModeId, customLimit?: number): number => {
+    if (customLimit && customLimit >= 2 && customLimit <= 24) return customLimit;
     switch (mode) {
       case '1v1': return 2;
       case '2v2': return 4;
@@ -506,27 +592,36 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
   };
 
   const draw = () => {
+    if (disposed) return;
     const room = multiplayerSync.getRoom();
+    const pendingApp = multiplayerSync.getPendingApproval();
     const prof = backend.getProfile()!;
     const state = backend.getState();
 
-    // If inside an active multiplayer room lobby, show the live squad/FFA room
+    // If inside an active multiplayer room lobby, show the live synced squad/FFA room
     if (room) {
       const me = room.participants.find((p) => p.user_id === prof.id);
       const isHost = room.host_id === prof.id || room.transport === 'local_bots';
+      const isFfa = room.game_mode === 'ffa';
       const chat = multiplayerSync.getChat();
       const friends = state.friends.filter((f) => f.status === 'accepted');
       const pending = room.pending_requests || [];
+      const humanCount = room.participants.filter((p) => !p.is_bot).length;
+      const botCount = room.participants.filter((p) => p.is_bot).length;
 
       root.innerHTML = `
         <div class="screen">
-          ${renderTopBar(`Match Lobby • ${room.room_code}`)}
+          ${renderTopBar(`FREE Room • ${room.room_code}`)}
           <div class="scroll-body">
             <div class="card card-neon">
               <div class="row-between">
                 <div>
                   <div style="font-weight:900;font-size:16px;color:#00f0ff;">${esc(room.room_name)}</div>
-                  <div style="font-size:11px;color:#cbd5e1;">Mode: <b>${esc(room.game_mode.toUpperCase())}</b> &bull; ${esc(room.transport.replace(/_/g, ' '))}${room.require_host_approval ? ' &bull; Host Approval ON' : ''}</div>
+                  <div style="font-size:11px;color:#cbd5e1;">
+                    <span style="color:#10b981;font-weight:800;">FREE ROOM</span> &bull;
+                    <b>${isFfa ? 'FREE-FOR-ALL (INDIVIDUAL)' : esc(room.game_mode.toUpperCase())}</b> &bull;
+                    ${esc(room.transport.replace(/_/g, ' '))}${room.require_host_approval ? ' &bull; Host Approval ON' : ''}
+                  </div>
                 </div>
                 <div style="text-align:right;">
                   <div class="pill pill-gold">CODE: ${esc(room.room_code)}</div>
@@ -534,18 +629,30 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                 </div>
               </div>
               ${room.lan_ip ? `<div style="margin-top:8px;font-size:12px;color:#facc15;">📶 Wi-Fi/Hotspot IP: <b>${esc(room.lan_ip)}:${room.lan_port}</b></div>` : ''}
-              ${room.expires_at ? `<div style="margin-top:4px;font-size:10px;color:#94a3b8;">Room active until ${new Date(room.expires_at).toLocaleTimeString()} &bull; Host transfer enabled on leave</div>` : ''}
+              ${room.expires_at ? `<div style="margin-top:4px;font-size:10px;color:#94a3b8;">Active until ${new Date(room.expires_at).toLocaleTimeString()} &bull; Reconnect, Host Transfer &amp; Rematch supported</div>` : ''}
               <div class="row wrap" style="margin-top:10px;">
                 <button id="btn-share-wa" class="btn btn-sm btn-emerald">📲 Share via WhatsApp</button>
                 <button id="btn-share-link" class="btn btn-sm btn-primary">🔗 Copy / Share Invite</button>
               </div>
               <div class="row wrap" style="margin-top:8px;">
                 <button id="btn-ready" class="btn btn-sm ${me?.is_ready ? 'btn-emerald' : 'btn-gold'}">${me?.is_ready ? '✓ READY' : 'Mark Ready'}</button>
-                <button class="btn btn-sm btn-ghost" data-team="alpha">Team Alpha</button>
-                <button class="btn btn-sm btn-ghost" data-team="omega">Team Omega</button>
-                <button class="btn btn-sm btn-ghost" data-team="spectator">👁️ Spectate</button>
+                ${
+                  isFfa
+                    ? `<button class="btn btn-sm ${me?.team === 'ffa' ? 'btn-primary' : 'btn-ghost'}" data-team="ffa">⚔️ Compete (FFA)</button>`
+                    : `<button class="btn btn-sm ${me?.team === 'alpha' ? 'btn-emerald' : 'btn-ghost'}" data-team="alpha">Team Alpha</button>
+                       <button class="btn btn-sm ${me?.team === 'omega' ? 'btn-danger' : 'btn-ghost'}" data-team="omega">Team Omega</button>`
+                }
+                <button class="btn btn-sm ${me?.team === 'spectator' ? 'btn-gold' : 'btn-ghost'}" data-team="spectator">👁️ Spectate</button>
                 <button id="btn-leave-room" class="btn btn-sm btn-danger">Leave</button>
               </div>
+              ${
+                isHost && room.transport !== 'local_bots'
+                  ? `<label class="row" style="font-size:11px;margin-top:8px;color:#cbd5e1;">
+                      <input type="checkbox" id="chk-room-bots" ${room.bots_enabled ? 'checked' : ''} />
+                      Optional: Fill empty slots with clearly labelled [BOT] AI opponents (${botCount} bots active)
+                    </label>`
+                  : ''
+              }
             </div>
 
             ${
@@ -561,7 +668,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                             .map(
                               (req) => `
                             <div class="row-between" style="padding:6px 0;border-bottom:1px solid rgba(148,163,184,0.12);">
-                              <div><b>${esc(req.requester_name)}</b> <span style="font-size:10px;color:#94a3b8;">wants to join</span></div>
+                              <div><b>${esc(req.requester_name)}</b> <span style="font-size:10px;color:#94a3b8;">(${esc(req.requester_code)}) wants to join</span></div>
                               <div class="row">
                                 <button class="btn btn-sm btn-emerald" data-req-ok="${req.id}">Accept</button>
                                 <button class="btn btn-sm btn-danger" data-req-no="${req.id}">Reject</button>
@@ -570,22 +677,36 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                           `
                             )
                             .join('')
-                        : `<div style="font-size:11px;color:#94a3b8;">No pending join requests. Tap Refresh when a friend opens your WhatsApp invite.</div>`
+                        : `<div style="font-size:11px;color:#94a3b8;">Auto-checking every 3.5s. Share your WhatsApp invite and approve friends right here.</div>`
                     }
                   </div>`
                 : ''
             }
 
             <div class="card">
-              <div class="card-title">Connected Players (${room.participants.length} / ${room.max_players})</div>
+              <div class="card-title">
+                <span>Players (${room.participants.length} / ${room.max_players} • ${humanCount} Friends${botCount > 0 ? `, ${botCount} Bots` : ''})</span>
+                ${room.rematch_votes.length > 0 ? `<span class="pill pill-gold">Rematch Votes: ${room.rematch_votes.length}</span>` : ''}
+              </div>
               ${room.participants
                 .map(
                   (p) => `
-                  <div class="row-between" style="padding:6px 0;border-bottom:1px solid rgba(148,163,184,0.12);">
-                    <div><span class="status-dot dot-online"></span> <b style="margin-left:4px;">${esc(p.username)}</b> <span style="font-size:11px;color:#94a3b8;">(${esc(p.player_code)})</span></div>
+                  <div class="row-between" style="padding:7px 0;border-bottom:1px solid rgba(148,163,184,0.12);">
+                    <div class="row" style="gap:7px;">
+                      <span style="font-size:18px;">${getAvatarEmoji(p.avatar_id || 'cyber_striker')}</span>
+                      <div>
+                        <div>
+                          <span class="status-dot ${p.is_connected ? 'dot-online' : 'dot-offline'}"></span>
+                          <b style="margin-left:4px;">${esc(p.username)}</b>
+                          ${p.user_id === room.host_id ? `<span class="pill pill-gold" style="font-size:9px;padding:1px 5px;margin-left:4px;">HOST</span>` : ''}
+                          ${p.is_bot ? `<span class="pill" style="font-size:9px;padding:1px 5px;margin-left:4px;">AI BOT</span>` : ''}
+                        </div>
+                        <div style="font-size:10px;color:#94a3b8;">${esc(p.player_code)} &bull; ${p.is_connected ? 'Online' : 'Reconnecting'}</div>
+                      </div>
+                    </div>
                     <div class="row">
-                      <span class="pill ${p.team === 'alpha' ? 'pill-emerald' : p.team === 'omega' ? 'pill-magenta' : 'pill-gold'}">${esc(p.team.toUpperCase())}</span>
-                      <span class="pill">${p.is_ready ? 'READY' : 'WAIT'}</span>
+                      <span class="pill ${p.team === 'alpha' ? 'pill-emerald' : p.team === 'omega' ? 'pill-magenta' : p.team === 'ffa' ? 'pill' : 'pill-gold'}">${p.team === 'ffa' ? 'FFA' : esc(p.team.toUpperCase())}</span>
+                      <span class="pill ${p.is_ready ? 'pill-emerald' : ''}">${p.is_ready ? 'READY' : 'NOT READY'}</span>
                     </div>
                   </div>
                 `
@@ -612,17 +733,17 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
 
             ${
               countdown !== null
-                ? `<div class="hero-card" style="text-align:center;font-size:26px;font-weight:900;color:#facc15;">DEPLOYING IN ${countdown}...</div>`
+                ? `<div class="hero-card" style="text-align:center;font-size:26px;font-weight:900;color:#facc15;">SYNCED DEPLOY IN ${countdown}...</div>`
                 : isHost
-                ? `<button id="btn-start-mp" class="btn btn-primary btn-block">⚡ LAUNCH 3D AR MATCH</button>`
-                : `<div class="card" style="text-align:center;color:#94a3b8;">Waiting for match host to deploy...</div>`
+                ? `<button id="btn-start-mp" class="btn btn-primary btn-block">⚡ START MATCH FOR ALL FRIENDS</button>`
+                : `<div class="card" style="text-align:center;color:#94a3b8;">Mark Ready — Waiting for Host to launch match (auto-syncs immediately)...</div>`
             }
           </div>
           ${renderBottomNav('play')}
         </div>
       `;
 
-      bindCommonNav(root, (s) => { unsubLan(); actions.navigate(s); });
+      bindCommonNav(root, (s) => { cleanup(); actions.navigate(s); });
       root.querySelector('#btn-share-wa')?.addEventListener('click', () => {
         const msg = multiplayerSync.buildWhatsAppInviteMessage();
         nativeBridge.shareInvite(msg, true);
@@ -634,7 +755,10 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
           try { await navigator.clipboard.writeText(msg); } catch { /* ignore */ }
         }
         nativeBridge.shareInvite(msg, false);
-        showToast(`Invite copied for Room ${room.room_code}!`);
+        showToast(`Invite link copied for FREE Room ${room.room_code}!`);
+      });
+      root.querySelector('#chk-room-bots')?.addEventListener('change', (e) => {
+        multiplayerSync.setBotsEnabled((e.target as HTMLInputElement).checked);
       });
       root.querySelector('#btn-refresh-req')?.addEventListener('click', async () => {
         await multiplayerSync.refreshPendingJoinRequests();
@@ -643,56 +767,71 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
       root.querySelectorAll<HTMLElement>('[data-req-ok]').forEach((b) =>
         b.addEventListener('click', async () => {
           const r = await multiplayerSync.respondJoinRequest(Number(b.getAttribute('data-req-ok')), true);
-          showToast(r.ok ? 'Player approved & added to room!' : r.error || 'Error');
+          showToast(r.ok ? 'Friend approved & added to room!' : r.error || 'Error');
           draw();
         })
       );
       root.querySelectorAll<HTMLElement>('[data-req-no]').forEach((b) =>
         b.addEventListener('click', async () => {
           const r = await multiplayerSync.respondJoinRequest(Number(b.getAttribute('data-req-no')), false);
-          showToast(r.ok ? 'Join request rejected.' : r.error || 'Error');
+          showToast(r.ok ? 'Join request declined.' : r.error || 'Error');
           draw();
         })
       );
-      root.querySelector('#btn-ready')?.addEventListener('click', () => { multiplayerSync.toggleReady(); draw(); });
-      root.querySelectorAll<HTMLElement>('[data-team]').forEach((b) => b.addEventListener('click', () => { multiplayerSync.switchTeam(b.getAttribute('data-team') as 'alpha' | 'omega' | 'spectator'); draw(); }));
-      root.querySelectorAll<HTMLElement>('[data-inv]').forEach((b) => b.addEventListener('click', async () => { const r = await backend.sendRoomInvite(room.id, b.getAttribute('data-inv') || ''); showToast(r.ok ? 'Invite sent!' : r.error || 'Error'); }));
-      root.querySelector('#form-lchat')?.addEventListener('submit', (e) => { e.preventDefault(); const i = root.querySelector('#lchat-in') as HTMLInputElement; if (i.value.trim()) { multiplayerSync.sendChatMessage(i.value); i.value = ''; draw(); } });
-      root.querySelector('#btn-leave-room')?.addEventListener('click', async () => { await multiplayerSync.leaveRoom(); draw(); });
-      root.querySelector('#btn-start-mp')?.addEventListener('click', () => {
-        countdown = 3;
+      root.querySelector('#btn-ready')?.addEventListener('click', () => { multiplayerSync.toggleReady(); });
+      root.querySelectorAll<HTMLElement>('[data-team]').forEach((b) =>
+        b.addEventListener('click', () => {
+          multiplayerSync.switchTeam(b.getAttribute('data-team') as 'alpha' | 'omega' | 'ffa' | 'spectator');
+        })
+      );
+      root.querySelectorAll<HTMLElement>('[data-inv]').forEach((b) =>
+        b.addEventListener('click', async () => {
+          const r = await backend.sendRoomInvite(room.id, b.getAttribute('data-inv') || '');
+          showToast(r.ok ? 'Friend invite sent!' : r.error || 'Error');
+        })
+      );
+      root.querySelector('#form-lchat')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const i = root.querySelector('#lchat-in') as HTMLInputElement;
+        if (i.value.trim()) {
+          multiplayerSync.sendChatMessage(i.value);
+          i.value = '';
+        }
+      });
+      root.querySelector('#btn-leave-room')?.addEventListener('click', async () => {
+        await multiplayerSync.leaveRoom();
         draw();
-        const tm = window.setInterval(() => {
-          if (countdown === null) return clearInterval(tm);
-          countdown -= 1;
-          if (countdown <= 0) {
-            clearInterval(tm);
-            countdown = null;
-            unsubLan();
-            actions.launchMatch({
-              mode: room.game_mode,
-              title: `${room.room_name} (${room.room_code})`,
-              isRanked: room.game_mode === 'ranked',
-              room,
-              spectator: me?.team === 'spectator',
-              customRules: room.custom_rules,
-            });
-          } else draw();
-        }, 700);
+      });
+      root.querySelector('#btn-start-mp')?.addEventListener('click', async () => {
+        const { matchId, matchStartedAt } = await multiplayerSync.startMatchBroadcast();
+        launchSyncedMatch(matchId, matchStartedAt);
       });
       return;
     }
 
     root.innerHTML = `
       <div class="screen">
-        ${renderTopBar('Select Combat Mode')}
+        ${renderTopBar('Play & Free Private Rooms')}
         <div class="scroll-body">
           <div class="tabs">
             <button class="tab ${tab === 'solo' ? 'active' : ''}" data-pt="solo">SOLO &amp; OPS</button>
-            <button class="tab ${tab === 'ffa' ? 'active' : ''}" data-pt="ffa">FFA / JOIN CODE</button>
+            <button class="tab ${tab === 'ffa' ? 'active' : ''}" data-pt="ffa">FREE ROOMS / FFA</button>
             <button class="tab ${tab === 'teams' ? 'active' : ''}" data-pt="teams">TEAMS (1v1–12v12)</button>
             <button class="tab ${tab === 'missions' ? 'active' : ''}" data-pt="missions">CAMPAIGN</button>
           </div>
+
+          ${
+            pendingApp
+              ? `<div class="card" style="border-color:#facc15;background:rgba(250,204,21,0.08);">
+                  <div class="card-title" style="color:#facc15;">⏳ Waiting for Host Approval • Room ${esc(pendingApp.roomCode)}</div>
+                  <div style="font-size:12px;color:#e2e8f0;margin-bottom:8px;">${esc(pendingApp.message)} Auto-checking every 3.5 seconds...</div>
+                  <div class="row">
+                    <button id="btn-check-approval" class="btn btn-sm btn-emerald" style="flex:1;">Check Approval / Join Now</button>
+                    <button id="btn-cancel-approval" class="btn btn-sm btn-ghost">Cancel</button>
+                  </div>
+                </div>`
+              : ''
+          }
 
           ${
             tab === 'solo'
@@ -720,7 +859,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                 <button class="mode-tile" data-quick-mode="capture_core" data-quick-title="CAPTURE THE CORE">
                   <span class="mode-tile-icon">💠</span>
                   <span class="mode-tile-title">Capture the Core</span>
-                  <span class="mode-tile-sub">Secure 3 energy cores under fire</span>
+                  <span class="mode-tile-sub">Secure energy cores under fire</span>
                 </button>
                 <button class="mode-tile" data-quick-mode="domination" data-quick-title="SECTOR DOMINATION">
                   <span class="mode-tile-icon">🚩</span>
@@ -730,7 +869,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                 <button class="mode-tile" data-quick-mode="extraction" data-quick-title="TACTICAL EXTRACTION">
                   <span class="mode-tile-icon">🚁</span>
                   <span class="mode-tile-title">Extraction</span>
-                  <span class="mode-tile-sub">Survive beacon countdown &amp; extract</span>
+                  <span class="mode-tile-sub">Extract 6 data cores &amp; survive</span>
                 </button>
                 <button class="mode-tile" data-quick-mode="cyber_war" data-quick-title="CYBER WAR">
                   <span class="mode-tile-icon">⚡</span>
@@ -788,33 +927,52 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
             `
               : tab === 'ffa'
               ? `
+              <div class="card" style="border-color:#10b981;background:rgba(16,185,129,0.08);padding:10px 12px;">
+                <div style="font-weight:900;color:#10b981;font-size:12px;">🆓 100% FREE PRIVATE ROOMS — NO COINS, PASS, OR SUBSCRIPTION NEEDED</div>
+                <div style="font-size:11px;color:#cbd5e1;margin-top:3px;">Play 2, 3, 5, or up to 24 friends in Free-for-All (every player individually) or Team Battles. Share via WhatsApp!</div>
+              </div>
+
               <div class="card card-neon">
-                <div class="card-title">🔑 Join Private Room by Code / WhatsApp Invite</div>
+                <div class="card-title">🔑 JOIN NOW — Enter Friend's Room Code</div>
                 <form id="form-join-code" class="row">
                   <input class="input" id="j-code" value="${esc(joinCodeDraft)}" placeholder="Enter 6-char code" style="flex:1.4;text-transform:uppercase;" required />
                   <input class="input" id="j-pass" type="password" placeholder="Pass (opt)" style="flex:1;" />
-                  <button type="submit" class="btn btn-emerald btn-sm">Join</button>
+                  <button type="submit" class="btn btn-emerald btn-sm">JOIN NOW</button>
                 </form>
               </div>
 
               <div class="card">
-                <div class="card-title">⚔️ Create Free For All Room (Up to 24 Players)</div>
+                <div class="card-title">⚔️ CREATE FREE PRIVATE ROOM (Free-for-All • 2–24 Friends)</div>
                 <form id="form-ffa">
-                  <div class="field"><label>Match Name</label><input class="input" id="ffa-name" value="${esc(prof.username)}'s FFA Arena" /></div>
+                  <div class="field"><label>Room Name</label><input class="input" id="ffa-name" value="${esc(prof.username)}'s Free-for-All" /></div>
                   <div class="grid-2">
                     <div class="field">
-                      <label>Network</label>
+                      <label>Connection</label>
                       <select class="select" id="ffa-net">
-                        <option value="supabase_realtime">Online Cloud (Match Code)</option>
+                        <option value="supabase_realtime">Online Cloud (FREE Room Code)</option>
                         <option value="lan_wifi">Local Wi-Fi / Hotspot LAN</option>
-                        <option value="local_bots">Instant Skirmish (AI Bots)</option>
+                        <option value="local_bots">Practice Skirmish ([BOT] AI)</option>
                       </select>
                     </div>
-                    <div class="field"><label>Max Players</label><select class="select" id="ffa-max"><option value="4">4 Players</option><option value="8">8 Players</option><option value="12">12 Players</option><option value="16">16 Players</option><option value="24">24 Players</option></select></div>
+                    <div class="field">
+                      <label>Max Players (2–24)</label>
+                      <input class="input" type="number" id="ffa-max" min="2" max="24" value="5" />
+                    </div>
                   </div>
-                  <div class="field"><label>Optional Password</label><input class="input" type="password" id="ffa-pass" placeholder="Leave empty for Match Code only" /></div>
-                  <label class="row" style="font-size:12px;margin-bottom:10px;"><input type="checkbox" id="ffa-approve" checked /> Require Host Approval (Accept/Reject joiners)</label>
-                  <button type="submit" class="btn btn-primary btn-block">🚀 Create FFA &amp; Generate WhatsApp Invite</button>
+                  <div class="row wrap" style="margin-bottom:8px;gap:5px;">
+                    <button type="button" class="btn btn-sm btn-ghost" data-ffamax="2">2P</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-ffamax="3">3P</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-ffamax="4">4P</button>
+                    <button type="button" class="btn btn-sm btn-primary" data-ffamax="5">5 Friends</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-ffamax="6">6P</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-ffamax="8">8P</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-ffamax="12">12P</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-ffamax="24">24P</button>
+                  </div>
+                  <div class="field"><label>Optional Password</label><input class="input" type="password" id="ffa-pass" placeholder="Leave empty for Room Code only" /></div>
+                  <label class="row" style="font-size:12px;margin-bottom:6px;"><input type="checkbox" id="ffa-approve" checked /> Require Host Approval (Accept/Reject joining friends)</label>
+                  <label class="row" style="font-size:12px;margin-bottom:10px;"><input type="checkbox" id="ffa-bots" /> Optional: Add clearly labelled [BOT] AI players</label>
+                  <button type="submit" class="btn btn-primary btn-block">🚀 CREATE FREE FFA ROOM &amp; WHATSAPP LINK</button>
                 </form>
               </div>
 
@@ -832,7 +990,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
               : tab === 'teams'
               ? `
               <div class="card card-neon">
-                <div class="card-title">🛡️ Create Team Battle (1v1 through 12v12 &amp; Special Ops)</div>
+                <div class="card-title">🛡️ CREATE FREE TEAM BATTLE (1v1, 2v2, 3v3, 4v4 &amp; Custom)</div>
                 <form id="form-teams">
                   <div class="field"><label>Match Name</label><input class="input" id="tm-name" value="${esc(prof.squad_name || prof.username + ' Squad')} Battle" /></div>
                   <div class="grid-2">
@@ -848,27 +1006,32 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                         <option value="8v8">8v8 Platoon (16 Players)</option>
                         <option value="10v10">10v10 Brigade (20 Players)</option>
                         <option value="12v12">12v12 Grand War (24 Players)</option>
-                        <option value="tdm">Team Deathmatch</option>
+                        <option value="tdm">Custom Team Deathmatch</option>
                         <option value="capture_core">Capture the Core (Team)</option>
                         <option value="domination">Domination (Team)</option>
                         <option value="coop_boss_raid">Co-op Boss Raid</option>
                         <option value="extraction">Extraction Squad</option>
                         <option value="ranked">Ranked Competitive</option>
                         <option value="casual">Casual Team Match</option>
-                        <option value="private_friends">Private Friends Match</option>
+                        <option value="private_friends">Private Friends Team Match</option>
                       </select>
                     </div>
                     <div class="field">
                       <label>Connection</label>
                       <select class="select" id="tm-net">
-                        <option value="supabase_realtime">Online Cloud (Supabase)</option>
+                        <option value="supabase_realtime">Online Cloud (FREE Room Code)</option>
                         <option value="lan_wifi">Local Wi-Fi / Hotspot LAN</option>
-                        <option value="local_bots">Instant Team vs AI</option>
+                        <option value="local_bots">Practice Team vs [BOT] AI</option>
                       </select>
                     </div>
                   </div>
-                  <label class="row" style="font-size:12px;margin-bottom:10px;"><input type="checkbox" id="tm-approve" checked /> Require Host Approval (Accept/Reject joiners)</label>
-                  <button type="submit" class="btn btn-primary btn-block">⚔️ Create Team Room &amp; Invite via WhatsApp</button>
+                  <div class="grid-2">
+                    <div class="field"><label>Custom Max Players (opt, 2–24)</label><input class="input" type="number" id="tm-custom-max" min="2" max="24" placeholder="Auto by mode" /></div>
+                    <div class="field"><label>Optional Password</label><input class="input" type="password" id="tm-pass" placeholder="Leave empty for code only" /></div>
+                  </div>
+                  <label class="row" style="font-size:12px;margin-bottom:6px;"><input type="checkbox" id="tm-approve" checked /> Require Host Approval (Accept/Reject joiners)</label>
+                  <label class="row" style="font-size:12px;margin-bottom:10px;"><input type="checkbox" id="tm-bots" /> Optional: Fill empty slots with clearly labelled [BOT] AI</label>
+                  <button type="submit" class="btn btn-primary btn-block">⚔️ CREATE FREE TEAM ROOM &amp; WHATSAPP LINK</button>
                 </form>
               </div>
               <div class="card">
@@ -906,14 +1069,32 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
       </div>
     `;
 
-    bindCommonNav(root, (s) => { unsubLan(); actions.navigate(s); });
+    bindCommonNav(root, (s) => { cleanup(); actions.navigate(s); });
     root.querySelectorAll<HTMLElement>('[data-pt]').forEach((b) => b.addEventListener('click', () => { tab = b.getAttribute('data-pt') as typeof tab; draw(); }));
-    root.querySelector('#btn-solo-go')?.addEventListener('click', () => { unsubLan(); actions.launchMatch({ mode: 'solo', title: 'SOLO 3D AR DRONE BATTLE' }); });
+    root.querySelector('#btn-check-approval')?.addEventListener('click', async () => {
+      const check = await multiplayerSync.checkPendingApprovalAndJoin();
+      if (check.ok && !check.pendingApproval) showToast('Approved! Joined room!');
+      else showToast(check.message || check.error || 'Still waiting for host approval...');
+      draw();
+    });
+    root.querySelector('#btn-cancel-approval')?.addEventListener('click', () => {
+      multiplayerSync.clearPendingApproval();
+      draw();
+    });
+
+    root.querySelectorAll<HTMLElement>('[data-ffamax]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const inp = root.querySelector('#ffa-max') as HTMLInputElement | null;
+        if (inp) inp.value = b.getAttribute('data-ffamax') || '5';
+      })
+    );
+
+    root.querySelector('#btn-solo-go')?.addEventListener('click', () => { cleanup(); actions.launchMatch({ mode: 'solo', title: 'SOLO 3D AR DRONE BATTLE' }); });
     root.querySelectorAll<HTMLElement>('[data-quick-mode]').forEach((b) =>
       b.addEventListener('click', () => {
         const mode = b.getAttribute('data-quick-mode') as GameModeId;
         const title = b.getAttribute('data-quick-title') || mode.toUpperCase();
-        unsubLan();
+        cleanup();
         actions.launchMatch({
           mode,
           title,
@@ -932,48 +1113,53 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
 
     root.querySelectorAll<HTMLElement>('[data-boss]').forEach((b) => b.addEventListener('click', () => {
       const bid = b.getAttribute('data-boss') as 'omega_sentinel' | 'plasma_leviathan' | 'cyber_valkyrie';
-      unsubLan();
+      cleanup();
       actions.launchMatch({ mode: 'boss_hunt', title: `BOSS HUNT: ${BOSS_DEFINITIONS[bid].name}`, bossId: bid });
     }));
 
     root.querySelectorAll<HTMLElement>('[data-mis]').forEach((b) => b.addEventListener('click', () => {
       const m = MISSIONS.find((x) => x.id === b.getAttribute('data-mis'));
       if (!m) return;
-      unsubLan();
+      cleanup();
       actions.launchMatch({ mode: 'mission', title: m.title, mission: m, bossId: m.bossId });
     }));
 
     root.querySelector('#form-ffa')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const maxP = Math.max(2, Math.min(24, Number((root.querySelector('#ffa-max') as HTMLInputElement).value) || 5));
       const res = await multiplayerSync.createRoom({
         roomName: (root.querySelector('#ffa-name') as HTMLInputElement).value,
         gameMode: 'ffa',
         isPrivate: true,
         requireHostApproval: (root.querySelector('#ffa-approve') as HTMLInputElement).checked,
+        botsEnabled: (root.querySelector('#ffa-bots') as HTMLInputElement).checked,
         password: (root.querySelector('#ffa-pass') as HTMLInputElement).value,
-        maxPlayers: Number((root.querySelector('#ffa-max') as HTMLSelectElement).value) || 4,
+        maxPlayers: maxP,
         allowSpectators: true,
         transport: (root.querySelector('#ffa-net') as HTMLSelectElement).value as 'supabase_realtime' | 'lan_wifi' | 'local_bots',
         customRules: { scoreLimit: 15, timeLimitSec: 180, friendlyFire: false, abilitiesEnabled: true },
       });
-      showToast(res.ok ? `FFA Match Code ${res.room?.room_code} created!` : res.error || 'Error');
+      showToast(res.ok ? `FREE FFA Room ${res.room?.room_code} (Max ${maxP}P) created!` : res.error || 'Error');
       draw();
     });
 
     root.querySelector('#form-teams')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const mode = (root.querySelector('#tm-mode') as HTMLSelectElement).value as GameModeId;
+      const customMax = Number((root.querySelector('#tm-custom-max') as HTMLInputElement).value) || undefined;
       const res = await multiplayerSync.createRoom({
         roomName: (root.querySelector('#tm-name') as HTMLInputElement).value,
         gameMode: mode,
-        isPrivate: mode === 'private_friends',
+        isPrivate: true,
         requireHostApproval: (root.querySelector('#tm-approve') as HTMLInputElement).checked,
-        maxPlayers: maxPlayersForMode(mode),
+        botsEnabled: (root.querySelector('#tm-bots') as HTMLInputElement).checked,
+        password: (root.querySelector('#tm-pass') as HTMLInputElement).value,
+        maxPlayers: maxPlayersForMode(mode, customMax),
         allowSpectators: true,
         transport: (root.querySelector('#tm-net') as HTMLSelectElement).value as 'supabase_realtime' | 'lan_wifi' | 'local_bots',
         customRules: { scoreLimit: 20, timeLimitSec: 210, friendlyFire: false, abilitiesEnabled: true },
       });
-      showToast(res.ok ? `Team Room ${res.room?.room_code} created!` : res.error || 'Error');
+      showToast(res.ok ? `FREE Team Room ${res.room?.room_code} created!` : res.error || 'Error');
       draw();
     });
 
@@ -987,7 +1173,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
       if (res.pendingApproval) {
         showToast(res.message || 'Join request sent — waiting for host approval.');
       } else {
-        showToast(res.ok ? 'Joined match!' : res.error || 'Join failed');
+        showToast(res.ok ? 'Joined FREE room!' : res.error || 'Join failed');
       }
       draw();
     });
@@ -1007,6 +1193,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
     });
   };
   draw();
+  return cleanup;
 }
 
 // ============================================================================
@@ -1081,6 +1268,7 @@ export function renderCompatibilityScreen(root: HTMLElement, actions: AppActions
 
 export function renderResultsScreen(root: HTMLElement, summary: MatchSummaryPayload3D, saved: MatchRecord, actions: AppActions): void {
   const color = summary.outcome === 'win' ? '#10b981' : summary.outcome === 'draw' ? '#facc15' : '#ff2e63';
+  const activeRoom = multiplayerSync.getRoom();
   root.innerHTML = `
     <div class="screen">
       ${renderTopBar('Match Debrief', false)}
@@ -1102,8 +1290,27 @@ export function renderResultsScreen(root: HTMLElement, summary: MatchSummaryPayl
             <div class="stat-box"><div class="stat-val">${saved.rank_delta >= 0 ? '+' : ''}${saved.rank_delta}</div><div class="stat-lbl">Rank RP</div></div>
           </div>
         </div>
+        ${
+          summary.opponents.length > 0
+            ? `<div class="card">
+                <div class="card-title">📊 Match Standings</div>
+                ${summary.opponents
+                  .map(
+                    (op) => `<div class="row-between" style="padding:5px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:12px;">
+                      <b>${esc(op.username)}</b>
+                      <span class="pill">${esc(op.team.toUpperCase())} &bull; K:${op.kills} / D:${op.deaths}</span>
+                    </div>`
+                  )
+                  .join('')}
+              </div>`
+            : ''
+        }
         <div class="row" style="margin-bottom:10px;">
-          <button id="btn-replay" class="btn btn-primary" style="flex:1;">🔁 Rematch</button>
+          ${
+            activeRoom
+              ? `<button id="btn-room-rematch" class="btn btn-emerald" style="flex:1;">🔁 Vote Rematch (Room ${esc(activeRoom.room_code)})</button>`
+              : `<button id="btn-replay" class="btn btn-primary" style="flex:1;">🔁 Rematch</button>`
+          }
           <button class="btn btn-ghost" data-nav="lobby" style="flex:1;">🏰 Return to Lobby</button>
         </div>
         ${renderBrandFooter()}
@@ -1112,4 +1319,9 @@ export function renderResultsScreen(root: HTMLElement, summary: MatchSummaryPayl
   `;
   bindCommonNav(root, actions.navigate);
   root.querySelector('#btn-replay')?.addEventListener('click', () => actions.launchMatch(summary.config));
+  root.querySelector('#btn-room-rematch')?.addEventListener('click', () => {
+    multiplayerSync.voteRematch();
+    showToast('Rematch vote sent! Returning to Room Lobby...');
+    actions.navigate('play');
+  });
 }

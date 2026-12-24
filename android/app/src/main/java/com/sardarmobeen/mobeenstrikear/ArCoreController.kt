@@ -28,13 +28,17 @@ class ArCoreController(private val context: Context) {
             val availability = ArCoreApk.getInstance().checkAvailability(context)
             val isSupported = availability.isSupported
             val isInstalled = availability == ArCoreApk.Availability.SUPPORTED_INSTALLED
+            val installNeeded = availability == ArCoreApk.Availability.SUPPORTED_NOT_INSTALLED ||
+                availability == ArCoreApk.Availability.SUPPORTED_APK_TOO_OLD
 
             result.put("availability", availability.name)
             result.put("arCoreSupported", isSupported)
             result.put("arCoreInstalled", isInstalled)
+            result.put("arCoreInstallNeeded", installNeeded)
 
             var depthSupported = false
             var instantPlacementSupported = false
+            var anchorSupport = false
 
             // Only create a brief ARCore probe Session if ARCore is installed and camera permission is granted
             val hasCameraPerm = ContextCompat.checkSelfPermission(
@@ -46,10 +50,17 @@ class ArCoreController(private val context: Context) {
                 var probeSession: Session? = null
                 try {
                     probeSession = Session(context)
+                    val cfg = Config(probeSession).apply {
+                        planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
+                        updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
+                    }
+                    probeSession.configure(cfg)
                     depthSupported = probeSession.isDepthModeSupported(Config.DepthMode.AUTOMATIC)
                     instantPlacementSupported = true
+                    anchorSupport = true
                 } catch (_: Throwable) {
                     depthSupported = false
+                    anchorSupport = false
                 } finally {
                     try {
                         probeSession?.close()
@@ -59,13 +70,14 @@ class ArCoreController(private val context: Context) {
             }
 
             result.put("depthSupported", depthSupported)
-            result.put("planeDetectionSupported", isSupported)
+            result.put("planeDetectionSupported", isInstalled && anchorSupport)
+            result.put("anchorSupport", anchorSupport)
             result.put("instantPlacementSupported", instantPlacementSupported)
             result.put(
                 "occlusionMode",
                 when {
                     depthSupported -> "CONFIRMED_ARCORE_DEPTH"
-                    isSupported -> "ESTIMATED_VISION_COVER"
+                    isInstalled && anchorSupport -> "CONFIRMED_ARCORE_PLANES"
                     else -> "ESTIMATED_VISION_COVER"
                 }
             )
@@ -73,8 +85,10 @@ class ArCoreController(private val context: Context) {
             result.put("availability", "UNSUPPORTED_OR_ERROR")
             result.put("arCoreSupported", false)
             result.put("arCoreInstalled", false)
+            result.put("arCoreInstallNeeded", false)
             result.put("depthSupported", false)
             result.put("planeDetectionSupported", false)
+            result.put("anchorSupport", false)
             result.put("occlusionMode", "ESTIMATED_VISION_COVER")
             result.put("error", t.message ?: "ARCore probe failed")
         }

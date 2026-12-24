@@ -33,6 +33,8 @@ class CameraController(
     private val onCameraStateChanged: (String, String?) -> Unit
 ) {
     private var cameraProvider: ProcessCameraProvider? = null
+    private var previewUseCase: Preview? = null
+    private var analysisUseCase: ImageAnalysis? = null
     private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private var isRunning = false
     private var quality: String = "medium"
@@ -48,28 +50,45 @@ class CameraController(
         }
     }
 
+    /**
+     * Synchronizes CameraX Preview & ImageAnalysis target rotation immediately on portrait <-> landscape switches
+     * so rear-camera framing never appears rotated or stretched after automatic gameplay landscape transition.
+     */
+    fun onDisplayRotationChanged() {
+        previewView.post {
+            val rotation = previewView.display?.rotation ?: return@post
+            try {
+                previewUseCase?.targetRotation = rotation
+                analysisUseCase?.targetRotation = rotation
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     fun startCamera(requestedQuality: String = quality) {
         quality = requestedQuality.lowercase()
         previewView.post {
-            previewView.visibility = View.VISIBLE
+            // COMPATIBLE (TextureView) ensures hardware-accelerated WebView alpha transparency
+            // composites reliably over the live rear camera feed across Infinix/Tecno/Redmi/Samsung GPUs.
             previewView.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
             previewView.scaleType = PreviewView.ScaleType.FILL_CENTER
-        }
+            previewView.visibility = View.VISIBLE
 
-        val providerFuture = ProcessCameraProvider.getInstance(context)
-        providerFuture.addListener({
-            try {
-                val provider = providerFuture.get()
-                cameraProvider = provider
-                bindUseCases(provider)
-                isRunning = true
-                onCameraStateChanged("active", null)
-            } catch (e: Exception) {
-                isRunning = false
-                previewView.post { previewView.visibility = View.INVISIBLE }
-                onCameraStateChanged("error", e.message ?: "Camera initialization failed")
-            }
-        }, ContextCompat.getMainExecutor(context))
+            val providerFuture = ProcessCameraProvider.getInstance(context)
+            providerFuture.addListener({
+                try {
+                    val provider = providerFuture.get()
+                    cameraProvider = provider
+                    bindUseCases(provider)
+                    isRunning = true
+                    onCameraStateChanged("active", null)
+                } catch (e: Exception) {
+                    isRunning = false
+                    previewView.visibility = View.INVISIBLE
+                    onCameraStateChanged("error", e.message ?: "Camera initialization failed")
+                }
+            }, ContextCompat.getMainExecutor(context))
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -81,18 +100,23 @@ class CameraController(
             "high" -> Size(1280, 720)
             else -> Size(960, 540)
         }
+        val currentRotation = previewView.display?.rotation ?: android.view.Surface.ROTATION_0
 
         val preview = Preview.Builder()
             .setTargetResolution(targetRes)
+            .setTargetRotation(currentRotation)
             .build()
             .also {
                 it.setSurfaceProvider(previewView.surfaceProvider)
             }
+        previewUseCase = preview
 
         val analysis = ImageAnalysis.Builder()
             .setTargetResolution(Size(160, 120))
+            .setTargetRotation(currentRotation)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
+        analysisUseCase = analysis
 
         analysis.setAnalyzer(analysisExecutor) { image ->
             analyzeCoverZones(image)
