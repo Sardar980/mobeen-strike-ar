@@ -223,6 +223,26 @@ export class SoundEngine {
     osc.stop(now + 0.05);
   }
 
+  playStartupChord(): void {
+    const ctx = this.ensureContext();
+    const vol = this.gain();
+    if (!ctx || vol <= 0.01) return;
+    const now = ctx.currentTime;
+    [130.81, 196.0, 261.63, 329.63, 523.25].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.type = i < 2 ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.06);
+      g.gain.setValueAtTime(0.001, now + i * 0.06);
+      g.gain.linearRampToValueAtTime(0.09 * vol, now + i * 0.06 + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.06 + 1.15);
+      osc.start(now + i * 0.06);
+      osc.stop(now + i * 0.06 + 1.2);
+    });
+  }
+
   startAmbientPulse(): void {
     if (this.musicTimer !== null) return;
     const notes = [110, 130.81, 146.83, 164.81, 146.83, 130.81];

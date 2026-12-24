@@ -4,6 +4,7 @@
 import './styles/main.css';
 import { soundEngine } from './audio/SoundEngine';
 import { backend } from './backend/GameBackend';
+import { nativeBridge } from './native/NativeBridge';
 import type { MatchSummaryPayload3D, ThreeAREngine } from './three/ThreeAREngine';
 import type { MatchLaunchConfig, MatchRecord } from './types/game';
 import {
@@ -20,7 +21,9 @@ import {
   renderLobbyScreen,
   renderNotificationsScreen,
   renderPlayModeScreen,
+  renderResetPasswordScreen,
   renderResultsScreen,
+  renderSplashScreen,
   type AppActions,
 } from './ui/LobbyAndPlayScreens';
 import {
@@ -32,11 +35,13 @@ import {
 } from './ui/SocialStandingSettingsScreens';
 
 const appRoot = document.getElementById('app')!;
-let currentScreen: ScreenId = 'auth';
+let currentScreen: ScreenId = 'splash';
 let activeEngine: ThreeAREngine | null = null;
 let activeCleanup: (() => void) | null = null;
 let lastSummary: MatchSummaryPayload3D | null = null;
 let lastSaved: MatchRecord | null = null;
+let pendingRoomJoinCode = '';
+let sessionReady = false;
 
 function cleanupActiveViews(): void {
   if (activeEngine) {
@@ -92,22 +97,43 @@ const actions: AppActions = {
   },
 };
 
+function proceedAfterSplash(): void {
+  if (backend.isPasswordRecoveryActive) {
+    currentScreen = 'reset_password';
+  } else if (backend.getProfile()) {
+    currentScreen = pendingRoomJoinCode ? 'play' : 'lobby';
+  } else {
+    currentScreen = 'auth';
+  }
+  renderCurrent();
+}
+
 function renderCurrent(): void {
   cleanupActiveViews();
-  if (currentScreen !== 'auth' && !backend.getProfile()) {
+
+  if (currentScreen !== 'splash' && currentScreen !== 'auth' && currentScreen !== 'reset_password' && !backend.getProfile()) {
     currentScreen = 'auth';
   }
 
   switch (currentScreen) {
+    case 'splash':
+      activeCleanup = renderSplashScreen(appRoot, () => proceedAfterSplash());
+      break;
     case 'auth':
       renderAuthScreen(appRoot, actions);
+      break;
+    case 'reset_password':
+      renderResetPasswordScreen(appRoot, actions);
       break;
     case 'lobby':
       activeCleanup = renderLobbyScreen(appRoot, actions);
       break;
-    case 'play':
-      renderPlayModeScreen(appRoot, actions);
+    case 'play': {
+      const code = pendingRoomJoinCode;
+      pendingRoomJoinCode = '';
+      renderPlayModeScreen(appRoot, actions, code);
       break;
+    }
     case 'army':
       activeCleanup = renderArmyScreen(appRoot, actions);
       break;
@@ -157,14 +183,57 @@ function renderCurrent(): void {
 async function bootstrap(): Promise<void> {
   const settings = backend.getSettings();
   soundEngine.configure(settings.masterVolume, settings.sfxVolume, settings.musicVolume);
-  const restored = await backend.restoreSession();
-  currentScreen = restored ? 'lobby' : 'auth';
+  nativeBridge.setOrientationMode(settings.orientationMode || 'auto_rotate');
+
+  // Parse ?join=ROOMCODE or ?type=recovery from web URL
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const joinParam = params.get('join');
+    if (joinParam && joinParam.trim().length >= 4) {
+      pendingRoomJoinCode = joinParam.trim().toUpperCase();
+    }
+    if (
+      params.get('type') === 'recovery' ||
+      window.location.hash.includes('type=recovery') ||
+      params.get('error_description')
+    ) {
+      await backend.handleOAuthCallbackUrl(window.location.href);
+    }
+  } catch {
+    // ignore URL parse errors
+  }
+
+  // Listen for Android WhatsApp / deep-link room invitations
+  nativeBridge.onRoomInvite((roomCode) => {
+    pendingRoomJoinCode = roomCode.trim().toUpperCase();
+    showToast(`Room Invite received: ${pendingRoomJoinCode}`);
+    if (backend.getProfile()) {
+      currentScreen = 'play';
+      renderCurrent();
+    }
+  });
+
+  // Render AAA Startup Splash Screen immediately while restoring session in background
+  currentScreen = backend.isPasswordRecoveryActive ? 'reset_password' : 'splash';
   renderCurrent();
 
+  await backend.restoreSession();
+  sessionReady = true;
+
+  if (backend.isPasswordRecoveryActive && currentScreen !== 'reset_password') {
+    currentScreen = 'reset_password';
+    renderCurrent();
+  }
+
   backend.subscribe(() => {
-    if (currentScreen === 'auth' && backend.getProfile()) {
+    if (backend.isPasswordRecoveryActive && currentScreen !== 'reset_password') {
+      currentScreen = 'reset_password';
+      renderCurrent();
+      return;
+    }
+    if (sessionReady && currentScreen === 'auth' && backend.getProfile()) {
       showToast('Signed in successfully!');
-      currentScreen = 'lobby';
+      currentScreen = pendingRoomJoinCode ? 'play' : 'lobby';
       renderCurrent();
     }
   });

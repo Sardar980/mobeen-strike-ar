@@ -1,12 +1,12 @@
 // Mobeen Strike AR — Auth, Animated 3D Military Lobby, Play Mode Hub, Notifications, Compatibility & Results
 // Created & Developed by Sardar Mobeen
 
+import { soundEngine } from '../audio/SoundEngine';
 import { backend } from '../backend/GameBackend';
 import { multiplayerSync } from '../backend/MultiplayerSync';
 import {
   ARMOR_SKINS,
   BOSS_DEFINITIONS,
-  CREATOR_BRANDING,
   MISSIONS,
 } from '../data/catalog';
 import { nativeBridge } from '../native/NativeBridge';
@@ -31,40 +31,129 @@ export interface AppActions {
 }
 
 // ============================================================================
+// 0. AAA CINEMATIC STARTUP / SPLASH / LOADING SCREEN
+// ============================================================================
+export function renderSplashScreen(root: HTMLElement, onEnter: () => void): () => void {
+  root.innerHTML = `
+    <div class="aaa-splash-root">
+      <canvas id="splash-3d-canvas" style="position:absolute;inset:0;width:100%;height:100%;z-index:0;opacity:0.62;"></canvas>
+      <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 35%, rgba(0,240,255,0.08) 0%, rgba(4,8,20,0.88) 78%);z-index:1;pointer-events:none;"></div>
+
+      <div style="position:relative;z-index:2;width:100%;max-width:440px;display:flex;flex-direction:column;align-items:center;gap:14px;">
+        <div class="aaa-subtitle" style="opacity:0.95;">TACTICAL COMBAT &bull; NEXT GENERATION</div>
+
+        <div style="padding:14px 20px;border-radius:18px;border:1px solid rgba(250,204,21,0.34);background:linear-gradient(160deg,rgba(10,18,38,0.86),rgba(6,11,24,0.92));box-shadow:0 0 42px rgba(0,240,255,0.16), inset 0 0 24px rgba(250,204,21,0.08);width:100%;">
+          <div style="width:58px;height:58px;margin:0 auto 10px;border-radius:16px;border:1.5px solid #facc15;background:radial-gradient(circle,#1e293b 0%,#060b18 85%);display:flex;align-items:center;justify-content:center;font-size:28px;box-shadow:0 0 22px rgba(250,204,21,0.35);">
+            &#9889;
+          </div>
+          <h1 class="aaa-title" style="margin:0;">MOBEEN STRIKE AR</h1>
+          <div class="aaa-tagline" style="margin-top:8px;">Immersive 3D Combat. Real-World AR. Ultimate Multiplayer.</div>
+        </div>
+
+        <div style="width:100%;margin-top:4px;">
+          <div class="bar-track" style="height:6px;background:rgba(15,23,42,0.85);border:1px solid rgba(250,204,21,0.28);">
+            <div id="splash-progress" class="bar-fill bar-fill-gold" style="width:18%;transition:width 0.35s ease;"></div>
+          </div>
+          <div id="splash-status" style="font-size:10px;letter-spacing:1.6px;color:#94a3b8;margin-top:6px;text-transform:uppercase;">
+            INITIALIZING 3D AR ENGINE &amp; TACTICAL SYSTEMS...
+          </div>
+        </div>
+
+        <button id="btn-enter-battlefield" class="btn btn-gold btn-block" style="min-height:52px;font-size:15px;letter-spacing:2.2px;box-shadow:0 0 28px rgba(250,204,21,0.38);">
+          ENTER THE BATTLEFIELD
+        </button>
+
+        <div style="margin-top:10px;display:flex;flex-direction:column;align-items:center;gap:4px;">
+          <div class="aaa-credit-gold" style="font-size:11px;letter-spacing:2px;">CREATED &amp; DESIGNED BY</div>
+          <div class="aaa-credit-gold" style="font-size:13px;letter-spacing:2.8px;">SARDAR MOBEEN</div>
+          <div class="aaa-studio-sub" style="margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const canvas = root.querySelector('#splash-3d-canvas') as HTMLCanvasElement | null;
+  let lobbyScene: ThreeLobbyScene | null = null;
+  if (canvas) {
+    try {
+      lobbyScene = new ThreeLobbyScene(canvas, {
+        characterId: 'vanguard_ops',
+        armorColor: '#00f0ff',
+        weaponId: 'vanguard_plasma',
+        graphics: backend.getSettings().graphics === 'ultra' ? 'high' : backend.getSettings().graphics,
+      });
+    } catch {
+      // Headless / WebGL fallback handled gracefully
+    }
+  }
+
+  let entered = false;
+  const proceed = () => {
+    if (entered) return;
+    entered = true;
+    soundEngine.playStartupChord();
+    onEnter();
+  };
+
+  const prog = root.querySelector('#splash-progress') as HTMLElement | null;
+  const stat = root.querySelector('#splash-status') as HTMLElement | null;
+  const t1 = window.setTimeout(() => {
+    if (prog) prog.style.width = '64%';
+    if (stat) stat.textContent = 'CALIBRATING AR SENSORS & MULTIPLAYER SYNC...';
+  }, 420);
+  const t2 = window.setTimeout(() => {
+    if (prog) prog.style.width = '100%';
+    if (stat) stat.textContent = 'SYSTEMS ONLINE — READY TO DEPLOY';
+  }, 1050);
+
+  root.querySelector('#btn-enter-battlefield')?.addEventListener('click', proceed);
+
+  return () => {
+    window.clearTimeout(t1);
+    window.clearTimeout(t2);
+    lobbyScene?.dispose();
+  };
+}
+
+// ============================================================================
 // 1. AUTHENTICATION SCREEN (Google/Gmail, Email/Password, Reset, Offline Guest)
 // ============================================================================
 export function renderAuthScreen(root: HTMLElement, actions: AppActions): void {
   let tab: 'login' | 'signup' | 'forgot' = 'login';
+  let resetCooldownMsg = '';
 
   const draw = () => {
     root.innerHTML = `
       <div class="screen">
         <div class="scroll-body" style="padding-bottom:24px;">
-          <div class="hero-card" style="text-align:center;">
-            <div style="font-size:38px;margin-bottom:4px;">⚡🛸🎯</div>
-            <h1 style="margin:0;font-size:24px;letter-spacing:1.4px;color:#00f0ff;">MOBEEN STRIKE AR</h1>
-            <div style="font-size:12px;color:#cbd5e1;margin-top:4px;">3D Augmented Reality Military Laser-Tag Arena</div>
+          <div class="hero-card" style="text-align:center;border-color:rgba(250,204,21,0.34);">
+            <div class="aaa-subtitle" style="font-size:10px;margin-bottom:4px;">TACTICAL COMBAT &bull; NEXT GENERATION</div>
+            <h1 class="aaa-title" style="margin:0;font-size:26px;">MOBEEN STRIKE AR</h1>
+            <div class="aaa-tagline" style="margin-top:4px;font-size:11px;">Immersive 3D Combat. Real-World AR. Ultimate Multiplayer.</div>
             <div style="margin-top:8px;">
               <span class="pill pill-emerald">☁️ Cloud Auth Live (Google + Email)</span>
             </div>
-            <div class="brand-footer" style="padding-bottom:0;margin-top:6px;">${CREATOR_BRANDING}</div>
+            <div style="margin-top:8px;">
+              <div class="aaa-credit-gold" style="font-size:10px;letter-spacing:1.8px;">CREATED &amp; DESIGNED BY SARDAR MOBEEN</div>
+              <div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
+            </div>
           </div>
 
           <div class="card card-neon">
             <button id="btn-google" class="btn btn-google btn-block" style="margin-bottom:10px;">
-              <span>🔵</span> Continue with Google / Gmail
+              Continue with Google / Gmail
             </button>
             <button id="btn-guest" class="btn btn-emerald btn-block" style="margin-bottom:12px;">
-              <span>🕶️</span> Play Offline Guest Mode (Zero Internet Needed)
+              🕶️ Play Offline Guest Mode (Zero Internet Needed)
             </button>
             <div style="font-size:11px;color:#94a3b8;text-align:center;margin-bottom:12px;">
-              Offline Guest progress (Coins, XP, Viper/Gaper/Onyx unlocks & Missions) automatically merges when you link Google or Email later.
+              Offline Guest progress (Coins, XP, Viper/Gaper/Onyx unlocks &amp; Missions) safely merges once when you link Google or Email later.
             </div>
 
             <div class="tabs">
               <button class="tab ${tab === 'login' ? 'active' : ''}" data-at="login">Email Login</button>
               <button class="tab ${tab === 'signup' ? 'active' : ''}" data-at="signup">Create Account</button>
-              <button class="tab ${tab === 'forgot' ? 'active' : ''}" data-at="forgot">Password Reset</button>
+              <button class="tab ${tab === 'forgot' ? 'active' : ''}" data-at="forgot">Forgot Password</button>
             </div>
 
             ${
@@ -72,24 +161,32 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions): void {
                 ? `<form id="form-login">
                     <div class="field"><label>Email</label><input class="input" type="email" id="l-email" required placeholder="commander@gmail.com" /></div>
                     <div class="field"><label>Password</label><input class="input" type="password" id="l-pass" required placeholder="••••••••" /></div>
-                    <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+                    <button type="submit" class="btn btn-primary btn-block">ENTER THE BATTLEFIELD</button>
+                    <div style="text-align:right;margin-top:8px;">
+                      <button type="button" id="btn-go-forgot" class="btn btn-sm btn-ghost" style="min-height:28px;font-size:11px;">Forgot Password?</button>
+                    </div>
                   </form>`
                 : tab === 'signup'
                 ? `<form id="form-signup">
-                    <div class="field"><label>Callsign / Username</label><input class="input" id="s-user" required minlength="3" maxlength="20" placeholder="SardarMobeen" /></div>
+                    <div class="field"><label>Callsign / Username (3-20 chars)</label><input class="input" id="s-user" required minlength="3" maxlength="20" placeholder="SardarMobeen" /></div>
                     <div class="field"><label>Email</label><input class="input" type="email" id="s-email" required placeholder="commander@gmail.com" /></div>
                     <div class="field"><label>Password (6+ chars)</label><input class="input" type="password" id="s-pass" required minlength="6" placeholder="••••••••" /></div>
+                    <div class="field"><label>Confirm Password</label><input class="input" type="password" id="s-pass2" required minlength="6" placeholder="Re-enter password" /></div>
                     <button type="submit" class="btn btn-primary btn-block">Create Permanent Account</button>
                   </form>`
                 : `<form id="form-forgot">
+                    <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">
+                      Enter your registered email to receive an official Supabase password-reset link. Opening the link opens the secure Password Reset screen inside the app or web portal.
+                    </div>
                     <div class="field"><label>Registered Email</label><input class="input" type="email" id="f-email" required placeholder="commander@gmail.com" /></div>
-                    <button type="submit" class="btn btn-gold btn-block">Send Reset Email</button>
+                    ${resetCooldownMsg ? `<div style="font-size:11px;color:#facc15;margin-bottom:8px;">${esc(resetCooldownMsg)}</div>` : ''}
+                    <button type="submit" class="btn btn-gold btn-block">Send Password Reset Email</button>
                   </form>`
             }
           </div>
 
           <div class="card">
-            <div class="card-title">🛡️ Safe Play & Privacy</div>
+            <div class="card-title">🛡️ Safe Play &amp; Privacy</div>
             <div style="font-size:12px;color:#94a3b8;line-height:1.5;">
               Stand comfortably in a clear room. Your rear camera feed remains 100% on-device for 3D AR gameplay and is never recorded or uploaded.
             </div>
@@ -101,6 +198,7 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions): void {
     root.querySelectorAll<HTMLElement>('[data-at]').forEach((b) => {
       b.addEventListener('click', () => { tab = b.getAttribute('data-at') as typeof tab; draw(); });
     });
+    root.querySelector('#btn-go-forgot')?.addEventListener('click', () => { tab = 'forgot'; draw(); });
 
     root.querySelector('#btn-google')?.addEventListener('click', async () => {
       const res = await backend.signInWithGoogle();
@@ -125,9 +223,15 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions): void {
 
     root.querySelector('#form-signup')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const p1 = (root.querySelector('#s-pass') as HTMLInputElement).value;
+      const p2 = (root.querySelector('#s-pass2') as HTMLInputElement).value;
+      if (p1 !== p2) {
+        showToast('Passwords do not match. Please confirm your password.');
+        return;
+      }
       const res = await backend.signUpEmail(
         (root.querySelector('#s-email') as HTMLInputElement).value,
-        (root.querySelector('#s-pass') as HTMLInputElement).value,
+        p1,
         (root.querySelector('#s-user') as HTMLInputElement).value
       );
       showToast(res.ok ? res.message || 'Account created!' : res.error || 'Sign up failed');
@@ -137,7 +241,103 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions): void {
     root.querySelector('#form-forgot')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const res = await backend.resetPassword((root.querySelector('#f-email') as HTMLInputElement).value);
-      showToast(res.ok ? res.message || 'Reset email sent!' : res.error || 'Reset failed');
+      if (res.ok) {
+        resetCooldownMsg = 'Reset link sent! You can resend again after 60 seconds if needed.';
+        showToast(res.message || 'Reset email sent!');
+      } else {
+        resetCooldownMsg = res.error || 'Could not send reset email.';
+        showToast(res.error || 'Reset failed');
+      }
+      draw();
+    });
+  };
+  draw();
+}
+
+// ============================================================================
+// 1B. DEDICATED PASSWORD RESET RECOVERY SCREEN (Deep-Link / Web Recovery Token)
+// ============================================================================
+export function renderResetPasswordScreen(root: HTMLElement, actions: AppActions): void {
+  let doneMessage = '';
+  let resendStatus = '';
+
+  const draw = () => {
+    const recErr = backend.recoveryError;
+    root.innerHTML = `
+      <div class="screen">
+        <div class="scroll-body" style="padding-bottom:24px;">
+          <div class="hero-card" style="text-align:center;border-color:rgba(250,204,21,0.4);">
+            <div class="aaa-subtitle" style="font-size:10px;">ACCOUNT SECURITY &bull; RECOVERY</div>
+            <h2 class="aaa-title" style="margin:4px 0;font-size:22px;">RESET PASSWORD</h2>
+            <div class="aaa-studio-sub" style="font-size:9px;">MOBEEN STRIKE AR &bull; SUPABASE AUTH</div>
+          </div>
+
+          ${
+            doneMessage
+              ? `<div class="card card-neon" style="text-align:center;">
+                  <div style="font-size:32px;margin-bottom:6px;">✅</div>
+                  <div style="font-weight:900;color:#10b981;font-size:16px;margin-bottom:6px;">Password Updated!</div>
+                  <div style="font-size:12px;color:#cbd5e1;margin-bottom:14px;">${esc(doneMessage)}</div>
+                  <button id="btn-back-login" class="btn btn-primary btn-block">Return to Login</button>
+                </div>`
+              : recErr
+              ? `<div class="card" style="border-color:#ff2e63;">
+                  <div class="card-title" style="color:#ff2e63;">⚠️ Expired or Invalid Reset Link</div>
+                  <div style="font-size:12px;color:#e2e8f0;margin-bottom:12px;">${esc(recErr)}</div>
+                  <form id="form-resend-rec">
+                    <div class="field"><label>Request a Fresh Reset Link</label><input class="input" type="email" id="rr-email" required placeholder="commander@gmail.com" /></div>
+                    ${resendStatus ? `<div style="font-size:11px;color:#facc15;margin-bottom:8px;">${esc(resendStatus)}</div>` : ''}
+                    <button type="submit" class="btn btn-gold btn-block" style="margin-bottom:8px;">Resend Reset Email</button>
+                  </form>
+                  <button id="btn-back-login" class="btn btn-ghost btn-block btn-sm">Back to Login</button>
+                </div>`
+              : `<div class="card card-neon">
+                  <div class="card-title">🔐 Set Your New Password</div>
+                  <div style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">
+                    Your recovery session has been verified. Choose a new strong password (at least 6 characters).
+                  </div>
+                  <form id="form-new-pass">
+                    <div class="field"><label>New Password</label><input class="input" type="password" id="np-1" required minlength="6" placeholder="••••••••" /></div>
+                    <div class="field"><label>Confirm New Password</label><input class="input" type="password" id="np-2" required minlength="6" placeholder="Re-enter new password" /></div>
+                    <button type="submit" class="btn btn-primary btn-block" style="margin-bottom:8px;">Save New Password</button>
+                  </form>
+                  <button id="btn-back-login" class="btn btn-ghost btn-block btn-sm">Cancel &amp; Return to Login</button>
+                </div>`
+          }
+          ${renderBrandFooter()}
+        </div>
+      </div>
+    `;
+
+    root.querySelector('#btn-back-login')?.addEventListener('click', () => {
+      backend.clearPasswordRecovery();
+      actions.navigate('auth');
+    });
+
+    root.querySelector('#form-resend-rec')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await backend.resetPassword((root.querySelector('#rr-email') as HTMLInputElement).value);
+      resendStatus = res.ok ? (res.message || 'New reset email sent!') : (res.error || 'Could not resend.');
+      showToast(resendStatus);
+      draw();
+    });
+
+    root.querySelector('#form-new-pass')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const p1 = (root.querySelector('#np-1') as HTMLInputElement).value;
+      const p2 = (root.querySelector('#np-2') as HTMLInputElement).value;
+      if (p1 !== p2) {
+        showToast('Passwords do not match.');
+        return;
+      }
+      const res = await backend.updatePassword(p1);
+      if (res.ok) {
+        doneMessage = 'Your password has been saved securely to Supabase. You can now sign in with your new password.';
+        showToast('Password updated successfully!');
+        draw();
+      } else {
+        showToast(res.error || 'Failed to update password. Request a fresh link.');
+      }
     });
   };
   draw();
@@ -189,12 +389,15 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
           </div>
         </div>
 
-        <!-- XP & Status Strip -->
-        <div style="padding:6px 12px;pointer-events:auto;background:linear-gradient(180deg,rgba(5,10,24,0.75),transparent);">
+        <!-- XP & AAA Studio Branding Strip -->
+        <div style="padding:6px 12px;pointer-events:auto;background:linear-gradient(180deg,rgba(5,10,24,0.82),transparent);">
           <div class="bar-track" style="height:5px;margin-bottom:4px;"><div class="bar-fill" style="width:${xpPct}%"></div></div>
           <div class="row-between" style="font-size:10px;color:#cbd5e1;">
-            <span>XP ${prof.xp}/${nextLevelXp} • Season Pass Tier ${prof.battle_pass_tier}/15</span>
-            <span style="color:#00f0ff;font-weight:700;">${CREATOR_BRANDING}</span>
+            <span>XP ${prof.xp}/${nextLevelXp} &bull; Pass T${prof.battle_pass_tier}/15</span>
+            <span class="aaa-credit-gold" style="font-size:9px;letter-spacing:1.2px;">MOBEEN STRIKE AR</span>
+          </div>
+          <div style="text-align:right;font-size:8px;letter-spacing:1.1px;color:#94a3b8;margin-top:1px;">
+            CREATED &amp; DESIGNED BY SARDAR MOBEEN &bull; A MOBEEN DIGITAL STUDIOS PRODUCTION
           </div>
         </div>
 
@@ -231,7 +434,7 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
         <div style="padding:0 12px 74px;pointer-events:auto;">
           <div class="row" style="gap:10px;margin-bottom:6px;">
             <button id="btn-instant-solo" class="btn btn-emerald" style="flex:1;min-height:50px;">📷 SOLO 3D AR</button>
-            <button class="btn btn-primary" data-nav="play" style="flex:1.35;min-height:50px;font-size:15px;">⚡ PLAY MODES</button>
+            <button class="btn btn-primary" data-nav="play" style="flex:1.35;min-height:50px;font-size:15px;">⚡ ENTER PLAY</button>
           </div>
           <div class="grid-3">
             <button class="btn btn-sm btn-ghost" data-nav="army">🔫 Army</button>
@@ -254,7 +457,7 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
       characterId: prof.character_id,
       armorColor: armorSkin.color,
       weaponId: loadout.primary,
-      graphics: settings.graphics,
+      graphics: settings.graphics === 'ultra' ? 'high' : settings.graphics,
     });
   } catch {
     // WebGL fallback handled gracefully
@@ -274,17 +477,33 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
 }
 
 // ============================================================================
-// 3. PLAY — COMPLETE GAME MODE SELECTION (SOLO, FFA, TEAMS, SURVIVAL, BOSS HUNT, RANKED, ETC.)
+// 3. PLAY — COMPLETE GAME MODE SELECTION (SOLO, SPECIAL OPS, FFA, TEAMS 1v1-12v12, WHATSAPP INVITE & HOST APPROVAL)
 // ============================================================================
-export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): void {
-  let tab: 'solo' | 'ffa' | 'teams' | 'missions' = 'solo';
+export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, prefillJoinCode = ''): void {
+  let tab: 'solo' | 'ffa' | 'teams' | 'missions' = prefillJoinCode ? 'ffa' : 'solo';
   let lanRooms: Array<{ serviceName: string; ip: string; port: number }> = [];
   let countdown: number | null = null;
+  let joinCodeDraft = prefillJoinCode.toUpperCase();
 
   const unsubLan = nativeBridge.onLanRooms((rooms) => {
     lanRooms = rooms;
     draw();
   });
+
+  const maxPlayersForMode = (mode: GameModeId): number => {
+    switch (mode) {
+      case '1v1': return 2;
+      case '2v2': return 4;
+      case '3v3': return 6;
+      case '4v4': case 'squad_missions': case 'coop_boss_raid': return 8;
+      case '5v5': return 10;
+      case '6v6': return 12;
+      case '8v8': return 16;
+      case '10v10': return 20;
+      case '12v12': return 24;
+      default: return 8;
+    }
+  };
 
   const draw = () => {
     const room = multiplayerSync.getRoom();
@@ -297,6 +516,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): vo
       const isHost = room.host_id === prof.id || room.transport === 'local_bots';
       const chat = multiplayerSync.getChat();
       const friends = state.friends.filter((f) => f.status === 'accepted');
+      const pending = room.pending_requests || [];
 
       root.innerHTML = `
         <div class="screen">
@@ -306,15 +526,20 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): vo
               <div class="row-between">
                 <div>
                   <div style="font-weight:900;font-size:16px;color:#00f0ff;">${esc(room.room_name)}</div>
-                  <div style="font-size:11px;color:#cbd5e1;">Mode: <b>${esc(room.game_mode.toUpperCase())}</b> • ${esc(room.transport.replace(/_/g, ' '))}</div>
+                  <div style="font-size:11px;color:#cbd5e1;">Mode: <b>${esc(room.game_mode.toUpperCase())}</b> &bull; ${esc(room.transport.replace(/_/g, ' '))}${room.require_host_approval ? ' &bull; Host Approval ON' : ''}</div>
                 </div>
                 <div style="text-align:right;">
                   <div class="pill pill-gold">CODE: ${esc(room.room_code)}</div>
-                  <div style="font-size:10px;color:#34d399;margin-top:4px;">Ping ${multiplayerSync.getPingMs()}ms • ${esc(multiplayerSync.getConnectionState())}</div>
+                  <div style="font-size:10px;color:#34d399;margin-top:4px;">Ping ${multiplayerSync.getPingMs()}ms &bull; ${esc(multiplayerSync.getConnectionState())}</div>
                 </div>
               </div>
               ${room.lan_ip ? `<div style="margin-top:8px;font-size:12px;color:#facc15;">📶 Wi-Fi/Hotspot IP: <b>${esc(room.lan_ip)}:${room.lan_port}</b></div>` : ''}
+              ${room.expires_at ? `<div style="margin-top:4px;font-size:10px;color:#94a3b8;">Room active until ${new Date(room.expires_at).toLocaleTimeString()} &bull; Host transfer enabled on leave</div>` : ''}
               <div class="row wrap" style="margin-top:10px;">
+                <button id="btn-share-wa" class="btn btn-sm btn-emerald">📲 Share via WhatsApp</button>
+                <button id="btn-share-link" class="btn btn-sm btn-primary">🔗 Copy / Share Invite</button>
+              </div>
+              <div class="row wrap" style="margin-top:8px;">
                 <button id="btn-ready" class="btn btn-sm ${me?.is_ready ? 'btn-emerald' : 'btn-gold'}">${me?.is_ready ? '✓ READY' : 'Mark Ready'}</button>
                 <button class="btn btn-sm btn-ghost" data-team="alpha">Team Alpha</button>
                 <button class="btn btn-sm btn-ghost" data-team="omega">Team Omega</button>
@@ -322,6 +547,34 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): vo
                 <button id="btn-leave-room" class="btn btn-sm btn-danger">Leave</button>
               </div>
             </div>
+
+            ${
+              isHost && room.transport === 'supabase_realtime' && (room.require_host_approval || pending.length > 0)
+                ? `<div class="card" style="border-color:#facc15;">
+                    <div class="card-title">
+                      <span>🛡️ Host Join Requests (${pending.length})</span>
+                      <button id="btn-refresh-req" class="btn btn-sm btn-ghost">↻ Refresh</button>
+                    </div>
+                    ${
+                      pending.length > 0
+                        ? pending
+                            .map(
+                              (req) => `
+                            <div class="row-between" style="padding:6px 0;border-bottom:1px solid rgba(148,163,184,0.12);">
+                              <div><b>${esc(req.requester_name)}</b> <span style="font-size:10px;color:#94a3b8;">wants to join</span></div>
+                              <div class="row">
+                                <button class="btn btn-sm btn-emerald" data-req-ok="${req.id}">Accept</button>
+                                <button class="btn btn-sm btn-danger" data-req-no="${req.id}">Reject</button>
+                              </div>
+                            </div>
+                          `
+                            )
+                            .join('')
+                        : `<div style="font-size:11px;color:#94a3b8;">No pending join requests. Tap Refresh when a friend opens your WhatsApp invite.</div>`
+                    }
+                  </div>`
+                : ''
+            }
 
             <div class="card">
               <div class="card-title">Connected Players (${room.participants.length} / ${room.max_players})</div>
@@ -342,7 +595,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): vo
 
             ${
               friends.length > 0
-                ? `<div class="card"><div class="card-title">Invite Friends</div><div class="row wrap">${friends
+                ? `<div class="card"><div class="card-title">Invite In-Game Friends</div><div class="row wrap">${friends
                     .map((f) => `<button class="btn btn-sm btn-ghost" data-inv="${f.user_id}">➕ ${esc(f.username)}</button>`)
                     .join('')}</div></div>`
                 : ''
@@ -370,6 +623,37 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): vo
       `;
 
       bindCommonNav(root, (s) => { unsubLan(); actions.navigate(s); });
+      root.querySelector('#btn-share-wa')?.addEventListener('click', () => {
+        const msg = multiplayerSync.buildWhatsAppInviteMessage();
+        nativeBridge.shareInvite(msg, true);
+        showToast('Opening WhatsApp invite composer...');
+      });
+      root.querySelector('#btn-share-link')?.addEventListener('click', async () => {
+        const msg = multiplayerSync.buildWhatsAppInviteMessage();
+        if (navigator.clipboard?.writeText) {
+          try { await navigator.clipboard.writeText(msg); } catch { /* ignore */ }
+        }
+        nativeBridge.shareInvite(msg, false);
+        showToast(`Invite copied for Room ${room.room_code}!`);
+      });
+      root.querySelector('#btn-refresh-req')?.addEventListener('click', async () => {
+        await multiplayerSync.refreshPendingJoinRequests();
+        draw();
+      });
+      root.querySelectorAll<HTMLElement>('[data-req-ok]').forEach((b) =>
+        b.addEventListener('click', async () => {
+          const r = await multiplayerSync.respondJoinRequest(Number(b.getAttribute('data-req-ok')), true);
+          showToast(r.ok ? 'Player approved & added to room!' : r.error || 'Error');
+          draw();
+        })
+      );
+      root.querySelectorAll<HTMLElement>('[data-req-no]').forEach((b) =>
+        b.addEventListener('click', async () => {
+          const r = await multiplayerSync.respondJoinRequest(Number(b.getAttribute('data-req-no')), false);
+          showToast(r.ok ? 'Join request rejected.' : r.error || 'Error');
+          draw();
+        })
+      );
       root.querySelector('#btn-ready')?.addEventListener('click', () => { multiplayerSync.toggleReady(); draw(); });
       root.querySelectorAll<HTMLElement>('[data-team]').forEach((b) => b.addEventListener('click', () => { multiplayerSync.switchTeam(b.getAttribute('data-team') as 'alpha' | 'omega' | 'spectator'); draw(); }));
       root.querySelectorAll<HTMLElement>('[data-inv]').forEach((b) => b.addEventListener('click', async () => { const r = await backend.sendRoomInvite(room.id, b.getAttribute('data-inv') || ''); showToast(r.ok ? 'Invite sent!' : r.error || 'Error'); }));
@@ -404,41 +688,81 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): vo
         ${renderTopBar('Select Combat Mode')}
         <div class="scroll-body">
           <div class="tabs">
-            <button class="tab ${tab === 'solo' ? 'active' : ''}" data-pt="solo">SOLO AR</button>
-            <button class="tab ${tab === 'ffa' ? 'active' : ''}" data-pt="ffa">FREE FOR ALL</button>
-            <button class="tab ${tab === 'teams' ? 'active' : ''}" data-pt="teams">TEAMS</button>
-            <button class="tab ${tab === 'missions' ? 'active' : ''}" data-pt="missions">MISSIONS & EVENTS</button>
+            <button class="tab ${tab === 'solo' ? 'active' : ''}" data-pt="solo">SOLO &amp; OPS</button>
+            <button class="tab ${tab === 'ffa' ? 'active' : ''}" data-pt="ffa">FFA / JOIN CODE</button>
+            <button class="tab ${tab === 'teams' ? 'active' : ''}" data-pt="teams">TEAMS (1v1–12v12)</button>
+            <button class="tab ${tab === 'missions' ? 'active' : ''}" data-pt="missions">CAMPAIGN</button>
           </div>
 
           ${
             tab === 'solo'
               ? `
               <div class="hero-card">
-                <div class="row-between"><span class="pill pill-emerald">📷 Real Camera 3D AR</span><span class="pill pill-gold">Offline & Online</span></div>
+                <div class="row-between"><span class="pill pill-emerald">📷 Real Camera 3D AR</span><span class="pill pill-gold">Auto-Landscape Ready</span></div>
                 <h3 style="margin:8px 0 4px;">SOLO 3D AR OPERATION</h3>
                 <div style="font-size:12px;color:#cbd5e1;margin-bottom:12px;">
-                  Activate your rear phone camera immediately. Battle realistic 3D Scout, Striker, Heavy Shield, EMP, Stealth & Boss drones right inside your real room.
+                  Activate your rear phone camera immediately. Battle realistic 3D Scout, Striker, Heavy Shield, EMP, Stealth &amp; Boss drones right inside your real room.
                 </div>
                 <button id="btn-solo-go" class="btn btn-primary btn-block">⚡ LAUNCH SOLO 3D AR</button>
               </div>
 
               <div class="grid-2" style="margin-bottom:12px;">
-                <button class="mode-tile" id="btn-survival-go">
+                <button class="mode-tile" data-quick-mode="drone_survival" data-quick-title="3D DRONE SURVIVAL">
                   <span class="mode-tile-icon">🛸</span>
                   <span class="mode-tile-title">Drone Survival</span>
-                  <span class="mode-tile-sub">Endless 3D waves + Boss every 4th</span>
+                  <span class="mode-tile-sub">Endless waves + Boss every 4th</span>
                 </button>
-                <button class="mode-tile" id="btn-training-go">
+                <button class="mode-tile" data-quick-mode="training_ground" data-quick-title="3D AR TRAINING GROUND">
                   <span class="mode-tile-icon">🎯</span>
                   <span class="mode-tile-title">Training Ground</span>
-                  <span class="mode-tile-sub">3D targets, bots & AR calibration</span>
+                  <span class="mode-tile-sub">3D targets, bots &amp; AR calibration</span>
                 </button>
-                <button class="mode-tile" id="btn-daily-go">
+                <button class="mode-tile" data-quick-mode="capture_core" data-quick-title="CAPTURE THE CORE">
+                  <span class="mode-tile-icon">💠</span>
+                  <span class="mode-tile-title">Capture the Core</span>
+                  <span class="mode-tile-sub">Secure 3 energy cores under fire</span>
+                </button>
+                <button class="mode-tile" data-quick-mode="domination" data-quick-title="SECTOR DOMINATION">
+                  <span class="mode-tile-icon">🚩</span>
+                  <span class="mode-tile-title">Domination</span>
+                  <span class="mode-tile-sub">Hold 3D AR zones to 100% control</span>
+                </button>
+                <button class="mode-tile" data-quick-mode="extraction" data-quick-title="TACTICAL EXTRACTION">
+                  <span class="mode-tile-icon">🚁</span>
+                  <span class="mode-tile-title">Extraction</span>
+                  <span class="mode-tile-sub">Survive beacon countdown &amp; extract</span>
+                </button>
+                <button class="mode-tile" data-quick-mode="cyber_war" data-quick-title="CYBER WAR">
+                  <span class="mode-tile-icon">⚡</span>
+                  <span class="mode-tile-title">Cyber War</span>
+                  <span class="mode-tile-sub">EMP &amp; Stealth drone tactical warfare</span>
+                </button>
+                <button class="mode-tile" data-quick-mode="alien_invasion" data-quick-title="ALIEN MACHINE INVASION">
+                  <span class="mode-tile-icon">👾</span>
+                  <span class="mode-tile-title">Alien Machine Invasion</span>
+                  <span class="mode-tile-sub">Swarm assault + Leviathan core</span>
+                </button>
+                <button class="mode-tile" data-quick-mode="mech_battles" data-quick-title="HEAVY MECH BATTLES">
+                  <span class="mode-tile-icon">🤖</span>
+                  <span class="mode-tile-title">Mech Battles</span>
+                  <span class="mode-tile-sub">Armored Titan mechs &amp; weakpoints</span>
+                </button>
+                <button class="mode-tile" data-quick-mode="coop_boss_raid" data-quick-title="CO-OP BOSS RAID">
+                  <span class="mode-tile-icon">🔥</span>
+                  <span class="mode-tile-title">Co-op Boss Raid</span>
+                  <span class="mode-tile-sub">Multi-phase Titan boss raid</span>
+                </button>
+                <button class="mode-tile" data-quick-mode="squad_missions" data-quick-title="SQUAD OPERATIONS">
+                  <span class="mode-tile-icon">🛡️</span>
+                  <span class="mode-tile-title">Squad Missions</span>
+                  <span class="mode-tile-sub">Objective-driven squad assault</span>
+                </button>
+                <button class="mode-tile" data-quick-mode="daily_challenge" data-quick-title="DAILY AR CHALLENGE">
                   <span class="mode-tile-icon">📅</span>
                   <span class="mode-tile-title">Daily Challenge</span>
-                  <span class="mode-tile-sub">Bonus XP & Coins objective</span>
+                  <span class="mode-tile-sub">Bonus XP &amp; Coins objective</span>
                 </button>
-                <button class="mode-tile" id="btn-event-go">
+                <button class="mode-tile" data-quick-mode="special_event" data-quick-title="SEASON 1: CYBER VANGUARD EVENT">
                   <span class="mode-tile-icon">🌟</span>
                   <span class="mode-tile-title">Special Event</span>
                   <span class="mode-tile-sub">Season 1 Cyber Vanguard Raid</span>
@@ -453,7 +777,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): vo
                   <div class="row-between" style="padding:8px 0;border-bottom:1px solid rgba(148,163,184,0.12);">
                     <div>
                       <div style="font-weight:800;color:${b.color};">${esc(b.name)}</div>
-                      <div style="font-size:11px;color:#94a3b8;">${esc(b.subtitle)} • +${b.xpReward} XP • +${b.coinReward}🪙</div>
+                      <div style="font-size:11px;color:#94a3b8;">${esc(b.subtitle)} &bull; +${b.xpReward} XP &bull; +${b.coinReward}🪙</div>
                     </div>
                     <button class="btn btn-danger btn-sm" data-boss="${b.id}">Hunt</button>
                   </div>
@@ -465,7 +789,16 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): vo
               : tab === 'ffa'
               ? `
               <div class="card card-neon">
-                <div class="card-title">⚔️ Create Free For All Match (4–8 Players)</div>
+                <div class="card-title">🔑 Join Private Room by Code / WhatsApp Invite</div>
+                <form id="form-join-code" class="row">
+                  <input class="input" id="j-code" value="${esc(joinCodeDraft)}" placeholder="Enter 6-char code" style="flex:1.4;text-transform:uppercase;" required />
+                  <input class="input" id="j-pass" type="password" placeholder="Pass (opt)" style="flex:1;" />
+                  <button type="submit" class="btn btn-emerald btn-sm">Join</button>
+                </form>
+              </div>
+
+              <div class="card">
+                <div class="card-title">⚔️ Create Free For All Room (Up to 24 Players)</div>
                 <form id="form-ffa">
                   <div class="field"><label>Match Name</label><input class="input" id="ffa-name" value="${esc(prof.username)}'s FFA Arena" /></div>
                   <div class="grid-2">
@@ -477,19 +810,11 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): vo
                         <option value="local_bots">Instant Skirmish (AI Bots)</option>
                       </select>
                     </div>
-                    <div class="field"><label>Max Players</label><select class="select" id="ffa-max"><option value="4">4 Players</option><option value="6">6 Players</option><option value="8">8 Players</option></select></div>
+                    <div class="field"><label>Max Players</label><select class="select" id="ffa-max"><option value="4">4 Players</option><option value="8">8 Players</option><option value="12">12 Players</option><option value="16">16 Players</option><option value="24">24 Players</option></select></div>
                   </div>
                   <div class="field"><label>Optional Password</label><input class="input" type="password" id="ffa-pass" placeholder="Leave empty for Match Code only" /></div>
-                  <button type="submit" class="btn btn-primary btn-block">🚀 Create FFA & Generate Match Code</button>
-                </form>
-              </div>
-
-              <div class="card">
-                <div class="card-title">🔑 Join Match by Code</div>
-                <form id="form-join-code" class="row">
-                  <input class="input" id="j-code" placeholder="Enter 6-char code" style="flex:1.4;" required />
-                  <input class="input" id="j-pass" type="password" placeholder="Pass (opt)" style="flex:1;" />
-                  <button type="submit" class="btn btn-emerald btn-sm">Join</button>
+                  <label class="row" style="font-size:12px;margin-bottom:10px;"><input type="checkbox" id="ffa-approve" checked /> Require Host Approval (Accept/Reject joiners)</label>
+                  <button type="submit" class="btn btn-primary btn-block">🚀 Create FFA &amp; Generate WhatsApp Invite</button>
                 </form>
               </div>
 
@@ -507,16 +832,27 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): vo
               : tab === 'teams'
               ? `
               <div class="card card-neon">
-                <div class="card-title">🛡️ Create Team Battle (2v2 / 4v4 / 6v6 / Ranked / Casual)</div>
+                <div class="card-title">🛡️ Create Team Battle (1v1 through 12v12 &amp; Special Ops)</div>
                 <form id="form-teams">
                   <div class="field"><label>Match Name</label><input class="input" id="tm-name" value="${esc(prof.squad_name || prof.username + ' Squad')} Battle" /></div>
                   <div class="grid-2">
                     <div class="field">
-                      <label>Team Size / Queue</label>
+                      <label>Team Size / Mode</label>
                       <select class="select" id="tm-mode">
-                        <option value="2v2">2v2 Tactical</option>
-                        <option value="4v4">4v4 Squad War</option>
-                        <option value="6v6">6v6 Full Arena</option>
+                        <option value="1v1">1v1 Duel (2 Players)</option>
+                        <option value="2v2" selected>2v2 Tactical (4 Players)</option>
+                        <option value="3v3">3v3 Strike (6 Players)</option>
+                        <option value="4v4">4v4 Squad War (8 Players)</option>
+                        <option value="5v5">5v5 Tactical (10 Players)</option>
+                        <option value="6v6">6v6 Full Arena (12 Players)</option>
+                        <option value="8v8">8v8 Platoon (16 Players)</option>
+                        <option value="10v10">10v10 Brigade (20 Players)</option>
+                        <option value="12v12">12v12 Grand War (24 Players)</option>
+                        <option value="tdm">Team Deathmatch</option>
+                        <option value="capture_core">Capture the Core (Team)</option>
+                        <option value="domination">Domination (Team)</option>
+                        <option value="coop_boss_raid">Co-op Boss Raid</option>
+                        <option value="extraction">Extraction Squad</option>
                         <option value="ranked">Ranked Competitive</option>
                         <option value="casual">Casual Team Match</option>
                         <option value="private_friends">Private Friends Match</option>
@@ -531,7 +867,8 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): vo
                       </select>
                     </div>
                   </div>
-                  <button type="submit" class="btn btn-primary btn-block">⚔️ Create Team Room</button>
+                  <label class="row" style="font-size:12px;margin-bottom:10px;"><input type="checkbox" id="tm-approve" checked /> Require Host Approval (Accept/Reject joiners)</label>
+                  <button type="submit" class="btn btn-primary btn-block">⚔️ Create Team Room &amp; Invite via WhatsApp</button>
                 </form>
               </div>
               <div class="card">
@@ -555,7 +892,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): vo
                     </div>
                     <div style="font-size:12px;color:#cbd5e1;margin:4px 0;">${esc(m.description)}</div>
                     <div class="row-between" style="margin-top:6px;">
-                      <span>${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)} <span style="font-size:11px;color:#facc15;">+${m.xpReward} XP • +${m.coinReward}🪙</span></span>
+                      <span>${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)} <span style="font-size:11px;color:#facc15;">+${m.xpReward} XP &bull; +${m.coinReward}🪙</span></span>
                       <button class="btn btn-sm ${unlocked ? 'btn-primary' : 'btn-ghost'}" data-mis="${m.id}" ${unlocked ? '' : 'disabled'}>${unlocked ? '▶ Play' : `🔒 LV ${m.requiredLevel}`}</button>
                     </div>
                   </div>
@@ -572,10 +909,26 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): vo
     bindCommonNav(root, (s) => { unsubLan(); actions.navigate(s); });
     root.querySelectorAll<HTMLElement>('[data-pt]').forEach((b) => b.addEventListener('click', () => { tab = b.getAttribute('data-pt') as typeof tab; draw(); }));
     root.querySelector('#btn-solo-go')?.addEventListener('click', () => { unsubLan(); actions.launchMatch({ mode: 'solo', title: 'SOLO 3D AR DRONE BATTLE' }); });
-    root.querySelector('#btn-survival-go')?.addEventListener('click', () => { unsubLan(); actions.launchMatch({ mode: 'drone_survival', title: '3D DRONE SURVIVAL' }); });
-    root.querySelector('#btn-training-go')?.addEventListener('click', () => { unsubLan(); actions.launchMatch({ mode: 'training_ground', title: '3D AR TRAINING GROUND', practiceBots: true }); });
-    root.querySelector('#btn-daily-go')?.addEventListener('click', () => { unsubLan(); actions.launchMatch({ mode: 'daily_challenge', title: 'DAILY AR CHALLENGE' }); });
-    root.querySelector('#btn-event-go')?.addEventListener('click', () => { unsubLan(); actions.launchMatch({ mode: 'special_event', title: 'SEASON 1: CYBER VANGUARD EVENT', bossId: 'omega_sentinel' }); });
+    root.querySelectorAll<HTMLElement>('[data-quick-mode]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const mode = b.getAttribute('data-quick-mode') as GameModeId;
+        const title = b.getAttribute('data-quick-title') || mode.toUpperCase();
+        unsubLan();
+        actions.launchMatch({
+          mode,
+          title,
+          practiceBots: mode === 'training_ground',
+          bossId:
+            mode === 'coop_boss_raid' || mode === 'mech_battles'
+              ? 'omega_sentinel'
+              : mode === 'alien_invasion'
+              ? 'plasma_leviathan'
+              : mode === 'special_event'
+              ? 'cyber_valkyrie'
+              : undefined,
+        });
+      })
+    );
 
     root.querySelectorAll<HTMLElement>('[data-boss]').forEach((b) => b.addEventListener('click', () => {
       const bid = b.getAttribute('data-boss') as 'omega_sentinel' | 'plasma_leviathan' | 'cyber_valkyrie';
@@ -596,6 +949,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): vo
         roomName: (root.querySelector('#ffa-name') as HTMLInputElement).value,
         gameMode: 'ffa',
         isPrivate: true,
+        requireHostApproval: (root.querySelector('#ffa-approve') as HTMLInputElement).checked,
         password: (root.querySelector('#ffa-pass') as HTMLInputElement).value,
         maxPlayers: Number((root.querySelector('#ffa-max') as HTMLSelectElement).value) || 4,
         allowSpectators: true,
@@ -609,12 +963,12 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): vo
     root.querySelector('#form-teams')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const mode = (root.querySelector('#tm-mode') as HTMLSelectElement).value as GameModeId;
-      const maxP = mode === '6v6' ? 12 : mode === '4v4' ? 8 : 4;
       const res = await multiplayerSync.createRoom({
         roomName: (root.querySelector('#tm-name') as HTMLInputElement).value,
         gameMode: mode,
         isPrivate: mode === 'private_friends',
-        maxPlayers: maxP,
+        requireHostApproval: (root.querySelector('#tm-approve') as HTMLInputElement).checked,
+        maxPlayers: maxPlayersForMode(mode),
         allowSpectators: true,
         transport: (root.querySelector('#tm-net') as HTMLSelectElement).value as 'supabase_realtime' | 'lan_wifi' | 'local_bots',
         customRules: { scoreLimit: 20, timeLimitSec: 210, friendlyFire: false, abilitiesEnabled: true },
@@ -625,11 +979,16 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions): vo
 
     root.querySelector('#form-join-code')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      joinCodeDraft = (root.querySelector('#j-code') as HTMLInputElement).value.trim().toUpperCase();
       const res = await multiplayerSync.joinRoomByCode(
-        (root.querySelector('#j-code') as HTMLInputElement).value,
+        joinCodeDraft,
         (root.querySelector('#j-pass') as HTMLInputElement).value
       );
-      showToast(res.ok ? 'Joined match!' : res.error || 'Join failed');
+      if (res.pendingApproval) {
+        showToast(res.message || 'Join request sent — waiting for host approval.');
+      } else {
+        showToast(res.ok ? 'Joined match!' : res.error || 'Join failed');
+      }
       draw();
     });
 

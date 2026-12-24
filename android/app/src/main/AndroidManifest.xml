@@ -42,7 +42,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Deep link callback for Google OAuth / Supabase PKCE authentication -->
+            <!-- Deep link callback for Google OAuth, Password Recovery & Supabase PKCE auth -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -50,6 +50,16 @@
                 <data
                     android:host="auth"
                     android:pathPrefix="/callback"
+                    android:scheme="com.sardarmobeen.mobeenstrikear" />
+            </intent-filter>
+
+            <!-- Deep link for Private Room & WhatsApp match invitations -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="room"
                     android:scheme="com.sardarmobeen.mobeenstrikear" />
             </intent-filter>
         </activity>

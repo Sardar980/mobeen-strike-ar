@@ -1,9 +1,11 @@
 // Mobeen Strike AR — Complete 3D AR Game Domain Types
 // Created & Developed by Sardar Mobeen
 
-export type GraphicsPreset = 'low' | 'medium' | 'high';
+export type GraphicsPreset = 'low' | 'medium' | 'high' | 'ultra';
 export type FpsLimit = 30 | 60;
 export type CameraQuality = 'low' | 'medium' | 'high';
+export type OrientationMode = 'auto_rotate' | 'landscape_lock' | 'portrait_menu';
+export type HudLayoutPreset = 'standard' | 'compact' | 'claw';
 export type ColorblindMode = 'default' | 'protanopia' | 'deuteranopia' | 'tritanopia';
 export type LanguageCode = 'en' | 'ur' | 'ar' | 'es';
 export type CrosshairStyle = 'cyber_dot' | 'tactical_cross' | 'ring_pulse' | 'chevron';
@@ -160,6 +162,7 @@ export interface LoadoutPreset {
   name: string;
   primary: WeaponId;
   secondary: WeaponId;
+  special: WeaponId;
   tactical: TacticalId;
   grenade: GrenadeId;
   character: CharacterId;
@@ -179,14 +182,28 @@ export type GameModeId =
   | 'solo'
   | 'ffa'
   | 'tdm'
+  | '1v1'
   | '2v2'
+  | '3v3'
   | '4v4'
+  | '5v5'
   | '6v6'
+  | '8v8'
+  | '10v10'
+  | '12v12'
   | 'private_friends'
   | 'ranked'
   | 'casual'
   | 'drone_survival'
   | 'boss_hunt'
+  | 'capture_core'
+  | 'domination'
+  | 'coop_boss_raid'
+  | 'extraction'
+  | 'cyber_war'
+  | 'alien_invasion'
+  | 'mech_battles'
+  | 'squad_missions'
   | 'mission'
   | 'training_ground'
   | 'daily_challenge'
@@ -263,6 +280,10 @@ export interface PlayerProfile {
   avatar_url?: string | null;
   character_id: CharacterId;
   armor_skin: string;
+  helmet_skin?: string;
+  gloves_skin?: string;
+  emblem?: string;
+  banner?: string;
   drone_skin: string;
   title: string;
   badge: string;
@@ -415,17 +436,27 @@ export interface SquadInfo {
 export interface GameSettings {
   graphics: GraphicsPreset;
   fpsLimit: FpsLimit;
+  textureQuality: 'low' | 'medium' | 'high';
+  shadowQuality: 'off' | 'low' | 'high';
+  effectsQuality: 'low' | 'medium' | 'high';
+  resolutionScale: number;
+  dynamicResolution: boolean;
   batterySaver: boolean;
   cameraQuality: CameraQuality;
   masterVolume: number;
   sfxVolume: number;
   musicVolume: number;
+  voiceChatMode: 'muted' | 'ptt' | 'open';
   hapticsEnabled: boolean;
   crosshairStyle: CrosshairStyle;
   crosshairColor: string;
   crosshairSize: number;
   cameraSensitivity: number;
   aimSensitivity: number;
+  adsSensitivity: number;
+  gyroEnabled: boolean;
+  orientationMode: OrientationMode;
+  hudLayout: HudLayoutPreset;
   leftHanded: boolean;
   autoRotation: boolean;
   hudOpacity: number;
@@ -433,6 +464,16 @@ export interface GameSettings {
   language: LanguageCode;
   showCoverOverlay: boolean;
   safePlayAcknowledged: boolean;
+}
+
+export interface RoomJoinRequest {
+  id: number;
+  room_id: string;
+  requester_id: string;
+  requester_name: string;
+  requester_code: string;
+  requested_team: 'alpha' | 'omega' | 'ffa' | 'spectator';
+  status: 'pending' | 'approved' | 'rejected';
 }
 
 export interface RoomRules {
@@ -461,6 +502,8 @@ export interface MultiplayerRoom {
   game_mode: GameModeId;
   is_private: boolean;
   has_password: boolean;
+  require_host_approval?: boolean;
+  expires_at?: string;
   max_players: number;
   allow_spectators: boolean;
   custom_rules: RoomRules;
@@ -469,6 +512,7 @@ export interface MultiplayerRoom {
   lan_ip?: string;
   lan_port?: number;
   participants: RoomParticipant[];
+  pending_requests?: RoomJoinRequest[];
   rematch_votes: string[];
 }
 

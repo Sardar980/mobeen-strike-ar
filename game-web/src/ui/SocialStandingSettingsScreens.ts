@@ -13,7 +13,9 @@ import type {
   FpsLimit,
   GameModeId,
   GraphicsPreset,
+  HudLayoutPreset,
   LanguageCode,
+  OrientationMode,
   PlayerProfile,
   SquadInfo,
 } from '../types/game';
@@ -445,6 +447,7 @@ export function renderProfileScreen(root: HTMLElement, actions: AppActions): voi
 // ============================================================================
 export function renderSettingsScreen(root: HTMLElement, actions: AppActions): void {
   let cat: 'account' | 'safety' | 'game' | 'alerts' | 'privacy' = 'game';
+  let diagResult: { cloudReachable: boolean; latencyMs: number; localIp: string; online: boolean } | null = null;
 
   const draw = () => {
     const s = backend.getSettings();
@@ -458,7 +461,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           <div class="tabs">
             <button class="tab ${cat === 'account' ? 'active' : ''}" data-sc="account">Account</button>
             <button class="tab ${cat === 'safety' ? 'active' : ''}" data-sc="safety">Safety</button>
-            <button class="tab ${cat === 'game' ? 'active' : ''}" data-sc="game">Game</button>
+            <button class="tab ${cat === 'game' ? 'active' : ''}" data-sc="game">Game &amp; AR</button>
             <button class="tab ${cat === 'alerts' ? 'active' : ''}" data-sc="alerts">Alerts</button>
             <button class="tab ${cat === 'privacy' ? 'active' : ''}" data-sc="privacy">Privacy</button>
           </div>
@@ -467,9 +470,9 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
             cat === 'account'
               ? `
               <div class="card card-neon">
-                <div class="card-title">👤 Account Identity & Linking</div>
+                <div class="card-title">👤 Account Identity &amp; Security</div>
                 <div style="font-size:12px;color:#cbd5e1;line-height:1.7;margin-bottom:10px;">
-                  Username: <b>@${esc(p.username)}</b> • Player ID: <b>${esc(p.player_code)}</b><br/>
+                  Username: <b>@${esc(p.username)}</b> &bull; Player ID: <b>${esc(p.player_code)}</b><br/>
                   Email: <b>${esc(p.email || 'Not linked (Offline Guest)')}</b><br/>
                   Google Account: <b>${p.google_linked ? 'Linked ✓' : 'Not linked'}</b>
                 </div>
@@ -479,11 +482,16 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
                         <div class="grid-2"><input class="input" type="email" id="le-email" required placeholder="Email to link" /><input class="input" type="password" id="le-pass" required minlength="6" placeholder="Password" /></div>
                         <button type="submit" class="btn btn-gold btn-sm btn-block" style="margin-top:6px;">Link Guest Progress to Email Account</button>
                       </form>
-                      <button id="btn-set-google" class="btn btn-google btn-sm btn-block" style="margin-bottom:10px;">🔵 Link Google Account</button>`
-                    : `<form id="form-chpass" class="row" style="margin-bottom:10px;">
+                      <button id="btn-set-google" class="btn btn-google btn-sm btn-block" style="margin-bottom:10px;">Link Google Account</button>`
+                    : `<form id="form-chpass" class="row" style="margin-bottom:8px;">
                         <input class="input" type="password" id="np-pass" minlength="6" placeholder="New password (6+ chars)" style="flex:1;" required />
-                        <button type="submit" class="btn btn-primary btn-sm">Update</button>
-                      </form>`
+                        <button type="submit" class="btn btn-primary btn-sm">Change Pass</button>
+                      </form>
+                      <form id="form-chemail" class="row" style="margin-bottom:10px;">
+                        <input class="input" type="email" id="ne-email" placeholder="New email address" style="flex:1;" required />
+                        <button type="submit" class="btn btn-ghost btn-sm">Change Email</button>
+                      </form>
+                      <button id="btn-revoke-all" class="btn btn-ghost btn-sm btn-block" style="margin-bottom:10px;">🔒 Revoke All Active Sessions</button>`
                 }
                 <div class="grid-2">
                   <button id="btn-s-logout" class="btn btn-gold btn-sm">🚪 Secure Logout</button>
@@ -494,8 +502,8 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
               : cat === 'safety'
               ? `
               <div class="card">
-                <div class="card-title">🛡️ Safety & Parental Controls</div>
-                <label class="row" style="font-size:12px;margin-bottom:10px;"><input type="checkbox" id="saf-parent" ${p.privacy_settings.safePlayParentalLock ? 'checked' : ''} /> Safe Play Mode (restrict public invites & chat)</label>
+                <div class="card-title">🛡️ Safety &amp; Parental Controls</div>
+                <label class="row" style="font-size:12px;margin-bottom:10px;"><input type="checkbox" id="saf-parent" ${p.privacy_settings.safePlayParentalLock ? 'checked' : ''} /> Safe Play Mode (restrict public invites &amp; chat)</label>
                 <div style="font-size:12px;color:#94a3b8;margin-bottom:8px;">Blocked Players: <b>${blocked.length}</b></div>
                 <div style="font-size:11px;color:#cbd5e1;line-height:1.5;">No physical home address is collected or exposed. All weapons are 100% fictional energy laser-tag equipment.</div>
               </div>
@@ -503,26 +511,48 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
               : cat === 'game'
               ? `
               <div class="card card-neon">
-                <div class="card-title">🎮 Performance, AR & Controls</div>
+                <div class="card-title">🎮 Graphics, Orientation, Controls &amp; Audio</div>
                 <div class="grid-2">
-                  <div class="field"><label>Graphics</label><select class="select" id="g-gfx"><option value="low" ${s.graphics === 'low' ? 'selected' : ''}>Low (Infinix Smart 9)</option><option value="medium" ${s.graphics === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${s.graphics === 'high' ? 'selected' : ''}>High (3D Max)</option></select></div>
+                  <div class="field"><label>Graphics Preset</label><select class="select" id="g-gfx"><option value="low" ${s.graphics === 'low' ? 'selected' : ''}>Low (Infinix Smart 9)</option><option value="medium" ${s.graphics === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${s.graphics === 'high' ? 'selected' : ''}>High</option><option value="ultra" ${s.graphics === 'ultra' ? 'selected' : ''}>Ultra (3D Max)</option></select></div>
                   <div class="field"><label>Frame Rate</label><select class="select" id="g-fps"><option value="30" ${s.fpsLimit === 30 ? 'selected' : ''}>30 FPS</option><option value="60" ${s.fpsLimit === 60 ? 'selected' : ''}>60 FPS</option></select></div>
+                  <div class="field"><label>Texture Quality</label><select class="select" id="g-tex"><option value="low" ${s.textureQuality === 'low' ? 'selected' : ''}>Low</option><option value="medium" ${s.textureQuality === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${s.textureQuality === 'high' ? 'selected' : ''}>High</option></select></div>
+                  <div class="field"><label>Shadow Quality</label><select class="select" id="g-shd"><option value="off" ${s.shadowQuality === 'off' ? 'selected' : ''}>Off</option><option value="low" ${s.shadowQuality === 'low' ? 'selected' : ''}>Low</option><option value="high" ${s.shadowQuality === 'high' ? 'selected' : ''}>High</option></select></div>
+                  <div class="field"><label>Effects Quality</label><select class="select" id="g-fx"><option value="low" ${s.effectsQuality === 'low' ? 'selected' : ''}>Low</option><option value="medium" ${s.effectsQuality === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${s.effectsQuality === 'high' ? 'selected' : ''}>High</option></select></div>
                   <div class="field"><label>Camera Quality</label><select class="select" id="g-cam"><option value="low" ${s.cameraQuality === 'low' ? 'selected' : ''}>Low (480p)</option><option value="medium" ${s.cameraQuality === 'medium' ? 'selected' : ''}>Medium (540p)</option><option value="high" ${s.cameraQuality === 'high' ? 'selected' : ''}>High (720p)</option></select></div>
+                  <div class="field"><label>Orientation Mode</label><select class="select" id="g-orient"><option value="auto_rotate" ${s.orientationMode === 'auto_rotate' ? 'selected' : ''}>Auto Rotate</option><option value="landscape_lock" ${s.orientationMode === 'landscape_lock' ? 'selected' : ''}>Landscape Lock</option><option value="portrait_menu" ${s.orientationMode === 'portrait_menu' ? 'selected' : ''}>Portrait Menu</option></select></div>
+                  <div class="field"><label>HUD Layout</label><select class="select" id="g-hudl"><option value="standard" ${s.hudLayout === 'standard' ? 'selected' : ''}>Standard</option><option value="compact" ${s.hudLayout === 'compact' ? 'selected' : ''}>Compact</option><option value="claw" ${s.hudLayout === 'claw' ? 'selected' : ''}>4-Finger Claw</option></select></div>
                   <div class="field"><label>Crosshair</label><select class="select" id="g-xh"><option value="tactical_cross" ${s.crosshairStyle === 'tactical_cross' ? 'selected' : ''}>Tactical Cross</option><option value="cyber_dot" ${s.crosshairStyle === 'cyber_dot' ? 'selected' : ''}>Cyber Dot</option><option value="ring_pulse" ${s.crosshairStyle === 'ring_pulse' ? 'selected' : ''}>Ring Pulse</option><option value="chevron" ${s.crosshairStyle === 'chevron' ? 'selected' : ''}>Chevron</option></select></div>
                   <div class="field"><label>Colorblind Mode</label><select class="select" id="g-cb"><option value="default" ${s.colorblindMode === 'default' ? 'selected' : ''}>Default</option><option value="protanopia" ${s.colorblindMode === 'protanopia' ? 'selected' : ''}>Protanopia</option><option value="deuteranopia" ${s.colorblindMode === 'deuteranopia' ? 'selected' : ''}>Deuteranopia</option><option value="tritanopia" ${s.colorblindMode === 'tritanopia' ? 'selected' : ''}>Tritanopia</option></select></div>
+                  <div class="field"><label>Voice Chat</label><select class="select" id="g-vc"><option value="muted" ${s.voiceChatMode === 'muted' ? 'selected' : ''}>Muted (No Mic Needed)</option><option value="ptt" ${s.voiceChatMode === 'ptt' ? 'selected' : ''}>Push-to-Talk Ready</option><option value="open" ${s.voiceChatMode === 'open' ? 'selected' : ''}>Squad Open Ready</option></select></div>
                   <div class="field"><label>Language</label><select class="select" id="g-lang"><option value="en" ${s.language === 'en' ? 'selected' : ''}>English</option><option value="ur" ${s.language === 'ur' ? 'selected' : ''}>اردو</option><option value="ar" ${s.language === 'ar' ? 'selected' : ''}>العربية</option><option value="es" ${s.language === 'es' ? 'selected' : ''}>Español</option></select></div>
                 </div>
+                <div class="field"><label>Resolution Scale (${Math.round(s.resolutionScale * 100)}%)</label><input type="range" id="g-res" min="0.6" max="1" step="0.05" value="${s.resolutionScale}" style="width:100%;" /></div>
                 <div class="field"><label>Camera Sensitivity (${s.cameraSensitivity.toFixed(1)}x)</label><input type="range" id="g-csens" min="0.4" max="2.5" step="0.1" value="${s.cameraSensitivity}" style="width:100%;" /></div>
                 <div class="field"><label>Aim Sensitivity (${s.aimSensitivity.toFixed(1)}x)</label><input type="range" id="g-asens" min="0.4" max="2.5" step="0.1" value="${s.aimSensitivity}" style="width:100%;" /></div>
+                <div class="field"><label>ADS Sensitivity (${s.adsSensitivity.toFixed(1)}x)</label><input type="range" id="g-adssens" min="0.3" max="2.0" step="0.1" value="${s.adsSensitivity}" style="width:100%;" /></div>
                 <div class="field"><label>HUD Opacity (${Math.round(s.hudOpacity * 100)}%)</label><input type="range" id="g-hud" min="0.4" max="1" step="0.05" value="${s.hudOpacity}" style="width:100%;" /></div>
                 <div class="field"><label>Master Volume (${Math.round(s.masterVolume * 100)}%)</label><input type="range" id="g-vol" min="0" max="1" step="0.05" value="${s.masterVolume}" style="width:100%;" /></div>
                 <div class="row wrap" style="font-size:12px;">
+                  <label class="row"><input type="checkbox" id="g-gyro" ${s.gyroEnabled ? 'checked' : ''} /> Gyroscope Aim</label>
+                  <label class="row"><input type="checkbox" id="g-dynres" ${s.dynamicResolution ? 'checked' : ''} /> Dynamic Res</label>
                   <label class="row"><input type="checkbox" id="g-vib" ${s.hapticsEnabled ? 'checked' : ''} /> Vibration</label>
                   <label class="row"><input type="checkbox" id="g-rot" ${s.autoRotation ? 'checked' : ''} /> Auto-Rotation</label>
-                  <label class="row"><input type="checkbox" id="g-lh" ${s.leftHanded ? 'checked' : ''} /> Left-Handed Layout</label>
+                  <label class="row"><input type="checkbox" id="g-lh" ${s.leftHanded ? 'checked' : ''} /> Left-Handed</label>
                   <label class="row"><input type="checkbox" id="g-batt" ${s.batterySaver ? 'checked' : ''} /> Battery Saver</label>
                 </div>
-                <button class="btn btn-ghost btn-sm btn-block" data-nav="compatibility" style="margin-top:10px;">📱 AR Calibration & Hardware Check</button>
+                <div class="grid-2" style="margin-top:10px;">
+                  <button class="btn btn-ghost btn-sm" data-nav="compatibility">📱 AR Calibration</button>
+                  <button id="btn-net-diag" class="btn btn-primary btn-sm">📡 Network Test</button>
+                </div>
+                ${
+                  diagResult
+                    ? `<div class="card" style="margin-top:10px;background:rgba(6,11,24,0.85);font-size:11px;">
+                        <b>Live Network Diagnostics:</b><br/>
+                        Cloud Server: <b style="color:${diagResult.cloudReachable ? '#10b981' : '#ff2e63'};">${diagResult.cloudReachable ? 'REACHABLE ✓' : 'OFFLINE / UNREACHABLE'}</b> &bull; RTT: <b>${diagResult.latencyMs} ms</b><br/>
+                        Local Wi-Fi IP: <b>${esc(diagResult.localIp)}</b> &bull; Device Online: <b>${diagResult.online ? 'Yes' : 'No'}</b>
+                      </div>`
+                    : ''
+                }
               </div>
             `
               : cat === 'alerts'
@@ -541,7 +571,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
             `
               : `
               <div class="card">
-                <div class="card-title">🔒 Privacy & Data Controls</div>
+                <div class="card-title">🔒 Privacy &amp; Data Controls</div>
                 <div class="field">
                   <label>Profile Visibility</label>
                   <select class="select" id="pr-vis">
@@ -580,6 +610,17 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
       const r = await backend.updatePassword((root.querySelector('#np-pass') as HTMLInputElement).value);
       showToast(r.ok ? 'Password updated!' : r.error || 'Error');
     });
+    root.querySelector('#form-chemail')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await backend.updateEmail((root.querySelector('#ne-email') as HTMLInputElement).value);
+      showToast(r.ok ? r.message || 'Verification sent!' : r.error || 'Error');
+    });
+    root.querySelector('#btn-revoke-all')?.addEventListener('click', async () => {
+      if (!window.confirm('Sign out of all active devices and revoke all cloud sessions?')) return;
+      const r = await backend.revokeAllSessions();
+      showToast(r.ok ? 'All sessions revoked.' : r.error || 'Error');
+      actions.navigate('auth');
+    });
     root.querySelector('#btn-s-logout')?.addEventListener('click', async () => { await backend.signOut(); showToast('Logged out.'); actions.navigate('auth'); });
     root.querySelector('#btn-s-delete')?.addEventListener('click', async () => {
       if (!window.confirm('Delete your Mobeen Strike AR profile & game data permanently?')) return;
@@ -589,19 +630,29 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
     });
 
     // Game listeners
-    root.querySelectorAll('#g-gfx,#g-fps,#g-cam,#g-xh,#g-cb,#g-lang,#g-csens,#g-asens,#g-hud,#g-vol,#g-vib,#g-rot,#g-lh,#g-batt').forEach((el) =>
+    root.querySelectorAll('#g-gfx,#g-fps,#g-tex,#g-shd,#g-fx,#g-cam,#g-orient,#g-hudl,#g-xh,#g-cb,#g-vc,#g-lang,#g-res,#g-csens,#g-asens,#g-adssens,#g-hud,#g-vol,#g-gyro,#g-dynres,#g-vib,#g-rot,#g-lh,#g-batt').forEach((el) =>
       el.addEventListener('change', () => {
         const next = backend.updateSettings({
           graphics: (root.querySelector('#g-gfx') as HTMLSelectElement).value as GraphicsPreset,
           fpsLimit: Number((root.querySelector('#g-fps') as HTMLSelectElement).value) as FpsLimit,
+          textureQuality: (root.querySelector('#g-tex') as HTMLSelectElement).value as 'low' | 'medium' | 'high',
+          shadowQuality: (root.querySelector('#g-shd') as HTMLSelectElement).value as 'off' | 'low' | 'high',
+          effectsQuality: (root.querySelector('#g-fx') as HTMLSelectElement).value as 'low' | 'medium' | 'high',
           cameraQuality: (root.querySelector('#g-cam') as HTMLSelectElement).value as CameraQuality,
+          orientationMode: (root.querySelector('#g-orient') as HTMLSelectElement).value as OrientationMode,
+          hudLayout: (root.querySelector('#g-hudl') as HTMLSelectElement).value as HudLayoutPreset,
           crosshairStyle: (root.querySelector('#g-xh') as HTMLSelectElement).value as CrosshairStyle,
           colorblindMode: (root.querySelector('#g-cb') as HTMLSelectElement).value as ColorblindMode,
+          voiceChatMode: (root.querySelector('#g-vc') as HTMLSelectElement).value as 'muted' | 'ptt' | 'open',
           language: (root.querySelector('#g-lang') as HTMLSelectElement).value as LanguageCode,
+          resolutionScale: Number((root.querySelector('#g-res') as HTMLInputElement).value),
           cameraSensitivity: Number((root.querySelector('#g-csens') as HTMLInputElement).value),
           aimSensitivity: Number((root.querySelector('#g-asens') as HTMLInputElement).value),
+          adsSensitivity: Number((root.querySelector('#g-adssens') as HTMLInputElement).value),
           hudOpacity: Number((root.querySelector('#g-hud') as HTMLInputElement).value),
           masterVolume: Number((root.querySelector('#g-vol') as HTMLInputElement).value),
+          gyroEnabled: (root.querySelector('#g-gyro') as HTMLInputElement).checked,
+          dynamicResolution: (root.querySelector('#g-dynres') as HTMLInputElement).checked,
           hapticsEnabled: (root.querySelector('#g-vib') as HTMLInputElement).checked,
           autoRotation: (root.querySelector('#g-rot') as HTMLInputElement).checked,
           leftHanded: (root.querySelector('#g-lh') as HTMLInputElement).checked,
@@ -609,10 +660,17 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
         });
         soundEngine.configure(next.masterVolume, next.sfxVolume, next.musicVolume);
         nativeBridge.setCameraQuality(next.cameraQuality);
+        nativeBridge.setOrientationMode(next.orientationMode);
         showToast('Game settings saved!');
         draw();
       })
     );
+
+    root.querySelector('#btn-net-diag')?.addEventListener('click', async () => {
+      showToast('Testing cloud & LAN connectivity...');
+      diagResult = await backend.runNetworkDiagnostics();
+      draw();
+    });
 
     // Alerts listeners
     root.querySelectorAll('#al-inv,#al-fr,#al-day,#al-mis,#al-sq,#al-ev').forEach((el) =>

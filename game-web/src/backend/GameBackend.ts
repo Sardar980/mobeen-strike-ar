@@ -70,17 +70,27 @@ export interface LocalGameState {
 export const DEFAULT_SETTINGS: GameSettings = {
   graphics: 'medium',
   fpsLimit: 60,
+  textureQuality: 'medium',
+  shadowQuality: 'low',
+  effectsQuality: 'medium',
+  resolutionScale: 1.0,
+  dynamicResolution: true,
   batterySaver: false,
   cameraQuality: 'medium',
   masterVolume: 0.85,
   sfxVolume: 0.9,
   musicVolume: 0.35,
+  voiceChatMode: 'muted',
   hapticsEnabled: true,
   crosshairStyle: 'tactical_cross',
   crosshairColor: '#00f0ff',
   crosshairSize: 1.0,
   cameraSensitivity: 1.0,
   aimSensitivity: 1.0,
+  adsSensitivity: 0.8,
+  gyroEnabled: true,
+  orientationMode: 'auto_rotate',
+  hudLayout: 'standard',
   leftHanded: false,
   autoRotation: true,
   hudOpacity: 0.9,
@@ -127,9 +137,9 @@ function createStarterInventory(): InventoryItemState[] {
 
 function createStarterLoadouts(): LoadoutPreset[] {
   return [
-    { name: 'Alpha Assault', primary: 'vanguard_plasma', secondary: 'viper_pistol', tactical: 'shield_device', grenade: 'energy_grenade', character: 'vanguard_ops' },
-    { name: 'Recon Strike', primary: 'vanguard_plasma', secondary: 'viper_pistol', tactical: 'shield_device', grenade: 'energy_grenade', character: 'vanguard_ops' },
-    { name: 'Boss Siege', primary: 'vanguard_plasma', secondary: 'viper_pistol', tactical: 'shield_device', grenade: 'energy_grenade', character: 'vanguard_ops' },
+    { name: 'Alpha Assault', primary: 'vanguard_plasma', secondary: 'viper_pistol', special: 'vanguard_plasma', tactical: 'shield_device', grenade: 'energy_grenade', character: 'vanguard_ops' },
+    { name: 'Recon Strike', primary: 'vanguard_plasma', secondary: 'viper_pistol', special: 'viper_pistol', tactical: 'shield_device', grenade: 'energy_grenade', character: 'vanguard_ops' },
+    { name: 'Boss Siege', primary: 'vanguard_plasma', secondary: 'viper_pistol', special: 'vanguard_plasma', tactical: 'shield_device', grenade: 'energy_grenade', character: 'vanguard_ops' },
   ];
 }
 
@@ -294,17 +304,61 @@ export class GameBackend {
     });
   }
 
-  async handleOAuthCallbackUrl(callbackUrl: string): Promise<{ ok: boolean; error?: string }> {
+  private passwordRecoveryMode = false;
+  private passwordRecoveryError: string | null = null;
+  private lastResetSentMs = 0;
+
+  get isPasswordRecoveryActive(): boolean {
+    return this.passwordRecoveryMode;
+  }
+
+  get recoveryError(): string | null {
+    return this.passwordRecoveryError;
+  }
+
+  clearPasswordRecovery(): void {
+    this.passwordRecoveryMode = false;
+    this.passwordRecoveryError = null;
+    this.emit();
+  }
+
+  async handleOAuthCallbackUrl(callbackUrl: string): Promise<{ ok: boolean; recovery?: boolean; error?: string }> {
     if (!this.supabase) return { ok: false, error: 'Cloud client unavailable' };
     try {
       const parsed = new URL(callbackUrl);
       const code = parsed.searchParams.get('code');
       const errDesc = parsed.searchParams.get('error_description') || parsed.searchParams.get('error');
-      if (errDesc) return { ok: false, error: decodeURIComponent(errDesc) };
+      const isRecovery =
+        parsed.searchParams.get('type') === 'recovery' ||
+        parsed.hash.includes('type=recovery') ||
+        parsed.pathname.includes('reset');
+
+      if (errDesc) {
+        const cleanErr = decodeURIComponent(errDesc.replace(/\+/g, ' '));
+        if (isRecovery || cleanErr.toLowerCase().includes('expired') || cleanErr.toLowerCase().includes('otp')) {
+          this.passwordRecoveryMode = true;
+          this.passwordRecoveryError = cleanErr;
+          this.emit();
+        }
+        return { ok: false, recovery: isRecovery, error: cleanErr };
+      }
 
       if (code) {
         const { data, error } = await this.supabase.auth.exchangeCodeForSession(code);
-        if (error) return { ok: false, error: error.message };
+        if (error) {
+          if (isRecovery) {
+            this.passwordRecoveryMode = true;
+            this.passwordRecoveryError = error.message;
+            this.emit();
+          }
+          return { ok: false, recovery: isRecovery, error: error.message };
+        }
+        if (isRecovery) {
+          this.passwordRecoveryMode = true;
+          this.passwordRecoveryError = null;
+          this.emit();
+          return { ok: true, recovery: true };
+        }
         if (data.user) {
           await this.hydrateFromCloudUser(data.user);
           this.emit();
@@ -312,7 +366,6 @@ export class GameBackend {
         }
       }
 
-      // Support implicit fragment tokens if returned by OAuth provider
       if (parsed.hash && parsed.hash.includes('access_token=')) {
         const hashParams = new URLSearchParams(parsed.hash.slice(1));
         const access_token = hashParams.get('access_token');
@@ -320,6 +373,12 @@ export class GameBackend {
         if (access_token && refresh_token) {
           const { data, error } = await this.supabase.auth.setSession({ access_token, refresh_token });
           if (error) return { ok: false, error: error.message };
+          if (isRecovery) {
+            this.passwordRecoveryMode = true;
+            this.passwordRecoveryError = null;
+            this.emit();
+            return { ok: true, recovery: true };
+          }
           if (data.user) {
             await this.hydrateFromCloudUser(data.user);
             this.emit();
@@ -327,7 +386,7 @@ export class GameBackend {
           }
         }
       }
-      return { ok: false, error: 'OAuth callback contained no authorization code' };
+      return { ok: false, error: 'Callback contained no authorization code' };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
@@ -335,10 +394,24 @@ export class GameBackend {
 
   async restoreSession(): Promise<PlayerProfile | null> {
     if (this.supabase) {
+      this.supabase.auth.onAuthStateChange((event) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          this.passwordRecoveryMode = true;
+          this.passwordRecoveryError = null;
+          this.emit();
+        }
+      });
+
       try {
-        // Handle web OAuth redirect code in URL if opened on Vercel web
-        if (typeof window !== 'undefined' && window.location.search.includes('code=')) {
+        if (
+          typeof window !== 'undefined' &&
+          (window.location.search.includes('code=') ||
+            window.location.hash.includes('access_token=') ||
+            window.location.search.includes('error=') ||
+            window.location.hash.includes('type=recovery'))
+        ) {
           await this.handleOAuthCallbackUrl(window.location.href);
+          if (this.passwordRecoveryMode) return null;
         }
         const { data } = await this.supabase.auth.getUser();
         if (data.user) {
@@ -347,16 +420,12 @@ export class GameBackend {
           return this.state.profile;
         }
       } catch {
-        // Offline — preserve local session cleanly (Guest Mode works 100% offline!)
+        // Offline — preserve local guest session cleanly
       }
     }
     return this.state.profile;
   }
 
-  /**
-   * Hydrates user profile from live `msar_*` Supabase tables.
-   * If user previously earned progress in Offline Guest Mode, merges their guest XP/coins/weapons cleanly!
-   */
   private async hydrateFromCloudUser(user: User): Promise<void> {
     if (!this.supabase) return;
     const prevGuest = this.state.profile?.is_guest ? { ...this.state.profile } : null;
@@ -372,8 +441,11 @@ export class GameBackend {
 
     if (existing) {
       const sq = existing.msar_squads as { name?: string; tag?: string } | null;
-      const mergedCoins = prevGuest ? Math.max(Number(existing.coins), Number(existing.coins) + Math.max(0, prevGuest.coins - 850)) : Number(existing.coins);
-      const mergedXp = prevGuest ? Number(existing.xp) + prevGuest.xp : Number(existing.xp);
+      const migratedNonces: string[] = Array.isArray(existing.guest_migrated_nonces) ? existing.guest_migrated_nonces : [];
+      const canMigrateGuest = Boolean(prevGuest && prevGuest.id && !migratedNonces.includes(prevGuest.id) && (prevGuest.xp > 0 || prevGuest.coins > 850));
+
+      const mergedCoins = canMigrateGuest ? Number(existing.coins) + Math.max(0, prevGuest!.coins - 850) : Number(existing.coins);
+      const mergedXp = canMigrateGuest ? Number(existing.xp) + prevGuest!.xp : Number(existing.xp);
 
       this.state.profile = {
         ...createDefaultProfile(existing.username, user.id, false),
@@ -389,14 +461,19 @@ export class GameBackend {
         is_guest: false,
       };
 
-      if (prevGuest && (prevGuest.xp > 0 || prevGuest.coins > 850)) {
+      if (canMigrateGuest) {
         await this.supabase
           .from('msar_profiles')
-          .update({ xp: mergedXp, coins: mergedCoins, level: computeLevelFromXp(mergedXp), updated_at: new Date().toISOString() })
+          .update({
+            xp: mergedXp,
+            coins: mergedCoins,
+            level: computeLevelFromXp(mergedXp),
+            guest_migrated_nonces: [...migratedNonces, prevGuest!.id],
+            updated_at: new Date().toISOString(),
+          })
           .eq('id', user.id);
       }
     } else {
-      // First time playing Mobeen Strike AR with this account — create `msar_profiles` row (migrating guest progress if any!)
       const baseName = (
         prevGuest?.username ||
         (user.user_metadata?.username as string) ||
@@ -435,6 +512,7 @@ export class GameBackend {
         wins: fresh.wins,
         kills: fresh.kills,
         matches_played: fresh.matches_played,
+        guest_migrated_nonces: prevGuest ? [prevGuest.id] : [],
         is_guest: false,
         online_status: 'online',
       });
@@ -449,7 +527,6 @@ export class GameBackend {
       }
     }
 
-    // Hydrate inventory, missions, battle pass claims, matches, transactions
     const [invRes, misRes, bpRes, matRes, txRes] = await Promise.all([
       this.supabase.from('msar_inventory').select('*').eq('user_id', user.id),
       this.supabase.from('msar_mission_progress').select('*').eq('user_id', user.id),
@@ -555,15 +632,17 @@ export class GameBackend {
       },
     });
     if (error) return { ok: false, error: error.message };
+    if (data.user && data.user.identities && data.user.identities.length === 0) {
+      return { ok: false, error: 'An account with this email already exists. Try signing in or using Forgot Password.' };
+    }
     if (data.user && data.session) {
       await this.hydrateFromCloudUser(data.user);
       this.emit();
       return { ok: true, message: 'Account created & signed in!' };
     }
-    return { ok: true, message: 'Account created! Please verify your email inbox to finish signing in.' };
+    return { ok: true, message: 'Account created! Check your email inbox to confirm your account.' };
   }
 
-  /** 100% OFFLINE-CAPABLE GUEST MODE: works with zero internet, saves locally, and upgrades cleanly to Google/Email later! */
   async signInGuest(nickname?: string): Promise<{ ok: boolean; message?: string }> {
     if (!this.state.profile || !this.state.profile.is_guest) {
       this.state.profile = createDefaultProfile(nickname?.trim() || undefined, undefined, true);
@@ -571,7 +650,7 @@ export class GameBackend {
     this.emit();
     return {
       ok: true,
-      message: 'Offline Guest Mode active — Solo 3D AR, Army, Factory & Coins work offline and merge automatically when you link Google/Email!',
+      message: 'Offline Guest Mode active — full Solo 3D AR, Army, Factory & Coins work offline and safely merge once when linked.',
     };
   }
 
@@ -580,19 +659,66 @@ export class GameBackend {
     return this.signUpEmail(email, password, uname);
   }
 
-  async resetPassword(email: string): Promise<{ ok: boolean; message?: string; error?: string }> {
+  async resetPassword(email: string): Promise<{ ok: boolean; message?: string; error?: string; cooldownSec?: number }> {
     if (!this.supabase) return { ok: false, error: 'Cloud backend not configured.' };
-    const { error } = await this.supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: nativeBridge.isAndroid ? 'com.sardarmobeen.mobeenstrikear://auth/callback' : window.location.origin,
-    });
+    const now = Date.now();
+    const waitMs = 60_000 - (now - this.lastResetSentMs);
+    if (waitMs > 0) {
+      return { ok: false, error: `Please wait ${Math.ceil(waitMs / 1000)}s before resending a reset link.`, cooldownSec: Math.ceil(waitMs / 1000) };
+    }
+    const redirectTo = nativeBridge.isAndroid
+      ? 'com.sardarmobeen.mobeenstrikear://auth/callback?type=recovery'
+      : `${window.location.origin}${window.location.pathname}?type=recovery`;
+
+    const { error } = await this.supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
     if (error) return { ok: false, error: error.message };
-    return { ok: true, message: 'Password reset link sent to your email.' };
+    this.lastResetSentMs = now;
+    return { ok: true, message: 'Password reset email sent! Open the link in your inbox to set a new password.' };
   }
 
   async updatePassword(newPassword: string): Promise<{ ok: boolean; error?: string }> {
     if (!this.supabase) return { ok: false, error: 'Cloud account required.' };
+    if (newPassword.length < 6) return { ok: false, error: 'Password must be at least 6 characters.' };
     const { error } = await this.supabase.auth.updateUser({ password: newPassword });
+    if (error) return { ok: false, error: error.message };
+    this.passwordRecoveryMode = false;
+    this.passwordRecoveryError = null;
+    this.emit();
+    return { ok: true };
+  }
+
+  async updateEmail(newEmail: string): Promise<{ ok: boolean; message?: string; error?: string }> {
+    if (!this.supabase) return { ok: false, error: 'Cloud account required.' };
+    const { error } = await this.supabase.auth.updateUser({ email: newEmail.trim() });
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, message: 'Confirmation links sent to verify your new email address.' };
+  }
+
+  async revokeAllSessions(): Promise<{ ok: boolean; error?: string }> {
+    if (!this.supabase) return { ok: true };
+    const { error } = await this.supabase.auth.signOut({ scope: 'global' });
+    this.state.profile = null;
+    this.emit();
     return error ? { ok: false, error: error.message } : { ok: true };
+  }
+
+  async runNetworkDiagnostics(): Promise<{ cloudReachable: boolean; latencyMs: number; localIp: string; online: boolean }> {
+    const start = performance.now();
+    let cloudReachable = false;
+    try {
+      const res = await fetch(`${this.cloudConfig.url}/auth/v1/health`, {
+        headers: { apikey: this.cloudConfig.anonKey },
+      });
+      cloudReachable = res.ok;
+    } catch {
+      cloudReachable = false;
+    }
+    return {
+      cloudReachable,
+      latencyMs: Math.round(performance.now() - start),
+      localIp: nativeBridge.getLocalIp(),
+      online: typeof navigator !== 'undefined' ? navigator.onLine : true,
+    };
   }
 
   async signOut(): Promise<void> {
@@ -608,7 +734,7 @@ export class GameBackend {
     if (this.supabase && this.state.profile && !this.state.profile.is_guest) {
       const { error } = await this.supabase.functions.invoke('msar-delete-account', { body: {} });
       if (error) return { ok: false, error: error.message };
-      await this.supabase.auth.signOut();
+      await this.supabase.auth.signOut({ scope: 'global' });
     }
     localStorage.removeItem(STORAGE_KEYS.localState);
     this.state = this.createEmptyState();

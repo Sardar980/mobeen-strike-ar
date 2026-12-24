@@ -209,7 +209,7 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
               `
               : `
                 <div class="card card-neon">
-                  <div class="card-title">🎒 Custom Combat Loadouts (3 Slots)</div>
+                  <div class="card-title">🎒 Custom Combat Loadouts (3 Presets • 3 Weapon Slots)</div>
                   ${state.loadouts
                     .map(
                       (preset, idx) => `
@@ -219,13 +219,22 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
                         <button class="btn btn-sm ${state.activeLoadoutIndex === idx ? 'btn-primary' : 'btn-ghost'}" data-sel-lo="${idx}">${state.activeLoadoutIndex === idx ? '✓ Active' : 'Select'}</button>
                       </div>
                       <div style="font-size:11px;color:#cbd5e1;margin-top:6px;line-height:1.6;">
-                        Primary: <b>${esc(getWeaponById(preset.primary).name)}</b> • Secondary: <b>${esc(getWeaponById(preset.secondary).name)}</b><br/>
-                        Tactical: <b>${esc(EQUIPMENT.find((e) => e.id === preset.tactical)?.name)}</b> • Grenade: <b>${esc(EQUIPMENT.find((e) => e.id === preset.grenade)?.name)}</b>
+                        1. Primary: <b>${esc(getWeaponById(preset.primary).name)}</b> &bull; 2. Secondary: <b>${esc(getWeaponById(preset.secondary).name)}</b><br/>
+                        3. Special Slot: <b>${esc(getWeaponById(preset.special || preset.primary).name)}</b><br/>
+                        Tactical: <b>${esc(EQUIPMENT.find((e) => e.id === preset.tactical)?.name)}</b> &bull; Grenade: <b>${esc(EQUIPMENT.find((e) => e.id === preset.grenade)?.name)}</b>
                       </div>
                     </div>
                   `
                     )
                     .join('')}
+                  <div class="field" style="margin-top:8px;">
+                    <label>3rd Weapon Slot (Special / Heavy Backup for Active Loadout)</label>
+                    <select class="select" id="sel-special-weapon">
+                      ${WEAPONS.filter((w) => backend.isItemUnlocked(w.slot, w.id))
+                        .map((w) => `<option value="${w.id}" ${(lo.special || lo.primary) === w.id ? 'selected' : ''}>${esc(w.name)} (${w.slot.toUpperCase()})</option>`)
+                        .join('')}
+                    </select>
+                  </div>
                 </div>
               `
           }
@@ -346,6 +355,11 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
     root.querySelectorAll<HTMLElement>('[data-sel-lo]').forEach((b) =>
       b.addEventListener('click', () => { backend.selectLoadout(Number(b.getAttribute('data-sel-lo'))); showToast('Active loadout switched!'); draw(); })
     );
+    root.querySelector('#sel-special-weapon')?.addEventListener('change', (e) => {
+      backend.updateActiveLoadout({ special: (e.target as HTMLSelectElement).value as WeaponId });
+      showToast('3rd Special weapon slot updated!');
+      draw();
+    });
   };
 
   draw();
@@ -420,18 +434,56 @@ export function renderFactoryScreen(root: HTMLElement, actions: AppActions): () 
           </div>
 
           <div class="card">
-            <div class="card-title">🤖 Drone & Character Cosmetics</div>
+            <div class="card-title">🤖 Drone &amp; Character Cosmetics</div>
             <div class="row wrap" style="margin-bottom:8px;">
               ${DRONE_SKINS.map((ds) => {
                 const owned = ds.cost === 0 || backend.isItemUnlocked('drone_skin', ds.id);
                 return `<button class="btn btn-sm ${prof.drone_skin === ds.id ? 'btn-primary' : 'btn-ghost'}" style="border-color:${ds.color};" data-dskin="${ds.id}">${owned ? '' : '🔒 '}Drone: ${esc(ds.name)}</button>`;
               }).join('')}
             </div>
-            <div class="row wrap">
+            <div class="row wrap" style="margin-bottom:10px;">
               ${ARMOR_SKINS.map((as) => {
                 const owned = as.cost === 0 || backend.isItemUnlocked('skin', as.id);
                 return `<button class="btn btn-sm ${prof.armor_skin === as.id ? 'btn-emerald' : 'btn-ghost'}" style="border-color:${as.color};" data-askin="${as.id}">${owned ? '' : '🔒 '}Armor: ${esc(as.name)}</button>`;
               }).join('')}
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label>Tactical Helmet</label>
+                <select class="select" id="fac-helmet">
+                  <option value="vanguard_visor" ${(prof.helmet_skin || 'vanguard_visor') === 'vanguard_visor' ? 'selected' : ''}>Vanguard Visor</option>
+                  <option value="recon_optic" ${prof.helmet_skin === 'recon_optic' ? 'selected' : ''}>Recon Optic Hood</option>
+                  <option value="titan_helm" ${prof.helmet_skin === 'titan_helm' ? 'selected' : ''}>Titan Assault Helm</option>
+                  <option value="apex_gold_helm" ${prof.helmet_skin === 'apex_gold_helm' ? 'selected' : ''}>Apex Gold Crest</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Combat Gloves</label>
+                <select class="select" id="fac-gloves">
+                  <option value="carbon_grip" ${(prof.gloves_skin || 'carbon_grip') === 'carbon_grip' ? 'selected' : ''}>Carbon Tactical Grip</option>
+                  <option value="plasma_knuckle" ${prof.gloves_skin === 'plasma_knuckle' ? 'selected' : ''}>Plasma Knuckle</option>
+                  <option value="stealth_weave" ${prof.gloves_skin === 'stealth_weave' ? 'selected' : ''}>Stealth Weave</option>
+                  <option value="gold_command" ${prof.gloves_skin === 'gold_command' ? 'selected' : ''}>Gold Command</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Commander Emblem</label>
+                <select class="select" id="fac-emblem">
+                  <option value="strike_crest" ${(prof.emblem || 'strike_crest') === 'strike_crest' ? 'selected' : ''}>⚡ Strike Crest</option>
+                  <option value="cyber_falcon" ${prof.emblem === 'cyber_falcon' ? 'selected' : ''}>🦅 Cyber Falcon</option>
+                  <option value="omega_skull" ${prof.emblem === 'omega_skull' ? 'selected' : ''}>👑 Omega Crown</option>
+                  <option value="titan_shield" ${prof.emblem === 'titan_shield' ? 'selected' : ''}>🛡️ Titan Shield</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Lobby Banner</label>
+                <select class="select" id="fac-banner">
+                  <option value="neon_vanguard" ${(prof.banner || 'neon_vanguard') === 'neon_vanguard' ? 'selected' : ''}>Neon Vanguard</option>
+                  <option value="solar_citadel" ${prof.banner === 'solar_citadel' ? 'selected' : ''}>Solar Citadel</option>
+                  <option value="obsidian_ops" ${prof.banner === 'obsidian_ops' ? 'selected' : ''}>Obsidian Ops</option>
+                  <option value="gold_dynasty" ${prof.banner === 'gold_dynasty' ? 'selected' : ''}>Gold Dynasty</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -535,6 +587,17 @@ export function renderFactoryScreen(root: HTMLElement, actions: AppActions): () 
         await backend.updateProfile({ armor_skin: as.id });
         showToast(`Armor skin ${as.name} applied!`);
         draw();
+      })
+    );
+    root.querySelectorAll('#fac-helmet,#fac-gloves,#fac-emblem,#fac-banner').forEach((el) =>
+      el.addEventListener('change', async () => {
+        await backend.updateProfile({
+          helmet_skin: (root.querySelector('#fac-helmet') as HTMLSelectElement).value,
+          gloves_skin: (root.querySelector('#fac-gloves') as HTMLSelectElement).value,
+          emblem: (root.querySelector('#fac-emblem') as HTMLSelectElement).value,
+          banner: (root.querySelector('#fac-banner') as HTMLSelectElement).value,
+        });
+        showToast('Operator gear customization saved!');
       })
     );
   };
@@ -843,18 +906,30 @@ export function mountBattleScreen3D(
       <div class="hud-layer" style="z-index:5;opacity:${settings.hudOpacity};">
         <div class="hud-top">
           <div class="hud-pill-bar">
-            <div style="font-size:11px;font-weight:900;color:#00f0ff;" id="hud-obj">${esc(config.title)}</div>
-            <div class="row">
-              <button class="btn btn-sm btn-ghost hud-interactive" id="hud-cal" style="min-height:26px;padding:2px 8px;font-size:10px;">🧭 Calibrate AR</button>
+            <div style="font-size:11px;font-weight:900;color:#00f0ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" id="hud-obj">${esc(config.title)}</div>
+            <div class="row" style="gap:5px;flex-shrink:0;">
+              <button class="btn btn-sm btn-ghost hud-interactive" id="hud-cal" style="min-height:26px;padding:2px 7px;font-size:10px;">🧭 AR</button>
               <span class="pill" id="hud-timer">03:00</span>
-              <button class="btn btn-sm btn-danger hud-interactive" id="hud-exit" style="min-height:26px;padding:2px 8px;font-size:10px;">EXIT</button>
+              <button class="btn btn-sm btn-gold hud-interactive" id="hud-pause" style="min-height:26px;padding:2px 8px;font-size:10px;">⏸ PAUSE</button>
             </div>
           </div>
 
-          <div class="row-between" style="font-size:10px;padding:0 4px;">
-            <span class="pill" id="hud-ar-mode">3D AR Initializing...</span>
-            <span class="pill pill-gold" id="hud-cover">Scanning Room...</span>
-            <span class="pill" id="hud-net">60 FPS</span>
+          <div class="row-between" style="font-size:10px;padding:0 4px;align-items:flex-start;">
+            <div style="display:flex;flex-direction:column;gap:4px;">
+              <div class="row" style="gap:4px;">
+                <span class="pill" id="hud-ar-mode">3D AR Initializing...</span>
+                <span class="pill pill-gold" id="hud-cover">Scanning...</span>
+                <span class="pill" id="hud-net">60 FPS</span>
+              </div>
+              <div id="hud-event-banner" class="pill pill-magenta" style="display:none;font-weight:900;width:fit-content;"></div>
+              <div id="hud-killfeed" style="font-size:11px;color:#e2e8f0;text-shadow:0 1px 4px #000;padding:0 2px;"></div>
+            </div>
+
+            <!-- Live 2D Tactical Radar Mini-Map -->
+            <div class="radar-box" id="hud-radar" aria-label="Tactical Radar">
+              <div style="position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:#00f0ff;transform:translate(-50%,-50%);box-shadow:0 0 8px #00f0ff;"></div>
+              <div id="hud-radar-blips" style="position:absolute;inset:0;"></div>
+            </div>
           </div>
 
           <div id="hud-boss-bar" style="display:none;" class="hud-pill-bar">
@@ -866,8 +941,6 @@ export function mountBattleScreen3D(
               <div class="bar-track" style="height:4px;"><div class="bar-fill" id="hud-boss-shd" style="width:100%"></div></div>
             </div>
           </div>
-
-          <div id="hud-killfeed" style="font-size:11px;color:#e2e8f0;text-shadow:0 1px 4px #000;padding:0 4px;"></div>
         </div>
 
         <div class="hud-bottom">
@@ -877,7 +950,8 @@ export function mountBattleScreen3D(
               <div class="row-between" style="font-size:11px;margin-bottom:3px;">
                 <span>❤️ HP <b id="hud-hp">100</b></span>
                 <span>🛡️ SHD <b id="hud-shd">60</b></span>
-                <span>🎯 <b id="hud-acc">100%</b> • K:<b id="hud-kills">0</b></span>
+                <span id="hud-team-score" style="display:none;color:#facc15;font-weight:800;">A:0 - O:0</span>
+                <span>🎯 <b id="hud-acc">100%</b> &bull; K:<b id="hud-kills">0</b></span>
               </div>
               <div class="bar-track" style="height:6px;margin-bottom:3px;"><div class="bar-fill bar-fill-hp" id="hud-hp-bar" style="width:100%"></div></div>
               <div class="bar-track" style="height:5px;"><div class="bar-fill" id="hud-shd-bar" style="width:100%"></div></div>
@@ -885,7 +959,13 @@ export function mountBattleScreen3D(
           </div>
 
           <div class="hud-controls ${settings.leftHanded ? 'left-handed' : ''}">
-            <div class="hud-interactive" style="display:flex;flex-direction:column;gap:6px;">
+            <div class="hud-interactive" style="display:flex;flex-direction:column;gap:5px;">
+              <!-- 3-Weapon-Slot Tactical Switcher -->
+              <div class="row" style="gap:4px;">
+                <button class="slot-pill active" id="slot-primary" data-wslot="primary">1: PRI</button>
+                <button class="slot-pill" id="slot-secondary" data-wslot="secondary">2: SEC</button>
+                <button class="slot-pill" id="slot-special" data-wslot="special">3: SPC</button>
+              </div>
               <div class="row">
                 <button class="ability-btn" data-ab="${tactDef.id}" title="${esc(tactDef.name)}">
                   <span>${tactDef.icon}</span>
@@ -897,10 +977,8 @@ export function mountBattleScreen3D(
                   <span style="font-size:9px;color:#facc15;" id="ab-ch-${grenDef.id}">x${grenDef.maxChargesPerMatch}</span>
                   <span class="ability-cd" id="ab-cd-${grenDef.id}" style="display:none;">0</span>
                 </button>
-              </div>
-              <div class="row">
-                <button class="btn btn-sm btn-ghost" id="hud-swap">🔄 SWAP</button>
-                <button class="btn btn-sm btn-gold" id="hud-reload">🔋 RELOAD</button>
+                <button class="btn btn-sm btn-ghost" id="hud-swap" style="min-height:42px;padding:4px 8px;">🔄</button>
+                <button class="btn btn-sm btn-gold" id="hud-reload" style="min-height:42px;padding:4px 8px;">🔋</button>
               </div>
               <div style="font-size:11px;font-weight:800;color:#00f0ff;text-shadow:0 1px 4px #000;" id="hud-ammo">30 / 30</div>
             </div>
@@ -910,6 +988,27 @@ export function mountBattleScreen3D(
                 ? `<div class="pill pill-gold hud-interactive" style="padding:10px 14px;">👁️ SPECTATOR</div>`
                 : `<button class="fire-btn hud-interactive" id="hud-fire">FIRE</button>`
             }
+          </div>
+        </div>
+      </div>
+
+      <!-- Fullscreen Pause Menu Overlay with Resume & Quit Confirmation -->
+      <div id="hud-pause-modal" style="display:none;position:absolute;inset:0;z-index:20;background:rgba(4,8,20,0.86);backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:18px;">
+        <div class="card card-neon" style="width:100%;max-width:340px;text-align:center;">
+          <div class="aaa-subtitle" style="font-size:10px;">COMBAT SUSPENDED</div>
+          <h3 style="margin:4px 0 12px;color:#00f0ff;">MATCH PAUSED</h3>
+          <div id="pause-main-actions" style="display:flex;flex-direction:column;gap:8px;">
+            <button id="btn-pause-resume" class="btn btn-primary btn-block">▶ Resume Combat</button>
+            <button id="btn-pause-cal" class="btn btn-ghost btn-block btn-sm">🧭 Re-Calibrate AR Horizon</button>
+            <button id="btn-pause-mute" class="btn btn-ghost btn-block btn-sm">🔊 Toggle Audio Mute</button>
+            <button id="btn-pause-quit-ask" class="btn btn-danger btn-block btn-sm">🚪 End &amp; Quit Match</button>
+          </div>
+          <div id="pause-quit-confirm" style="display:none;flex-direction:column;gap:8px;">
+            <div style="font-size:12px;color:#fca5a5;margin-bottom:4px;">Confirm ending this match now? Progress &amp; stats earned so far will be recorded.</div>
+            <div class="row">
+              <button id="btn-quit-cancel" class="btn btn-ghost btn-sm" style="flex:1;">Cancel</button>
+              <button id="btn-quit-confirm" class="btn btn-danger btn-sm" style="flex:1;">Confirm Quit</button>
+            </div>
           </div>
         </div>
       </div>
@@ -934,6 +1033,47 @@ export function mountBattleScreen3D(
       set('hud-acc', `${h.accuracy}%`);
       set('hud-kills', String(h.kills));
       set('hud-ammo', h.reloading ? `${h.weaponName} • RELOAD ${Math.round(h.reloadProgress * 100)}%` : `${h.weaponName} • ${h.ammo}/${h.maxAmmo}`);
+
+      const ts = root.querySelector('#hud-team-score') as HTMLElement | null;
+      if (ts) {
+        if (config.room || h.scoreAlpha > 0 || h.scoreOmega > 0) {
+          ts.style.display = 'inline';
+          ts.textContent = `A:${h.scoreAlpha} - O:${h.scoreOmega}`;
+        } else ts.style.display = 'none';
+      }
+
+      // 3-slot weapon indicator highlight
+      (['primary', 'secondary', 'special'] as const).forEach((sl, idx) => {
+        const el = root.querySelector(`#slot-${sl}`);
+        if (el) {
+          el.classList.toggle('active', h.activeSlot === sl);
+          el.textContent = `${idx + 1}: ${h.slotNames[sl].split(' ')[0]}`;
+        }
+      });
+
+      // Dynamic combat event banner
+      const evEl = root.querySelector('#hud-event-banner') as HTMLElement | null;
+      if (evEl) {
+        if (h.dynamicEventBanner) {
+          evEl.style.display = 'inline-flex';
+          evEl.textContent = `⚡ ${h.dynamicEventBanner}`;
+        } else {
+          evEl.style.display = 'none';
+        }
+      }
+
+      // 2D Tactical Radar blips
+      const blipsEl = root.querySelector('#hud-radar-blips');
+      if (blipsEl) {
+        blipsEl.innerHTML = h.radarBlips
+          .map((b) => {
+            const left = Math.max(8, Math.min(92, 50 + b.x * 42));
+            const top = Math.max(8, Math.min(92, 50 + b.z * 42));
+            const sz = b.isBoss ? 8 : 5;
+            return `<span style="position:absolute;left:${left.toFixed(1)}%;top:${top.toFixed(1)}%;width:${sz}px;height:${sz}px;border-radius:50%;background:${b.color};transform:translate(-50%,-50%);box-shadow:0 0 6px ${b.color};"></span>`;
+          })
+          .join('');
+      }
 
       const hpB = root.querySelector('#hud-hp-bar') as HTMLElement | null;
       if (hpB) hpB.style.width = `${Math.round((h.hp / Math.max(1, h.maxHp)) * 100)}%`;
@@ -988,9 +1128,54 @@ export function mountBattleScreen3D(
 
   root.querySelector('#hud-reload')?.addEventListener('click', () => engine.triggerReload());
   root.querySelector('#hud-swap')?.addEventListener('click', () => engine.swapWeapon());
+  root.querySelectorAll<HTMLElement>('[data-wslot]').forEach((b) =>
+    b.addEventListener('click', () => engine.selectWeaponSlot(b.getAttribute('data-wslot') as 'primary' | 'secondary' | 'special'))
+  );
   root.querySelector('#hud-cal')?.addEventListener('click', () => { engine.calibrateRoom(); showToast('AR Horizon Calibrated!'); });
-  root.querySelector('#hud-exit')?.addEventListener('click', () => engine.finishEarly());
   root.querySelectorAll<HTMLElement>('[data-ab]').forEach((b) => b.addEventListener('click', () => engine.triggerAbility(b.getAttribute('data-ab') as AbilityId)));
+
+  // Pause overlay & Quit confirmation
+  const pauseModal = root.querySelector('#hud-pause-modal') as HTMLElement | null;
+  const pauseMain = root.querySelector('#pause-main-actions') as HTMLElement | null;
+  const pauseQuit = root.querySelector('#pause-quit-confirm') as HTMLElement | null;
+  let mutedLocal = settings.masterVolume === 0;
+
+  const openPause = () => {
+    engine.setPaused(true);
+    if (pauseModal) pauseModal.style.display = 'flex';
+    if (pauseMain) pauseMain.style.display = 'flex';
+    if (pauseQuit) pauseQuit.style.display = 'none';
+  };
+  const closePause = () => {
+    if (pauseModal) pauseModal.style.display = 'none';
+    engine.setPaused(false);
+  };
+
+  root.querySelector('#hud-pause')?.addEventListener('click', openPause);
+  root.querySelector('#btn-pause-resume')?.addEventListener('click', closePause);
+  root.querySelector('#btn-pause-cal')?.addEventListener('click', () => {
+    engine.calibrateRoom();
+    showToast('AR Horizon Calibrated!');
+    closePause();
+  });
+  root.querySelector('#btn-pause-mute')?.addEventListener('click', () => {
+    mutedLocal = !mutedLocal;
+    soundEngine.configure(mutedLocal ? 0 : settings.masterVolume || 0.85, settings.sfxVolume, settings.musicVolume);
+    showToast(mutedLocal ? 'Audio Muted' : 'Audio Unmuted');
+  });
+  root.querySelector('#btn-pause-quit-ask')?.addEventListener('click', () => {
+    if (pauseMain) pauseMain.style.display = 'none';
+    if (pauseQuit) pauseQuit.style.display = 'flex';
+  });
+  root.querySelector('#btn-quit-cancel')?.addEventListener('click', () => {
+    if (pauseQuit) pauseQuit.style.display = 'none';
+    if (pauseMain) pauseMain.style.display = 'flex';
+  });
+  root.querySelector('#btn-quit-confirm')?.addEventListener('click', () => {
+    if (pauseModal) pauseModal.style.display = 'none';
+    engine.setPaused(false);
+    engine.finishEarly();
+  });
 
   return engine;
 }

@@ -119,4 +119,14 @@ class AndroidBridge(
     fun clearAppCache(): Boolean {
         return activity.clearNativeCache()
     }
+
+    @JavascriptInterface
+    fun setOrientationMode(mode: String) {
+        activity.applyOrientationMode(mode)
+    }
+
+    @JavascriptInterface
+    fun shareInvite(message: String, preferWhatsApp: Boolean) {
+        activity.openShareInviteSheet(message, preferWhatsApp)
+    }
 }

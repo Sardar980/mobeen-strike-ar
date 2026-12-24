@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { computeLevelFromXp, computeRankTier, GameBackend } from '../backend/GameBackend';
-import { sanitizeSafeChatText } from '../backend/MultiplayerSync';
+import { MultiplayerSync, sanitizeSafeChatText } from '../backend/MultiplayerSync';
 import {
   BATTLE_PASS_REWARDS,
   BOSS_DEFINITIONS,
@@ -24,7 +24,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
 });
 
-describe('Mobeen Strike AR v2.0 — 3D Arsenal, Progression, Store, Battle Pass & Squad Tests', () => {
+describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Loadouts & Settings Tests', () => {
   beforeEach(() => store.clear());
 
   it('verifies creator branding, Viper Pistol / Gaper / Onyx progression, 6 rarities & full catalog', () => {
@@ -51,13 +51,22 @@ describe('Mobeen Strike AR v2.0 — 3D Arsenal, Progression, Store, Battle Pass 
     expect(sanitizeSafeChatText('<b>no cheat</b>')).toBe('bno ***/b');
   });
 
-  it('supports 100% offline Guest Mode, Daily Rewards, Factory customization, Store & Squads', async () => {
+  it('supports 100% offline Guest Mode, 3-slot Loadouts, Daily Rewards, Factory customization, Store & Squads', async () => {
     const gb = new GameBackend();
     const guest = await gb.signInGuest('SardarMobeen');
     expect(guest.ok).toBe(true);
     expect(gb.getProfile()?.is_guest).toBe(true);
     expect(gb.isItemUnlocked('secondary', 'viper_pistol')).toBe(true);
     expect(gb.isItemUnlocked('primary', 'vanguard_plasma')).toBe(true);
+
+    // 3rd weapon slot in active loadout
+    gb.updateActiveLoadout({ special: 'viper_pistol' });
+    expect(gb.getActiveLoadout().special).toBe('viper_pistol');
+
+    // Operator helmet / gloves / emblem / banner persistence
+    await gb.updateProfile({ helmet_skin: 'apex_gold_helm', gloves_skin: 'gold_command', emblem: 'cyber_falcon', banner: 'gold_dynasty' });
+    expect(gb.getProfile()?.helmet_skin).toBe('apex_gold_helm');
+    expect(gb.getProfile()?.banner).toBe('gold_dynasty');
 
     // Daily login reward
     const daily = await gb.claimDailyLoginReward();
@@ -77,7 +86,7 @@ describe('Mobeen Strike AR v2.0 — 3D Arsenal, Progression, Store, Battle Pass 
 
     // Match submission & Battle Pass tier claim
     const match = await gb.submitMatchResult({
-      game_mode: 'solo',
+      game_mode: 'capture_core',
       is_multiplayer: false,
       ar_mode: 'estimated_vision',
       duration_seconds: 55,
@@ -101,6 +110,55 @@ describe('Mobeen Strike AR v2.0 — 3D Arsenal, Progression, Store, Battle Pass 
     const sq = await gb.createSquad('Cyber Falcons', 'FLCN', 'shield_apex');
     expect(sq.ok).toBe(true);
     expect(gb.getProfile()?.squad_tag).toBe('FLCN');
+  });
+
+  it('handles expired password recovery deep links, advanced settings, and WhatsApp invite generation', async () => {
+    const gb = new GameBackend();
+    await gb.signInGuest('CommanderTest');
+
+    // Expired recovery link detection
+    const rec = await gb.handleOAuthCallbackUrl(
+      'com.sardarmobeen.mobeenstrikear://auth/callback?type=recovery&error=access_denied&error_description=Email+link+is+invalid+or+has+expired'
+    );
+    expect(rec.ok).toBe(false);
+    expect(gb.isPasswordRecoveryActive).toBe(true);
+    expect(gb.recoveryError).toContain('expired');
+    gb.clearPasswordRecovery();
+    expect(gb.isPasswordRecoveryActive).toBe(false);
+
+    // Advanced v2.1 settings persistence
+    const updated = gb.updateSettings({
+      graphics: 'ultra',
+      orientationMode: 'landscape_lock',
+      hudLayout: 'claw',
+      resolutionScale: 0.85,
+      adsSensitivity: 1.2,
+      gyroEnabled: false,
+    });
+    expect(updated.graphics).toBe('ultra');
+    expect(updated.orientationMode).toBe('landscape_lock');
+    expect(updated.hudLayout).toBe('claw');
+
+    // WhatsApp invite message builder for 12v12 / Private Room
+    const mp = new MultiplayerSync();
+    const { backend } = await import('../backend/GameBackend');
+    await backend.signInGuest('HostTester');
+    const created = await mp.createRoom({
+      roomName: 'Falcon 12v12',
+      gameMode: '12v12',
+      isPrivate: true,
+      requireHostApproval: true,
+      maxPlayers: 24,
+      allowSpectators: true,
+      transport: 'local_bots',
+      customRules: { scoreLimit: 25, timeLimitSec: 210, friendlyFire: false, abilitiesEnabled: true },
+    });
+    expect(created.ok).toBe(true);
+    const waText = mp.buildWhatsAppInviteMessage();
+    expect(waText).toContain('MOBEEN STRIKE AR');
+    expect(waText).toContain('com.sardarmobeen.mobeenstrikear://room/');
+    expect(waText).toContain('https://mobeen-strike-ar.vercel.app/?join=');
+    await mp.leaveRoom();
   });
 
   it('blocks service_role keys in client cloud config', () => {

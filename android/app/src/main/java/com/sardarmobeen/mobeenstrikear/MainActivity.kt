@@ -175,6 +175,10 @@ class MainActivity : AppCompatActivity() {
                     pendingOAuthUrl = null
                     deliverOAuthCallback(pending)
                 }
+                pendingRoomCode?.let { code ->
+                    pendingRoomCode = null
+                    deliverRoomInvite(code)
+                }
             }
         }
 
@@ -196,10 +200,29 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleOAuthIntent(intent: Intent?) {
-        val data: Uri? = intent?.data
-        if (data != null && data.scheme == "com.sardarmobeen.mobeenstrikear") {
-            deliverOAuthCallback(data.toString())
+        val data: Uri = intent?.data ?: return
+        if (data.scheme == "com.sardarmobeen.mobeenstrikear") {
+            if (data.host == "room") {
+                val code = data.pathSegments.firstOrNull()?.uppercase() ?: data.getQueryParameter("code")?.uppercase()
+                if (!code.isNullOrBlank()) {
+                    deliverRoomInvite(code)
+                }
+            } else {
+                deliverOAuthCallback(data.toString())
+            }
         }
+    }
+
+    private var pendingRoomCode: String? = null
+
+    private fun deliverRoomInvite(code: String) {
+        if (!webPageLoaded) {
+            pendingRoomCode = code
+            return
+        }
+        webView.postDelayed({
+            dispatchToJs("native:roomInvite", JSONObject().put("roomCode", code))
+        }, 250L)
     }
 
     private fun deliverOAuthCallback(callbackUrl: String) {
@@ -210,6 +233,70 @@ class MainActivity : AppCompatActivity() {
         webView.postDelayed({
             dispatchToJs("native:oauthCallback", JSONObject().put("url", callbackUrl))
         }, 250L)
+    }
+
+    fun applyOrientationMode(mode: String) {
+        runOnUiThread {
+            val controller = WindowInsetsControllerCompat(window, window.decorView)
+            when (mode) {
+                "gameplay_landscape" -> {
+                    requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    controller.hide(WindowInsetsCompat.Type.systemBars())
+                }
+                "landscape_lock" -> {
+                    requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    controller.show(WindowInsetsCompat.Type.systemBars())
+                }
+                "portrait_menu" -> {
+                    requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                    controller.show(WindowInsetsCompat.Type.systemBars())
+                }
+                else -> {
+                    requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+                    controller.show(WindowInsetsCompat.Type.systemBars())
+                }
+            }
+        }
+    }
+
+    fun openShareInviteSheet(message: String, preferWhatsApp: Boolean) {
+        runOnUiThread {
+            try {
+                if (preferWhatsApp) {
+                    val waIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        setPackage("com.whatsapp")
+                        putExtra(Intent.EXTRA_TEXT, message)
+                    }
+                    if (waIntent.resolveActivity(packageManager) != null) {
+                        startActivity(waIntent)
+                        return@runOnUiThread
+                    }
+                }
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "Mobeen Strike AR — Squad Match Invite")
+                    putExtra(Intent.EXTRA_TEXT, message)
+                }
+                startActivity(Intent.createChooser(shareIntent, "Invite Friend via WhatsApp or App"))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val isLand = newConfig.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        webView.postDelayed({
+            dispatchToJs(
+                "native:orientationChanged",
+                JSONObject()
+                    .put("orientation", if (isLand) "landscape" else "portrait")
+                    .put("screenWidthDp", newConfig.screenWidthDp)
+                    .put("screenHeightDp", newConfig.screenHeightDp)
+            )
+        }, 80L)
     }
 
     fun hasCameraPermission(): Boolean {

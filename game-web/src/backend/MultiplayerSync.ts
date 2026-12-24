@@ -68,6 +68,7 @@ export class MultiplayerSync {
     roomName: string;
     gameMode: GameModeId;
     isPrivate: boolean;
+    requireHostApproval?: boolean;
     password?: string;
     maxPlayers: number;
     allowSpectators: boolean;
@@ -92,6 +93,7 @@ export class MultiplayerSync {
     let roomId = `room_${Date.now()}`;
     let lanIp: string | undefined;
     let lanPort: number | undefined;
+    const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
 
     if (opts.transport === 'lan_wifi') {
       const lan = nativeBridge.startLanHost(roomCode, profile.username, opts.gameMode);
@@ -115,6 +117,8 @@ export class MultiplayerSync {
           room_name: opts.roomName.trim() || `${profile.username}'s Arena`,
           game_mode: opts.gameMode,
           is_private: opts.isPrivate,
+          require_host_approval: Boolean(opts.requireHostApproval),
+          expires_at: expiresAt,
           password_hash: passwordHash,
           max_players: opts.maxPlayers,
           allow_spectators: opts.allowSpectators,
@@ -140,6 +144,8 @@ export class MultiplayerSync {
       game_mode: opts.gameMode,
       is_private: opts.isPrivate,
       has_password: Boolean(opts.password?.trim()),
+      require_host_approval: Boolean(opts.requireHostApproval),
+      expires_at: expiresAt,
       max_players: opts.maxPlayers,
       allow_spectators: opts.allowSpectators,
       custom_rules: opts.customRules,
@@ -148,6 +154,7 @@ export class MultiplayerSync {
       lan_ip: lanIp,
       lan_port: lanPort,
       participants: [selfPart],
+      pending_requests: [],
       rematch_votes: [],
     };
     this.chatMessages = [
@@ -155,7 +162,7 @@ export class MultiplayerSync {
         id: `sys_${Date.now()}`,
         sender_id: 'system',
         sender_name: 'COMMAND',
-        body: `Match Code ${roomCode} active (${opts.transport === 'lan_wifi' ? `LAN ${lanIp}:${lanPort}` : opts.transport === 'supabase_realtime' ? 'Online Cloud Sync' : 'AI Squad Skirmish'}).`,
+        body: `Match Code ${roomCode} created (${opts.requireHostApproval ? 'Host Approval Enabled • ' : ''}${opts.transport === 'lan_wifi' ? `LAN ${lanIp}:${lanPort}` : opts.transport === 'supabase_realtime' ? 'Online Cloud Sync' : 'AI Squad Skirmish'}).`,
         created_at: new Date().toISOString(),
       },
     ];
@@ -168,16 +175,56 @@ export class MultiplayerSync {
     return { ok: true, room: this.activeRoom };
   }
 
-  async joinRoomByCode(roomCode: string, password = '', asSpectator = false): Promise<{ ok: boolean; error?: string }> {
+  buildWhatsAppInviteMessage(): string {
+    if (!this.activeRoom) return '';
+    const r = this.activeRoom;
+    const webLink = `https://mobeen-strike-ar.vercel.app/?join=${r.room_code}`;
+    const appLink = `com.sardarmobeen.mobeenstrikear://room/${r.room_code}`;
+    return [
+      `⚡ MOBEEN STRIKE AR — SQUAD MATCH INVITE`,
+      `Mode: ${r.game_mode.toUpperCase()} | Room: ${r.room_name}`,
+      `Room Code: ${r.room_code}`,
+      r.lan_ip ? `Wi-Fi LAN Host: ${r.lan_ip}:${r.lan_port}` : `Join Link: ${webLink}`,
+      `Open in Android App: ${appLink}`,
+    ].join('\n');
+  }
+
+  async refreshPendingJoinRequests(): Promise<void> {
+    if (!this.activeRoom || !backend.isSignedInCloud || !backend.client || this.activeRoom.transport !== 'supabase_realtime') return;
+    const { data } = await backend.client
+      .from('msar_room_join_requests')
+      .select('*')
+      .eq('room_id', this.activeRoom.id)
+      .eq('status', 'pending')
+      .order('created_at', { ascending: true });
+    this.activeRoom.pending_requests = (data || []) as MultiplayerRoom['pending_requests'];
+    this.emit();
+  }
+
+  async respondJoinRequest(requestId: number, approve: boolean): Promise<{ ok: boolean; error?: string }> {
+    if (!backend.isSignedInCloud || !backend.client) return { ok: false, error: 'Cloud required' };
+    const { data, error } = await backend.client.functions.invoke('msar-room-action', {
+      body: { action: 'respond_join_request', request_id: requestId, approve },
+    });
+    if (error || data?.error) return { ok: false, error: error?.message || data?.error };
+    await this.refreshPendingJoinRequests();
+    return { ok: true };
+  }
+
+  async joinRoomByCode(roomCode: string, password = '', asSpectator = false): Promise<{ ok: boolean; pendingApproval?: boolean; message?: string; error?: string }> {
     const profile = backend.getProfile();
     if (!profile || !backend.isSignedInCloud || !backend.client) {
       return { ok: false, error: 'Sign in with Google or Email to join Online Room Codes.' };
     }
     const code = roomCode.trim().toUpperCase();
     const { data, error } = await backend.client.functions.invoke('msar-room-action', {
-      body: { action: 'join_by_code', room_code: code, password, as_spectator: asSpectator },
+      body: { action: 'request_join', room_code: code, password, as_spectator: asSpectator },
     });
-    if (error || !data?.room) return { ok: false, error: error?.message || data?.error || 'Room not found' };
+    if (error) return { ok: false, error: error.message || 'Room not found' };
+    if (data?.pending_approval) {
+      return { ok: true, pendingApproval: true, message: data.message || 'Join request sent — waiting for host approval.' };
+    }
+    if (!data?.room) return { ok: false, error: data?.error || 'Room not found' };
 
     await this.leaveRoom();
     const r = data.room;
@@ -189,6 +236,8 @@ export class MultiplayerSync {
       game_mode: r.game_mode,
       is_private: r.is_private,
       has_password: Boolean(r.password_hash),
+      require_host_approval: Boolean(r.require_host_approval),
+      expires_at: r.expires_at,
       max_players: r.max_players,
       allow_spectators: r.allow_spectators,
       custom_rules: r.custom_rules,
@@ -199,6 +248,7 @@ export class MultiplayerSync {
         team: asSpectator ? 'spectator' : r.game_mode === 'ffa' ? 'ffa' : 'omega',
         is_ready: false, is_connected: true, ping_ms: 0,
       }],
+      pending_requests: [],
       rematch_votes: r.rematch_votes || [],
     };
     this.connectRealtimeChannel(r.room_code);
@@ -374,6 +424,11 @@ export class MultiplayerSync {
   }
 
   async leaveRoom(): Promise<void> {
+    if (this.activeRoom && this.activeRoom.transport === 'supabase_realtime' && backend.isSignedInCloud && backend.client) {
+      backend.client.functions.invoke('msar-room-action', {
+        body: { action: 'transfer_host_or_close', room_id: this.activeRoom.id },
+      }).catch(() => {});
+    }
     if (this.pingTimer) { clearInterval(this.pingTimer); this.pingTimer = null; }
     if (this.channel) { await this.channel.unsubscribe(); this.channel = null; }
     this.unsubLan?.();

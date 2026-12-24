@@ -24,6 +24,8 @@ interface AndroidBridgeGlobal {
   startLanDiscovery(): void;
   stopLan(): void;
   clearAppCache(): boolean;
+  setOrientationMode(mode: string): void;
+  shareInvite(message: string, preferWhatsApp: boolean): void;
 }
 
 declare global {
@@ -274,6 +276,67 @@ export class NativeBridge {
       return window.MobeenNative.clearAppCache();
     }
     return true;
+  }
+
+  setOrientationMode(mode: 'gameplay_landscape' | 'auto_rotate' | 'landscape_lock' | 'portrait_menu'): void {
+    if (this.isAndroid && window.MobeenNative) {
+      window.MobeenNative.setOrientationMode(mode);
+      return;
+    }
+    if (typeof screen !== 'undefined' && (screen.orientation as unknown as { lock?: (m: string) => Promise<void> })?.lock) {
+      if (mode === 'gameplay_landscape' || mode === 'landscape_lock') {
+        (screen.orientation as unknown as { lock: (m: string) => Promise<void> }).lock('landscape').catch(() => {});
+      } else if (mode === 'portrait_menu') {
+        (screen.orientation as unknown as { lock: (m: string) => Promise<void> }).lock('portrait').catch(() => {});
+      } else {
+        (screen.orientation as unknown as { unlock?: () => void }).unlock?.();
+      }
+    }
+  }
+
+  async shareInvite(message: string, preferWhatsApp = true): Promise<boolean> {
+    if (this.isAndroid && window.MobeenNative) {
+      window.MobeenNative.shareInvite(message, preferWhatsApp);
+      return true;
+    }
+    if (preferWhatsApp && typeof window !== 'undefined') {
+      window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
+      return true;
+    }
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({ title: 'Mobeen Strike AR Match Invite', text: message });
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    try {
+      await navigator.clipboard?.writeText(message);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  onOrientationChanged(cb: (info: { orientation: 'landscape' | 'portrait' }) => void): () => void {
+    if (typeof window === 'undefined') return () => {};
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<{ orientation: 'landscape' | 'portrait' }>).detail;
+      if (detail) cb(detail);
+    };
+    window.addEventListener('native:orientationChanged', handler);
+    return () => window.removeEventListener('native:orientationChanged', handler);
+  }
+
+  onRoomInvite(cb: (roomCode: string) => void): () => void {
+    if (typeof window === 'undefined') return () => {};
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<{ roomCode: string }>).detail;
+      if (detail?.roomCode) cb(detail.roomCode);
+    };
+    window.addEventListener('native:roomInvite', handler);
+    return () => window.removeEventListener('native:roomInvite', handler);
   }
 
   onSensor(cb: (sample: OrientationSample) => void): () => void {

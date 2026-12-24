@@ -660,3 +660,123 @@ body.ar-camera-active #app {
   color: var(--text-muted);
   font-size: 13px;
 }
+
+/* AAA Metallic Gold & Silver Startup / Splash Branding */
+.aaa-splash-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #112244 0%, #050914 75%);
+}
+
+.aaa-title {
+  font-size: clamp(28px, 7vw, 46px);
+  font-weight: 900;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  text-align: center;
+  background: linear-gradient(180deg, #ffffff 0%, #dbeafe 42%, #d4af37 78%, #facc15 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 22px rgba(250, 204, 21, 0.35));
+  animation: logoReveal 0.9s ease-out both;
+}
+
+.aaa-subtitle {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: #cbd5e1;
+  text-transform: uppercase;
+  margin-top: 6px;
+}
+
+.aaa-tagline {
+  font-size: 13px;
+  color: #94a3b8;
+  margin-top: 10px;
+  text-align: center;
+  max-width: 340px;
+}
+
+.aaa-credit-gold {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, #e2e8f0, #facc15, #e2e8f0);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.aaa-studio-sub {
+  font-size: 9px;
+  letter-spacing: 2.2px;
+  color: #94a3b8;
+  text-transform: uppercase;
+  margin-top: 3px;
+}
+
+@keyframes logoReveal {
+  from { opacity: 0; transform: scale(0.92) translateY(10px); letter-spacing: 8px; }
+  to { opacity: 1; transform: scale(1) translateY(0); letter-spacing: 4px; }
+}
+
+/* Tactical Radar Minimap */
+.radar-box {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: rgba(5, 12, 28, 0.72);
+  border: 1.5px solid rgba(0, 240, 255, 0.45);
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.2);
+}
+
+/* Weapon Slot Bar (Primary / Secondary / Special) */
+.slot-pill {
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 800;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(6, 12, 26, 0.75);
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.slot-pill.active {
+  border-color: var(--cyan);
+  background: rgba(0, 240, 255, 0.22);
+  color: #ffffff;
+}
+
+/* Landscape Fullscreen Gameplay Responsive Reflow (Zero Overlap / Zero Cropping) */
+@media (orientation: landscape) and (max-height: 540px) {
+  .hud-layer {
+    padding: 6px 14px;
+  }
+  .hud-pill-bar {
+    padding: 4px 8px;
+  }
+  .fire-btn {
+    width: 72px;
+    height: 72px;
+    font-size: 12px;
+  }
+  .ability-btn {
+    width: 44px;
+    height: 44px;
+    font-size: 17px;
+  }
+  .radar-box {
+    width: 74px;
+    height: 74px;
+  }
+}

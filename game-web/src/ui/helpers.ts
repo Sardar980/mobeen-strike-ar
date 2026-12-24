@@ -3,11 +3,13 @@
 
 import { soundEngine } from '../audio/SoundEngine';
 import { backend } from '../backend/GameBackend';
-import { AVATARS, CREATOR_BRANDING, RARITY_META } from '../data/catalog';
+import { AVATARS, RARITY_META } from '../data/catalog';
 import type { RarityTier } from '../types/game';
 
 export type ScreenId =
+  | 'splash'
   | 'auth'
+  | 'reset_password'
   | 'lobby'
   | 'play'
   | 'battle'
@@ -90,7 +92,7 @@ export function renderBottomNav(active: ScreenId): string {
 }
 
 export function renderBrandFooter(): string {
-  return `<div class="brand-footer">${CREATOR_BRANDING}</div>`;
+  return `<div class="brand-footer"><span class="aaa-credit-gold" style="font-size:10px;letter-spacing:1.4px;">CREATED &amp; DESIGNED BY SARDAR MOBEEN</span><div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div></div>`;
 }
 
 export function bindCommonNav(root: HTMLElement, onNavigate: (screen: ScreenId) => void): void {
