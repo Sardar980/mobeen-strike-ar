@@ -1,44 +1,48 @@
-// Mobeen Strike AR — Realistic 3D Military Command Hangar Lobby Scene
-// Created & Designed by Sardar Mobeen — A Mobeen Digital Studios Production
-// Renders a PBR-lit tactical military hangar with PMREM IBL reflections, soft shadows,
-// reinforced concrete columns, armored crates, patrolling recon drones, and the player's 3D operator.
+// Mobeen Strike AR v6.0 — Realistic Skeletal-Rigged Human Operator 3D Hangar Lobby Scene
+// Designed & Developed by Sardar Mobeen — A Mobeen Digital Studios Production
+// Replaces blocky primitives with real MIT skeletal-rigged human operator GLBs (Soldier, Michelle, Xbot, ReadyPlayerMe),
+// real THREE.AnimationMixer idle/run animations, 360° touch/mouse rotation, zoom controls & detailed orbiting 3D drones.
 
 import * as THREE from 'three';
 import type { CharacterId, GraphicsPreset, WeaponId } from '../types/game';
-import {
-  applyTacticalEnvironment,
-  getConcreteTexture,
-  getSteelPlateTexture,
-} from './PbrMaterials';
-import { buildCharacter3D, buildDrone3D, type CharacterOutfitOptions } from './ThreeAssetFactory';
+import { assetManager, resolveCharacterModelId, type CharacterModelId } from './AssetManager';
+import { applyTacticalEnvironment, getSteelPlateTexture } from './PbrMaterials';
+import type { CharacterOutfitOptions } from './ThreeAssetFactory';
 
 export class ThreeLobbyScene {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
-  private characterGroup: THREE.Group;
-  private patrolDrones: Array<{ group: THREE.Group; rotors: THREE.Object3D[]; angle: number; radius: number; height: number; speed: number }> = [];
+  private operatorRoot = new THREE.Group();
+  private mixer: THREE.AnimationMixer | null = null;
+  private activeAction: THREE.AnimationAction | null = null;
+  private clock = new THREE.Clock();
+  private patrolDrones: Array<{ group: THREE.Group; angle: number; radius: number; height: number; speed: number }> = [];
   private holoRing1: THREE.Mesh;
   private holoRing2: THREE.Mesh;
   private particles: THREE.Points;
   private rafId = 0;
   private running = false;
+  private disposed = false;
   private userRotY = 0;
+  private targetCamZ = 3.25;
+  private currentCamZ = 3.25;
   private dragging = false;
   private lastX = 0;
   private canvas: HTMLCanvasElement;
+  private shadows: boolean;
 
   constructor(
     canvas: HTMLCanvasElement,
     opts: { characterId: CharacterId; armorColor: string; weaponId: WeaponId; graphics: GraphicsPreset; outfit?: CharacterOutfitOptions }
   ) {
     this.canvas = canvas;
-    const shadows = opts.graphics !== 'low';
-    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: shadows, powerPreference: 'high-performance' });
+    this.shadows = opts.graphics !== 'low';
+    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: this.shadows, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(opts.graphics === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, 1.75));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
-    if (shadows) {
+    this.renderer.toneMappingExposure = 1.22;
+    if (this.shadows) {
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     }
@@ -46,17 +50,17 @@ export class ThreeLobbyScene {
     this.scene = new THREE.Scene();
     applyTacticalEnvironment(this.renderer, this.scene);
 
-    // Frame complete head-to-toe 3D operator cleanly inside mobile & desktop viewports
-    this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 60);
-    this.camera.position.set(0, 1.08, 3.65);
+    // Frame complete head-to-toe skeletal human operator cleanly in landscape & mobile viewports
+    this.camera = new THREE.PerspectiveCamera(38, 1, 0.1, 60);
+    this.camera.position.set(0, 1.08, this.currentCamZ);
     this.camera.lookAt(0, 0.96, 0);
 
-    // Tactical Hangar 3-Point Cinematic Lighting matching lobby_hangar_bg.jpg
-    this.scene.add(new THREE.HemisphereLight(0xbcd4f0, 0x161c24, 0.85));
+    // Studio AAA 3-Point + Rim + Warm Backlight matching operator_hangar_bg.jpg
+    this.scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1a202c, 1.05));
 
-    const keyLight = new THREE.DirectionalLight(0xfff1dc, 2.5);
-    keyLight.position.set(3.2, 5.8, 4.2);
-    if (shadows) {
+    const keyLight = new THREE.DirectionalLight(0xfff4e0, 2.8);
+    keyLight.position.set(3.4, 5.8, 4.4);
+    if (this.shadows) {
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.set(1024, 1024);
       keyLight.shadow.camera.near = 1;
@@ -64,86 +68,154 @@ export class ThreeLobbyScene {
     }
     this.scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.9);
-    rimLight.position.set(-3.8, 3.0, -3.2);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 2.1);
+    rimLight.position.set(-3.8, 3.2, -3.2);
     this.scene.add(rimLight);
 
-    const warmBackSpot = new THREE.PointLight(0xf59e0b, 2.1, 10);
-    warmBackSpot.position.set(2.4, 2.4, -2.2);
-    this.scene.add(warmBackSpot);
+    const warmSpot = new THREE.PointLight(0xf59e0b, 2.4, 12);
+    warmSpot.position.set(2.4, 2.5, -2.0);
+    this.scene.add(warmSpot);
 
     const floorTex = getSteelPlateTexture(4);
-    void getConcreteTexture;
-
-    // Low-profile metallic turntable pedestal directly beneath operator's boots (alpha background reveals AAA hangar artwork!)
     const pedestalMat = new THREE.MeshStandardMaterial({
       map: floorTex,
       color: 0x1e2631,
-      metalness: 0.82,
-      roughness: 0.28,
+      metalness: 0.85,
+      roughness: 0.24,
     });
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.12, 0.08, 32), pedestalMat);
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 1.15, 0.08, 40), pedestalMat);
     pedestal.position.y = -0.04;
-    pedestal.receiveShadow = shadows;
+    pedestal.receiveShadow = this.shadows;
     this.scene.add(pedestal);
 
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0xd4a64a, transparent: true, opacity: 0.62 });
-    this.holoRing1 = new THREE.Mesh(new THREE.TorusGeometry(1.04, 0.012, 8, 48), ringMat);
+    this.holoRing1 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.04, 0.012, 8, 56),
+      new THREE.MeshBasicMaterial({ color: 0xd4a64a, transparent: true, opacity: 0.68 })
+    );
     this.holoRing1.rotation.x = Math.PI / 2;
     this.holoRing1.position.y = 0.015;
     this.scene.add(this.holoRing1);
 
-    const ringMat2 = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 });
-    this.holoRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.008, 8, 48), ringMat2);
+    this.holoRing2 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.34, 0.008, 8, 56),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42 })
+    );
     this.holoRing2.rotation.x = Math.PI / 2;
     this.holoRing2.position.y = 0.018;
     this.scene.add(this.holoRing2);
 
-    // Player's Realistic 3D Tactical Military Operator holding equipped 3D weapon
-    this.characterGroup = buildCharacter3D(opts.characterId, opts.armorColor, opts.weaponId, opts.outfit);
-    this.characterGroup.position.set(0, 0.02, 0);
-    this.characterGroup.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh) {
-        obj.castShadow = shadows;
-        obj.receiveShadow = shadows;
-      }
-    });
-    this.scene.add(this.characterGroup);
+    this.scene.add(this.operatorRoot);
 
-    // Animated Patrolling Realistic Multi-Rotor Recon Drones
-    const droneSpecs = [
-      { type: 'scout_drone' as const, color: '#38bdf8', radius: 2.75, height: 2.25, speed: 0.48, angle: 0.4 },
-      { type: 'striker_drone' as const, color: '#f59e0b', radius: 3.4, height: 2.65, speed: -0.35, angle: 2.9 },
+    // Load the real skeletal-rigged human operator GLB model (NO blocky primitives!)
+    const modelId = resolveCharacterModelId(opts.characterId, opts.outfit?.gender);
+    void this.loadOperatorModel(modelId, opts.outfit?.jacketColor || opts.armorColor);
+
+    // Load sculpted tactical 3D patrol drones orbiting overhead in hangar
+    const droneSpecs: Array<{ id: 'drone_scout' | 'drone_striker'; radius: number; height: number; speed: number; angle: number }> = [
+      { id: 'drone_scout', radius: 2.75, height: 2.15, speed: 0.45, angle: 0.5 },
+      { id: 'drone_striker', radius: 3.35, height: 2.55, speed: -0.32, angle: 2.9 },
     ];
     for (const ds of droneSpecs) {
-      const { group, rotors } = buildDrone3D(ds.type, ds.color, false);
-      group.scale.setScalar(0.55);
-      this.scene.add(group);
-      this.patrolDrones.push({ group, rotors, angle: ds.angle, radius: ds.radius, height: ds.height, speed: ds.speed });
+      const container = new THREE.Group();
+      this.scene.add(container);
+      this.patrolDrones.push({ group: container, angle: ds.angle, radius: ds.radius, height: ds.height, speed: ds.speed });
+      void assetManager.loadShowcaseGlb(ds.id, false).then((glb) => {
+        if (!glb || this.disposed) return;
+        glb.scale.setScalar(0.52);
+        container.add(glb);
+      });
     }
 
-    // Subtle atmospheric hangar dust motes
-    const count = opts.graphics === 'low' ? 50 : 120;
+    // Subtle atmospheric hangar light motes
+    const count = opts.graphics === 'low' ? 40 : 110;
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 8.5;
+      pos[i * 3] = (Math.random() - 0.5) * 9.0;
       pos[i * 3 + 1] = 0.2 + Math.random() * 4.2;
       pos[i * 3 + 2] = (Math.random() - 0.5) * 6.5;
     }
     const pGeo = new THREE.BufferGeometry();
     pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const pMat = new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.028, transparent: true, opacity: 0.42 });
-    this.particles = new THREE.Points(pGeo, pMat);
+    this.particles = new THREE.Points(
+      pGeo,
+      new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.026, transparent: true, opacity: 0.4 })
+    );
     this.scene.add(this.particles);
 
     this.resize();
     window.addEventListener('resize', this.resize);
     this.canvas.addEventListener('pointerdown', this.onDown);
+    this.canvas.addEventListener('wheel', this.onWheel, { passive: true });
     window.addEventListener('pointermove', this.onMove);
     window.addEventListener('pointerup', this.onUp);
 
     this.running = true;
-    this.animate(0);
+    this.animate();
+  }
+
+  async loadOperatorModel(modelId: CharacterModelId, outfitTintHex?: string): Promise<void> {
+    const rig = await assetManager.loadCharacterRig(modelId, this.shadows);
+    if (!rig || this.disposed) return;
+
+    while (this.operatorRoot.children.length > 0) {
+      this.operatorRoot.remove(this.operatorRoot.children[0]);
+    }
+    if (this.mixer) {
+      this.mixer.stopAllAction();
+      this.mixer = null;
+    }
+
+    const model = rig.group;
+    // Normalize bounding box to exact realistic human height (1.82m) standing cleanly on y = 0.01
+    const box = new THREE.Box3().setFromObject(model);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const targetH = 1.82;
+    const scale = size.y > 0.05 ? targetH / size.y : 1;
+    model.scale.setScalar(scale);
+
+    // Recompute bounds after scaling so boots sit flush on pedestal
+    const scaledBox = new THREE.Box3().setFromObject(model);
+    const center = new THREE.Vector3();
+    scaledBox.getCenter(center);
+    model.position.x -= center.x;
+    model.position.z -= center.z;
+    model.position.y -= scaledBox.min.y;
+
+    // Face forward toward the lobby camera (Soldier.glb faces -Z by default, Michelle/Xbot/RPM face +Z)
+    if (modelId === 'soldier_male') {
+      model.rotation.y = Math.PI;
+    }
+
+    // Subtle outfit tint modulation on non-skin tactical gear when user switches armor/jacket skin
+    if (outfitTintHex && modelId === 'exo_specialist') {
+      const tint = new THREE.Color(outfitTintHex);
+      model.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh && m.material && (m.material as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+          const clonedMat = (m.material as THREE.MeshStandardMaterial).clone();
+          clonedMat.color.lerp(tint, 0.35);
+          m.material = clonedMat;
+        }
+      });
+    }
+
+    this.operatorRoot.add(model);
+
+    // Play genuine skeletal animation clip (Idle breathing / tactical stance)
+    if (rig.animations.length > 0) {
+      this.mixer = new THREE.AnimationMixer(model);
+      const idleClip =
+        rig.animations.find((c) => /idle/i.test(c.name)) ||
+        rig.animations[0];
+      this.activeAction = this.mixer.clipAction(idleClip);
+      this.activeAction.play();
+    }
+  }
+
+  /** Zoom camera smoothly in/out on the 3D operator (distance 1.85m..4.2m) */
+  setZoomDelta(delta: number): void {
+    this.targetCamZ = Math.max(1.85, Math.min(4.2, this.targetCamZ + delta));
   }
 
   private resize = (): void => {
@@ -167,29 +239,39 @@ export class ThreeLobbyScene {
   private onUp = (): void => {
     this.dragging = false;
   };
+  private onWheel = (e: WheelEvent): void => {
+    this.setZoomDelta(e.deltaY > 0 ? 0.25 : -0.25);
+  };
 
-  private animate = (t: number): void => {
+  private animate = (): void => {
     if (!this.running) return;
     this.rafId = requestAnimationFrame(this.animate);
-    const sec = t * 0.001;
+    const dt = Math.min(0.05, this.clock.getDelta());
+    const sec = this.clock.elapsedTime;
 
-    // Subtle tactical breathing stance + interactive drag rotation
-    this.characterGroup.rotation.y = this.userRotY + Math.sin(sec * 0.55) * 0.18;
-    this.characterGroup.position.y = 0.02 + Math.sin(sec * 1.9) * 0.014;
+    if (this.mixer) this.mixer.update(dt);
+
+    // Smooth camera zoom interpolation
+    this.currentCamZ += (this.targetCamZ - this.currentCamZ) * Math.min(1, dt * 8);
+    const lookY = this.currentCamZ < 2.4 ? 1.32 : 0.96;
+    this.camera.position.set(0, this.currentCamZ < 2.4 ? 1.38 : 1.08, this.currentCamZ);
+    this.camera.lookAt(0, lookY, 0);
+
+    // Subtle idle turntable presentation + interactive 360° drag
+    this.operatorRoot.rotation.y = this.userRotY + Math.sin(sec * 0.45) * 0.14;
 
     this.holoRing1.rotation.z = sec * 0.35;
-    this.holoRing2.rotation.z = -sec * 0.25;
+    this.holoRing2.rotation.z = -sec * 0.22;
     this.particles.rotation.y = sec * 0.04;
 
     for (const d of this.patrolDrones) {
-      d.angle += 0.007 * d.speed;
+      d.angle += d.speed * dt;
       d.group.position.set(
         Math.cos(d.angle) * d.radius,
-        d.height + Math.sin(sec * 2 + d.angle) * 0.1,
-        Math.sin(d.angle) * d.radius - 1.3
+        d.height + Math.sin(sec * 2.1 + d.angle) * 0.15,
+        Math.sin(d.angle) * d.radius - 0.9
       );
-      d.group.lookAt(0, 1.3, 0);
-      d.rotors.forEach((r, idx) => { r.rotation.y += idx % 2 === 0 ? 0.55 : -0.55; });
+      d.group.lookAt(0, d.height - 0.2, 0);
     }
 
     this.renderer.render(this.scene, this.camera);
@@ -197,11 +279,14 @@ export class ThreeLobbyScene {
 
   dispose(): void {
     this.running = false;
+    this.disposed = true;
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.resize);
     this.canvas.removeEventListener('pointerdown', this.onDown);
+    this.canvas.removeEventListener('wheel', this.onWheel);
     window.removeEventListener('pointermove', this.onMove);
     window.removeEventListener('pointerup', this.onUp);
+    this.mixer?.stopAllAction();
     this.renderer.dispose();
   }
 }

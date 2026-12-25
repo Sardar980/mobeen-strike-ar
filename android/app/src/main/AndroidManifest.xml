@@ -39,7 +39,7 @@
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
             android:exported="true"
             android:launchMode="singleTask"
-            android:screenOrientation="fullSensor"
+            android:screenOrientation="sensorLandscape"
             android:windowSoftInputMode="adjustResize">
 
             <intent-filter>

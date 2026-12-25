@@ -418,4 +418,69 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
       expect(f.loadedInGameplay).toBe(true);
     }
   });
+
+  it('v6.0.0: verifies 4 MIT rigged character GLBs, 18 beveled weapon GLBs, 14 6-slot Gunsmith attachments & live stat deltas, 10 PBR weapon skin sets, OAuth PKCE error handling & 65+ MiB asset manifest', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { GUNSMITH_ATTACHMENTS, GUNSMITH_SLOTS, PBR_WEAPON_SKINS } = await import('../data/gunsmithCatalog');
+
+    expect(GUNSMITH_SLOTS.length).toBe(6);
+    expect(GUNSMITH_ATTACHMENTS.length).toBe(14);
+    expect(PBR_WEAPON_SKINS.length).toBe(10);
+
+    const publicDir = path.resolve(process.cwd(), 'public');
+    // 4 real skeletal-rigged human character GLBs
+    for (const ch of ['soldier_male.glb', 'operator_female.glb', 'exo_specialist.glb', 'recon_agent.glb']) {
+      const p = path.join(publicDir, 'models', 'characters', ch);
+      expect(fs.existsSync(p)).toBe(true);
+      expect(fs.statSync(p).size).toBeGreaterThan(100_000);
+    }
+    // 4 showcase GLBs + 4 tactical drone GLBs
+    for (const sc of ['fps_arms_rig.glb', 'boss_ion_drone.glb', 'tactical_helmet.glb', 'sports_vehicle.glb', 'drone_scout.glb', 'drone_striker.glb', 'drone_heavy.glb', 'drone_stealth.glb']) {
+      const p = path.join(publicDir, 'models', 'showcase', sc);
+      expect(fs.existsSync(p)).toBe(true);
+      expect(fs.statSync(p).size).toBeGreaterThan(10_000);
+    }
+    // 18 unique beveled weapon GLBs
+    const weaponGlbs = fs.readdirSync(path.join(publicDir, 'models', 'weapons')).filter((f) => f.endsWith('.glb'));
+    expect(weaponGlbs.length).toBe(18);
+    // 14 modular Gunsmith attachment GLBs
+    const attGlbs = fs.readdirSync(path.join(publicDir, 'models', 'attachments')).filter((f) => f.endsWith('.glb'));
+    expect(attGlbs.length).toBe(14);
+    // 10 multi-channel PBR weapon skin sets (30 PNG maps)
+    const skinPngs = fs.readdirSync(path.join(publicDir, 'textures', 'skins')).filter((f) => f.endsWith('.png'));
+    expect(skinPngs.length).toBe(30);
+
+    // Verify 6-slot Gunsmith attachment stat deltas actually apply in GameBackend.getWeaponStats()
+    const gb = new GameBackend();
+    await gb.signInGuest('GunsmithTester');
+    const baseStats = gb.getWeaponStats('m4a1');
+    await gb.saveWeaponCustomization('m4a1', {
+      optic: 'optic_acog_4x',
+      barrel: 'barrel_extended',
+      magazine: 'mag_drum',
+      stock: 'stock_tactical',
+    });
+    const moddedStats = gb.getWeaponStats('m4a1');
+    expect(moddedStats.damage).toBe(baseStats.damage + 10); // +3 ACOG +7 Extended Barrel
+    expect(moddedStats.ammoCapacity).toBe(baseStats.ammoCapacity + 20); // +20 Drum Mag
+    expect(moddedStats.accuracyStat).toBeGreaterThan(baseStats.accuracyStat);
+
+    // Verify OAuth callback error handling never leaves silent blank state
+    const badOauth = await gb.handleOAuthCallbackUrl(
+      'https://mobeen-strike-ar.vercel.app/auth/callback?error=access_denied&error_description=User+cancelled+Google+Sign-In'
+    );
+    expect(badOauth.ok).toBe(false);
+    expect(gb.oauthError).toContain('cancelled');
+    gb.clearOAuthError();
+    expect(gb.oauthError).toBeNull();
+
+    // Verify v6.0.0 asset_inventory.json total size > 60 MiB & 0 unused files
+    const inv = JSON.parse(fs.readFileSync(path.join(publicDir, 'asset_inventory.json'), 'utf8'));
+    expect(inv.version).toBe('6.0.0');
+    expect(inv.unusedFilesCount).toBe(0);
+    expect(inv.totalFiles).toBeGreaterThanOrEqual(165);
+    expect(inv.totalBytes).toBeGreaterThan(60 * 1024 * 1024);
+  });
 });
+

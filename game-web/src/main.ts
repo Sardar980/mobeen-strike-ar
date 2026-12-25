@@ -198,6 +198,8 @@ async function bootstrap(): Promise<void> {
   nativeBridge.setOrientationMode(settings.orientationMode || 'auto_rotate');
 
   // Parse dedicated Mobeen Strike AR routes: /auth/confirm, /auth/callback, /auth/reset-password, /room/:code, ?join=CODE
+  let cameFromOAuthCallback = false;
+  let oauthCallbackRes: { ok: boolean; recovery?: boolean; confirmed?: boolean; error?: string } | null = null;
   try {
     const pathname = window.location.pathname || '/';
     const params = new URLSearchParams(window.location.search);
@@ -213,9 +215,25 @@ async function bootstrap(): Promise<void> {
       params.get('code') ||
       window.location.hash.includes('type=recovery') ||
       window.location.hash.includes('access_token=') ||
-      params.get('error_description')
+      params.get('error_description') ||
+      params.get('error')
     ) {
-      await backend.handleOAuthCallbackUrl(window.location.href);
+      cameFromOAuthCallback = true;
+      appRoot.innerHTML = `
+        <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,#10203d 0%,#060913 78%);padding:20px;">
+          <div style="max-width:420px;width:100%;text-align:center;padding:24px;border-radius:16px;border:1px solid rgba(212,166,74,0.45);background:rgba(8,14,26,0.92);">
+            <div style="font-size:10px;letter-spacing:2.4px;color:#d4a64a;font-weight:900;">MOBEEN STRIKE AR &bull; AUTHENTICATION</div>
+            <div style="font-size:20px;font-weight:900;color:#f8fafc;margin:8px 0;">COMPLETING GOOGLE SIGN-IN...</div>
+            <div style="font-size:12px;color:#94a3b8;">Exchanging secure PKCE session token &amp; loading commander profile...</div>
+          </div>
+        </div>
+      `;
+      oauthCallbackRes = await backend.handleOAuthCallbackUrl(window.location.href);
+      // Clean sensitive ?code= / /auth/callback path from address bar immediately so refresh works cleanly!
+      if (window.location.protocol.startsWith('http')) {
+        const cleanUrl = pendingRoomJoinCode ? `/?join=${encodeURIComponent(pendingRoomJoinCode)}` : '/';
+        window.history.replaceState({}, '', cleanUrl);
+      }
     }
   } catch {
     // ignore URL parse errors
@@ -233,23 +251,41 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  // Render dedicated auth route immediately when opened via email confirmation or recovery link
-  currentScreen = backend.isPasswordRecoveryActive
-    ? 'reset_password'
-    : backend.emailConfirmationStatus.active
-    ? 'email_confirm'
-    : 'splash';
-  renderCurrent();
-
-  await backend.restoreSession();
-  sessionReady = true;
-
-  if (backend.isPasswordRecoveryActive && currentScreen !== 'reset_password') {
-    currentScreen = 'reset_password';
+  if (cameFromOAuthCallback) {
+    await backend.restoreSession();
+    sessionReady = true;
+    if (backend.isPasswordRecoveryActive) {
+      currentScreen = 'reset_password';
+    } else if (backend.emailConfirmationStatus.active) {
+      currentScreen = 'email_confirm';
+    } else if (backend.getProfile()) {
+      showToast(`Welcome, ${backend.getProfile()!.display_name}! Signed in successfully.`);
+      currentScreen = pendingRoomJoinCode ? 'play' : 'lobby';
+    } else {
+      if (oauthCallbackRes?.error) {
+        showToast(`Sign-in could not complete: ${oauthCallbackRes.error}`);
+      }
+      currentScreen = 'auth';
+    }
     renderCurrent();
-  } else if (backend.emailConfirmationStatus.active && currentScreen !== 'email_confirm') {
-    currentScreen = 'email_confirm';
+  } else {
+    currentScreen = backend.isPasswordRecoveryActive
+      ? 'reset_password'
+      : backend.emailConfirmationStatus.active
+      ? 'email_confirm'
+      : 'splash';
     renderCurrent();
+
+    await backend.restoreSession();
+    sessionReady = true;
+
+    if (backend.isPasswordRecoveryActive && currentScreen !== 'reset_password') {
+      currentScreen = 'reset_password';
+      renderCurrent();
+    } else if (backend.emailConfirmationStatus.active && currentScreen !== 'email_confirm') {
+      currentScreen = 'email_confirm';
+      renderCurrent();
+    }
   }
 
   backend.subscribe(() => {
@@ -263,8 +299,8 @@ async function bootstrap(): Promise<void> {
       renderCurrent();
       return;
     }
-    if (sessionReady && currentScreen === 'auth' && backend.getProfile()) {
-      showToast('Signed in successfully!');
+    if (sessionReady && (currentScreen === 'auth' || currentScreen === 'splash') && backend.getProfile() && !backend.getProfile()!.is_guest) {
+      showToast(`Signed in as ${backend.getProfile()!.display_name}!`);
       currentScreen = pendingRoomJoinCode ? 'play' : 'lobby';
       renderCurrent();
     }

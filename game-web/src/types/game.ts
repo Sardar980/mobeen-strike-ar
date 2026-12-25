@@ -235,6 +235,36 @@ export interface LoadoutPreset {
   character: CharacterId;
 }
 
+export type GunsmithSlot = 'optic' | 'muzzle' | 'barrel' | 'handguard' | 'magazine' | 'stock';
+
+export type GunsmithAttachmentId =
+  | 'optic_red_dot'
+  | 'optic_holo'
+  | 'optic_acog_4x'
+  | 'optic_sniper_8x'
+  | 'muzzle_suppressor'
+  | 'muzzle_brake'
+  | 'barrel_extended'
+  | 'barrel_cqb'
+  | 'handguard_quadrail'
+  | 'handguard_carbon'
+  | 'mag_extended'
+  | 'mag_drum'
+  | 'stock_tactical'
+  | 'stock_skeleton';
+
+export interface GunsmithAttachmentDef {
+  id: GunsmithAttachmentId;
+  slot: GunsmithSlot;
+  name: string;
+  description: string;
+  cost: number;
+  damageDelta: number;
+  accuracyDelta: number;
+  ammoDelta: number;
+  reloadDeltaMs: number;
+}
+
 export interface WeaponCustomization {
   skinId: string;
   primaryColor: string;
@@ -243,6 +273,12 @@ export interface WeaponCustomization {
   optics?: boolean;
   energyCore?: boolean;
   coolingVent?: boolean;
+  optic?: GunsmithAttachmentId | null;
+  muzzle?: GunsmithAttachmentId | null;
+  barrel?: GunsmithAttachmentId | null;
+  handguard?: GunsmithAttachmentId | null;
+  magazine?: GunsmithAttachmentId | null;
+  stock?: GunsmithAttachmentId | null;
 }
 
 export type MapId =
@@ -585,6 +621,8 @@ export interface GameSettings {
   rememberMe?: boolean;
   masterVolume: number;
   sfxVolume: number;
+  weaponVolume?: number;
+  ambientVolume?: number;
   musicVolume: number;
   voiceVolume?: number;
   voiceChatMode: 'muted' | 'ptt' | 'open';
@@ -595,6 +633,8 @@ export interface GameSettings {
   cameraSensitivity: number;
   aimSensitivity: number;
   adsSensitivity: number;
+  invertY?: boolean;
+  autoReload?: boolean;
   gyroEnabled: boolean;
   orientationMode: OrientationMode;
   hudLayout: HudLayoutPreset;
@@ -689,6 +729,7 @@ export interface MatchLaunchConfig {
   spectator?: boolean;
   customRules?: RoomRules;
   practiceBots?: boolean;
+  forceNonAr?: boolean;
 }
 
 export interface FriendEntry {

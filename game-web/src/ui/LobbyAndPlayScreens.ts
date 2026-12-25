@@ -14,6 +14,7 @@ import {
   PLAYABLE_MAPS,
 } from '../data/catalog';
 import { nativeBridge } from '../native/NativeBridge';
+import { assetManager } from '../three/AssetManager';
 import type { MatchSummaryPayload3D } from '../three/ThreeAREngine';
 import { ThreeLobbyScene } from '../three/ThreeLobbyScene';
 import type { BotDifficulty, GameModeId, MapId, MatchLaunchConfig, MatchRecord, MissionDefinition, MissionDifficultyTier, RoomCodeLength, TeamId } from '../types/game';
@@ -36,46 +37,48 @@ export interface AppActions {
 }
 
 // ============================================================================
-// 0. AAA CINEMATIC STARTUP / SPLASH / LOADING SCREEN (WITH ORIGINAL AAA ART)
+// 0. AAA CINEMATIC STARTUP / SPLASH / REAL ASSET LOADING SCREEN (v6.0)
 // ============================================================================
 export function renderSplashScreen(root: HTMLElement, onEnter: () => void): () => void {
   root.innerHTML = `
-    <div class="aaa-splash-root" style="background:linear-gradient(180deg,rgba(4,8,18,0.45) 0%,rgba(4,8,18,0.88) 85%), url('art/startup_hero_bg.jpg') center/cover no-repeat;">
-      <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 30%, rgba(250,204,21,0.08) 0%, rgba(4,8,18,0.78) 78%);z-index:1;pointer-events:none;"></div>
+    <div class="aaa-splash-root" style="background:linear-gradient(180deg,rgba(4,8,18,0.42) 0%,rgba(4,8,18,0.88) 85%), url('art/startup_hero_bg.jpg') center/cover no-repeat;">
+      <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 30%, rgba(250,204,21,0.09) 0%, rgba(4,8,18,0.78) 78%);z-index:1;pointer-events:none;"></div>
 
-      <div style="position:relative;z-index:2;width:100%;max-width:440px;display:flex;flex-direction:column;align-items:center;gap:14px;">
-        <div class="aaa-subtitle" style="opacity:0.95;letter-spacing:2.4px;">OPEN-WORLD TACTICAL FPS &bull; REAL-WORLD AR</div>
+      <div style="position:relative;z-index:2;width:100%;max-width:520px;display:flex;flex-direction:column;align-items:center;gap:12px;">
+        <div class="aaa-subtitle" style="opacity:0.95;letter-spacing:2.4px;">AAA 3D TACTICAL SHOOTER &bull; ROOM-SCALE AR &bull; v6.0</div>
 
-        <div style="padding:18px 20px;border-radius:16px;border:1px solid rgba(212,166,74,0.45);background:linear-gradient(160deg,rgba(8,14,26,0.82),rgba(4,8,16,0.92));box-shadow:0 16px 48px rgba(0,0,0,0.65), inset 0 0 24px rgba(212,166,74,0.08);width:100%;backdrop-filter:blur(8px);">
-          <div style="width:54px;height:54px;margin:0 auto 10px;border-radius:14px;border:1.5px solid #d4a64a;background:radial-gradient(circle,#1e293b 0%,#060b18 85%);display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 0 22px rgba(212,166,74,0.38);">
+        <div style="padding:18px 22px;border-radius:16px;border:1px solid rgba(212,166,74,0.48);background:linear-gradient(160deg,rgba(8,14,26,0.84),rgba(4,8,16,0.93));box-shadow:0 16px 48px rgba(0,0,0,0.68), inset 0 0 26px rgba(212,166,74,0.09);width:100%;backdrop-filter:blur(8px);">
+          <div style="width:52px;height:52px;margin:0 auto 10px;border-radius:14px;border:1.5px solid #d4a64a;background:radial-gradient(circle,#1e293b 0%,#060b18 85%);display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 0 24px rgba(212,166,74,0.42);">
             &#9889;
           </div>
           <h1 class="aaa-title" style="margin:0;">MOBEEN STRIKE AR</h1>
-          <div class="aaa-tagline" style="margin-top:8px;">Realistic 3D Combat &bull; Drivable Vehicles &bull; Real-World AR</div>
+          <div class="aaa-tagline" style="margin-top:6px;">Rigged 3D Operators &bull; 6-Slot Gunsmith &bull; Room-Scale AR</div>
         </div>
 
-        <div style="width:100%;margin-top:4px;">
-          <div class="bar-track" style="height:6px;background:rgba(15,23,42,0.88);border:1px solid rgba(212,166,74,0.32);">
-            <div id="splash-progress" class="bar-fill bar-fill-gold" style="width:18%;transition:width 0.35s ease;"></div>
+        <div style="width:100%;margin-top:2px;">
+          <div class="row-between" style="font-size:10px;color:#facc15;font-weight:800;margin-bottom:4px;letter-spacing:1px;">
+            <span id="splash-status">INITIALIZING 3D ASSET PIPELINE...</span>
+            <span id="splash-pct">5%</span>
           </div>
-          <div id="splash-status" style="font-size:10px;letter-spacing:1.6px;color:#cbd5e1;margin-top:6px;text-transform:uppercase;">
-            LOADING 3D ARSENAL, OPEN-WORLD FRONTIER &amp; AR CORE...
+          <div class="bar-track" style="height:7px;background:rgba(15,23,42,0.88);border:1px solid rgba(212,166,74,0.34);">
+            <div id="splash-progress" class="bar-fill bar-fill-gold" style="width:5%;transition:width 0.25s ease;"></div>
           </div>
         </div>
 
-        <button id="btn-enter-battlefield" class="btn btn-gold btn-block" style="min-height:52px;font-size:15px;letter-spacing:2.2px;box-shadow:0 0 32px rgba(212,166,74,0.42);">
+        <button id="btn-enter-battlefield" class="btn btn-gold btn-block" style="min-height:48px;font-size:14px;letter-spacing:2.2px;box-shadow:0 0 32px rgba(212,166,74,0.42);">
           ENTER THE BATTLEFIELD
         </button>
 
-        <div style="margin-top:10px;display:flex;flex-direction:column;align-items:center;gap:4px;">
+        <div style="margin-top:4px;display:flex;flex-direction:column;align-items:center;gap:3px;">
           <div class="aaa-credit-gold" style="font-size:11px;letter-spacing:2.2px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
-          <div class="aaa-studio-sub" style="margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
+          <div class="aaa-studio-sub" style="margin-top:1px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
         </div>
       </div>
     </div>
   `;
 
   let entered = false;
+  let disposed = false;
   const proceed = () => {
     if (entered) return;
     entered = true;
@@ -85,20 +88,34 @@ export function renderSplashScreen(root: HTMLElement, onEnter: () => void): () =
 
   const prog = root.querySelector('#splash-progress') as HTMLElement | null;
   const stat = root.querySelector('#splash-status') as HTMLElement | null;
-  const t1 = window.setTimeout(() => {
-    if (prog) prog.style.width = '64%';
-    if (stat) stat.textContent = 'INITIALIZING DEDICATED AUTH, WEBRTC COMMS & AR SENSORS...';
-  }, 420);
-  const t2 = window.setTimeout(() => {
-    if (prog) prog.style.width = '100%';
-    if (stat) stat.textContent = 'SYSTEMS ONLINE — READY FOR DEPLOYMENT';
-  }, 1050);
+  const pctEl = root.querySelector('#splash-pct') as HTMLElement | null;
+
+  // REAL asset preloading progress (loads genuine rigged soldier GLB, starter weapons & PBR materials)
+  assetManager
+    .preloadCoreAssetsWithProgress((pct, label) => {
+      if (disposed) return;
+      const clamped = Math.max(5, Math.min(100, Math.round(pct)));
+      if (prog) prog.style.width = `${clamped}%`;
+      if (pctEl) pctEl.textContent = `${clamped}%`;
+      if (stat) stat.textContent = label.toUpperCase();
+    })
+    .then(() => {
+      if (disposed) return;
+      if (prog) prog.style.width = '100%';
+      if (pctEl) pctEl.textContent = '100%';
+      if (stat) stat.textContent = '3D OPERATORS, ARSENAL & AR CORE READY';
+    })
+    .catch(() => {
+      if (disposed) return;
+      if (prog) prog.style.width = '100%';
+      if (pctEl) pctEl.textContent = '100%';
+      if (stat) stat.textContent = 'SYSTEMS ONLINE — READY FOR DEPLOYMENT';
+    });
 
   root.querySelector('#btn-enter-battlefield')?.addEventListener('click', proceed);
 
   return () => {
-    window.clearTimeout(t1);
-    window.clearTimeout(t2);
+    disposed = true;
   };
 }
 
@@ -114,110 +131,132 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
   const draw = () => {
     const cleanCode = pendingRoomCode.trim().toUpperCase();
     const rememberChecked = backend.getSettings().rememberMe !== false;
+    const oauthErr = backend.oauthError;
     root.innerHTML = `
-      <div class="screen" style="background:linear-gradient(180deg,rgba(6,10,18,0.82),rgba(4,8,16,0.96)), url('art/startup_hero_bg.jpg') center/cover no-repeat;">
+      <div class="screen" style="background:linear-gradient(180deg,rgba(6,10,18,0.78),rgba(4,8,16,0.96)), url('art/startup_hero_bg.jpg') center/cover no-repeat;">
         <div class="scroll-body" style="padding-bottom:24px;">
-          <div class="hero-card" style="text-align:center;border-color:rgba(212,166,74,0.4);">
-            <div class="aaa-subtitle" style="font-size:10px;margin-bottom:4px;">TACTICAL COMBAT &bull; NEXT GENERATION</div>
-            <h1 class="aaa-title" style="margin:0;font-size:26px;">MOBEEN STRIKE AR</h1>
-            <div class="aaa-tagline" style="margin-top:4px;font-size:11px;">Immersive 3D Open World. Real-World AR. Ultimate Multiplayer.</div>
-            <div style="margin-top:8px;">
-              <span class="pill pill-emerald">☁️ Dedicated Mobeen Strike AR Auth</span>
-            </div>
-            <div style="margin-top:8px;">
-              <div class="aaa-credit-gold" style="font-size:10px;letter-spacing:1.8px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
-              <div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
-            </div>
-          </div>
+          <div class="aaa-auth-grid">
+            <div>
+              <div class="hero-card" style="text-align:center;border-color:rgba(212,166,74,0.45);">
+                <div class="aaa-subtitle" style="font-size:10px;margin-bottom:4px;">AAA TACTICAL FPS &bull; ROOM-SCALE AR &bull; v6.0</div>
+                <h1 class="aaa-title" style="margin:0;font-size:26px;">MOBEEN STRIKE AR</h1>
+                <div class="aaa-tagline" style="margin-top:4px;font-size:11px;">Rigged 3D Operators. 6-Slot Gunsmith. Live Multiplayer.</div>
+                <div style="margin-top:8px;">
+                  <span class="pill pill-emerald">☁️ Dedicated Mobeen Strike AR Auth</span>
+                </div>
+                <div style="margin-top:8px;">
+                  <div class="aaa-credit-gold" style="font-size:10px;letter-spacing:1.8px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
+                  <div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
+                </div>
+              </div>
 
-          ${
-            cleanCode
-              ? `<div class="card card-neon" style="border-color:#10b981;background:rgba(16,185,129,0.09);">
-                  <div class="row-between" style="margin-bottom:6px;">
-                    <b style="color:#10b981;font-size:13px;">📲 FREE PRIVATE ROOM INVITATION</b>
-                    <span class="pill pill-gold">CODE: ${esc(cleanCode)}</span>
-                  </div>
-                  <div style="font-size:12px;color:#e2e8f0;margin-bottom:10px;">
-                    You were invited to join <b>Mobeen Strike AR</b> Room <b>${esc(cleanCode)}</b>. Open directly in the installed Android app or sign in below to join on web.
-                  </div>
-                  <div class="grid-2">
-                    <a href="com.sardarmobeen.mobeenstrikear://room/${esc(cleanCode)}" class="btn btn-emerald btn-sm" style="text-decoration:none;">🎮 Open Mobeen Strike AR</a>
-                    <a href="https://github.com/Sardar980/mobeen-strike-ar/raw/main/release/mobeen-strike-ar-latest-signed.apk" class="btn btn-ghost btn-sm" style="text-decoration:none;">⬇ Get Android APK</a>
-                  </div>
-                </div>`
-              : ''
-          }
+              ${
+                oauthErr
+                  ? `<div class="card" style="border-color:#ff2e63;background:rgba(255,46,99,0.12);">
+                      <div class="row-between" style="margin-bottom:4px;">
+                        <b style="color:#fda4af;font-size:12px;">⚠️ Google Sign-In Notice</b>
+                        <button type="button" id="btn-dismiss-oauth-err" class="btn btn-sm btn-ghost" style="min-height:24px;padding:2px 6px;">✕</button>
+                      </div>
+                      <div style="font-size:12px;color:#e2e8f0;">${esc(oauthErr)}</div>
+                    </div>`
+                  : ''
+              }
 
-          <div class="card card-neon">
-            <button id="btn-google" class="btn btn-google btn-block" style="margin-bottom:10px;">
-              Continue with Google / Gmail
-            </button>
-            <button id="btn-guest" class="btn btn-emerald btn-block" style="margin-bottom:12px;">
-              🕶️ Play Offline Guest Mode (Zero Internet Needed)
-            </button>
-            <div style="font-size:11px;color:#94a3b8;text-align:center;margin-bottom:12px;">
-              Offline Guest progress (Strike Coins, XP, Weapons &amp; Missions) safely merges once when you link Google or Email later.
+              ${
+                cleanCode
+                  ? `<div class="card card-neon" style="border-color:#10b981;background:rgba(16,185,129,0.09);">
+                      <div class="row-between" style="margin-bottom:6px;">
+                        <b style="color:#10b981;font-size:13px;">📲 FREE PRIVATE ROOM INVITATION</b>
+                        <span class="pill pill-gold">CODE: ${esc(cleanCode)}</span>
+                      </div>
+                      <div style="font-size:12px;color:#e2e8f0;margin-bottom:10px;">
+                        You were invited to join <b>Mobeen Strike AR</b> Room <b>${esc(cleanCode)}</b>. Open directly in the installed Android app or sign in below to join on web.
+                      </div>
+                      <div class="grid-2">
+                        <a href="com.sardarmobeen.mobeenstrikear://room/${esc(cleanCode)}" class="btn btn-emerald btn-sm" style="text-decoration:none;">🎮 Open Mobeen Strike AR</a>
+                        <a href="https://github.com/Sardar980/mobeen-strike-ar/raw/main/release/mobeen-strike-ar-latest-signed.apk" class="btn btn-ghost btn-sm" style="text-decoration:none;">⬇ Get Android APK</a>
+                      </div>
+                    </div>`
+                  : ''
+              }
+
+              <div class="card">
+                <div class="card-title">🛡️ Privacy &amp; On-Demand Permissions</div>
+                <div style="font-size:12px;color:#94a3b8;line-height:1.5;">
+                  Camera is requested ONLY when you open Room-Scale AR mode. Microphone is requested ONLY if you enable WebRTC Team Voice Chat. Nothing is ever recorded or uploaded.
+                </div>
+              </div>
             </div>
 
-            <div class="tabs">
-              <button class="tab ${tab === 'login' ? 'active' : ''}" data-at="login">Email Login</button>
-              <button class="tab ${tab === 'signup' ? 'active' : ''}" data-at="signup">Create Account</button>
-              <button class="tab ${tab === 'forgot' ? 'active' : ''}" data-at="forgot">Forgot Password</button>
-            </div>
+            <div class="card card-neon">
+              <button id="btn-google" class="btn btn-google btn-block" style="margin-bottom:10px;">
+                Continue with Google / Gmail
+              </button>
+              <button id="btn-guest" class="btn btn-emerald btn-block" style="margin-bottom:12px;">
+                🕶️ Play Offline Guest Mode (Zero Internet Needed)
+              </button>
+              <div style="font-size:11px;color:#94a3b8;text-align:center;margin-bottom:12px;">
+                Offline Guest progress (Strike Coins, XP, Weapons &amp; Missions) safely merges once when you link Google or Email later.
+              </div>
 
-            ${
-              tab === 'login'
-                ? `<form id="form-login">
-                    <div class="field"><label>Email / Gmail</label><input class="input" type="email" id="l-email" required placeholder="commander@gmail.com" /></div>
-                    <div class="field"><label>Password</label><input class="input" type="password" id="l-pass" required placeholder="••••••••" /></div>
-                    <div class="row-between" style="margin-bottom:10px;">
-                      <label class="row" style="font-size:12px;color:#cbd5e1;cursor:pointer;">
-                        <input type="checkbox" id="l-remember" ${rememberChecked ? 'checked' : ''} /> Remember Me / Save Login
+              <div class="tabs">
+                <button class="tab ${tab === 'login' ? 'active' : ''}" data-at="login">Email Login</button>
+                <button class="tab ${tab === 'signup' ? 'active' : ''}" data-at="signup">Create Account</button>
+                <button class="tab ${tab === 'forgot' ? 'active' : ''}" data-at="forgot">Forgot Password</button>
+              </div>
+
+              ${
+                tab === 'login'
+                  ? `<form id="form-login">
+                      <div class="field"><label>Email / Gmail</label><input class="input" type="email" id="l-email" required placeholder="commander@gmail.com" /></div>
+                      <div class="field"><label>Password</label><input class="input" type="password" id="l-pass" required placeholder="••••••••" /></div>
+                      <div class="row-between" style="margin-bottom:10px;">
+                        <label class="row" style="font-size:12px;color:#cbd5e1;cursor:pointer;">
+                          <input type="checkbox" id="l-remember" ${rememberChecked ? 'checked' : ''} /> Remember Me / Save Login
+                        </label>
+                        <button type="button" id="btn-go-forgot" class="btn btn-sm btn-ghost" style="min-height:28px;font-size:11px;">Forgot Password?</button>
+                      </div>
+                      <button type="submit" class="btn btn-primary btn-block">ENTER THE BATTLEFIELD</button>
+                    </form>`
+                  : tab === 'signup'
+                  ? `<form id="form-signup">
+                      <div class="field"><label>Full Name</label><input class="input" id="s-fullname" required minlength="2" maxlength="48" placeholder="Sardar Mobeen" /></div>
+                      <div class="field"><label>Username / Callsign (3-20 chars)</label><input class="input" id="s-user" required minlength="3" maxlength="20" placeholder="SardarMobeen" /></div>
+                      <div class="field"><label>Gmail / Email Address</label><input class="input" type="email" id="s-email" value="${esc(signupVerifyEmail)}" required placeholder="commander@gmail.com" /></div>
+                      <div class="field"><label>Password (6+ chars)</label><input class="input" type="password" id="s-pass" required minlength="6" placeholder="••••••••" /></div>
+                      <div class="field"><label>Confirm Password</label><input class="input" type="password" id="s-pass2" required minlength="6" placeholder="Re-enter password" /></div>
+                      <label class="row" style="font-size:11px;color:#cbd5e1;margin-bottom:10px;cursor:pointer;">
+                        <input type="checkbox" id="s-terms" required /> I accept the Mobeen Strike AR Safe-Play &amp; Fair-Play Terms
                       </label>
-                      <button type="button" id="btn-go-forgot" class="btn btn-sm btn-ghost" style="min-height:28px;font-size:11px;">Forgot Password?</button>
-                    </div>
-                    <button type="submit" class="btn btn-primary btn-block">ENTER THE BATTLEFIELD</button>
-                  </form>`
-                : tab === 'signup'
-                ? `<form id="form-signup">
-                    <div class="field"><label>Full Name</label><input class="input" id="s-fullname" required minlength="2" maxlength="48" placeholder="Sardar Mobeen" /></div>
-                    <div class="field"><label>Username / Callsign (3-20 chars)</label><input class="input" id="s-user" required minlength="3" maxlength="20" placeholder="SardarMobeen" /></div>
-                    <div class="field"><label>Gmail / Email Address</label><input class="input" type="email" id="s-email" value="${esc(signupVerifyEmail)}" required placeholder="commander@gmail.com" /></div>
-                    <div class="field"><label>Password (6+ chars)</label><input class="input" type="password" id="s-pass" required minlength="6" placeholder="••••••••" /></div>
-                    <div class="field"><label>Confirm Password</label><input class="input" type="password" id="s-pass2" required minlength="6" placeholder="Re-enter password" /></div>
-                    <label class="row" style="font-size:11px;color:#cbd5e1;margin-bottom:10px;cursor:pointer;">
-                      <input type="checkbox" id="s-terms" required /> I accept the Mobeen Strike AR Safe-Play &amp; Fair-Play Terms
-                    </label>
-                    <button type="submit" class="btn btn-primary btn-block">Create Permanent Account</button>
-                  </form>
-                  ${
-                    signupVerifyMsg
-                      ? `<div class="card" style="margin-top:10px;border-color:#00f0ff;background:rgba(0,240,255,0.08);">
-                          <div style="font-size:12px;color:#e2e8f0;margin-bottom:8px;">${esc(signupVerifyMsg)}</div>
-                          <button type="button" id="btn-resend-verify" class="btn btn-sm btn-ghost btn-block">📧 Resend Verification Email (60s cooldown)</button>
-                        </div>`
-                      : ''
-                  }`
-                : `<form id="form-forgot">
-                    <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">
-                      Enter your registered email to receive an official Mobeen Strike AR password-reset link.
-                    </div>
-                    <div class="field"><label>Registered Email</label><input class="input" type="email" id="f-email" required placeholder="commander@gmail.com" /></div>
-                    ${resetCooldownMsg ? `<div style="font-size:11px;color:#facc15;margin-bottom:8px;">${esc(resetCooldownMsg)}</div>` : ''}
-                    <button type="submit" class="btn btn-gold btn-block">Send Password Reset Email</button>
-                  </form>`
-            }
-          </div>
-
-          <div class="card">
-            <div class="card-title">🛡️ Privacy &amp; On-Demand Permissions</div>
-            <div style="font-size:12px;color:#94a3b8;line-height:1.5;">
-              Camera is requested ONLY when you open AR mode. Microphone is requested ONLY if you enable WebRTC Team Voice Chat. Nothing is ever recorded or uploaded.
+                      <button type="submit" class="btn btn-primary btn-block">Create Permanent Account</button>
+                    </form>
+                    ${
+                      signupVerifyMsg
+                        ? `<div class="card" style="margin-top:10px;border-color:#00f0ff;background:rgba(0,240,255,0.08);">
+                            <div style="font-size:12px;color:#e2e8f0;margin-bottom:8px;">${esc(signupVerifyMsg)}</div>
+                            <button type="button" id="btn-resend-verify" class="btn btn-sm btn-ghost btn-block">📧 Resend Verification Email (60s cooldown)</button>
+                          </div>`
+                        : ''
+                    }`
+                  : `<form id="form-forgot">
+                      <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">
+                        Enter your registered email to receive an official Mobeen Strike AR password-reset link.
+                      </div>
+                      <div class="field"><label>Registered Email</label><input class="input" type="email" id="f-email" required placeholder="commander@gmail.com" /></div>
+                      ${resetCooldownMsg ? `<div style="font-size:11px;color:#facc15;margin-bottom:8px;">${esc(resetCooldownMsg)}</div>` : ''}
+                      <button type="submit" class="btn btn-gold btn-block">Send Password Reset Email</button>
+                    </form>`
+              }
             </div>
           </div>
         </div>
       </div>
     `;
+
+    root.querySelector('#btn-dismiss-oauth-err')?.addEventListener('click', () => {
+      backend.clearOAuthError();
+      draw();
+    });
 
     root.querySelectorAll<HTMLElement>('[data-at]').forEach((b) => {
       b.addEventListener('click', () => { tab = b.getAttribute('data-at') as typeof tab; draw(); });
@@ -504,14 +543,14 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
             </div>
             <div style="padding:12px;border-radius:12px;border:1px solid rgba(212,166,74,0.4);background:rgba(6,11,24,0.88);margin-bottom:10px;">
               <div class="aaa-title" style="font-size:20px;margin:0;">MOBEEN STRIKE AR</div>
-              <div style="font-size:11px;color:#38bdf8;margin:4px 0;">Version 5.1.0 &bull; Production Release</div>
+              <div style="font-size:11px;color:#38bdf8;margin:4px 0;">Version 6.0.0 &bull; AAA Production Release</div>
               <div class="aaa-credit-gold" style="font-size:12px;margin-top:8px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
               <div class="aaa-studio-sub" style="font-size:10px;margin-top:3px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
             </div>
             <div style="text-align:left;font-size:11px;color:#cbd5e1;line-height:1.65;margin-bottom:10px;">
-              <div><b>Campaign &amp; World:</b> 30 Story Missions (6 Chapters) &bull; 520m &times; 520m 8-District Open World &bull; 9 Playable Maps &bull; 10 Drivable Cockpit Vehicles</div>
-              <div><b>Verified Bundled Asset Library:</b> 14 Original AAA Artworks &bull; 12 Multi-Channel 512&times;512 PBR Material Sets (39 Maps) &bull; 24 Studio WAV Soundtracks &amp; Spatial SFX &bull; 16 Binary GLTF 2.0 (.glb) 3D Models</div>
-              <div><b>Core Technologies Used:</b> Android CameraX, ARCore 6DoF, Three.js WebGL PBR Engine, Web Audio API Spatial Audio, WebRTC Team Voice, Supabase Realtime &amp; Auth</div>
+              <div><b>3D Characters &amp; Arsenal:</b> 4 MIT Skeletal-Rigged Human Operators &bull; 18 CAD-Beveled 3D Weapons &bull; 14 Modular 6-Slot Gunsmith Attachments &bull; 10 PBR 512&times;512 Weapon Skin Sets &bull; 4 Sculpted Tactical Drones + Boss Ion Drone</div>
+              <div><b>Worlds &amp; Modes:</b> Room-Scale AR 6DoF &bull; Normal 3D FPS &bull; 30 Story Missions &bull; 520m &times; 520m 8-District Open World &bull; 10 Drivable Vehicles &bull; Free Private Rooms</div>
+              <div><b>Verified Asset Bundle (~66 MiB Raw):</b> 18 Original AAA Artworks &bull; 22 PBR Material/Skin Texture Sets &bull; 60 Binary GLTF 2.0 (.glb) 3D Models &bull; 24 Studio WAV Soundtracks &amp; Spatial SFX</div>
             </div>
             <button id="btn-close-overlay-btm" class="btn btn-gold btn-sm btn-block">Close Credits</button>
           </div>
@@ -519,8 +558,8 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
       : '';
 
   root.innerHTML = `
-    <div class="screen" style="position:relative;background:linear-gradient(180deg,rgba(4,8,18,0.28),rgba(4,8,18,0.72)), url('art/lobby_hangar_bg.jpg') center/cover no-repeat;">
-      <!-- Fullscreen Transparent Three.js Full-Body Head-to-Toe 3D Operator over AAA Hangar Artwork -->
+    <div class="screen" style="position:relative;background:linear-gradient(180deg,rgba(4,8,18,0.22),rgba(4,8,18,0.72)), url('art/operator_hangar_bg.jpg') center/cover no-repeat;">
+      <!-- Fullscreen Transparent Three.js Skeletal-Rigged Human Operator over AAA Hangar Artwork -->
       <canvas id="lobby-3d-canvas" style="position:absolute;inset:0;width:100%;height:100%;z-index:1;"></canvas>
       <div id="lobby-news-slot"></div>
 
@@ -549,63 +588,70 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
         </div>
 
         <!-- XP & AAA Studio Branding Strip -->
-        <div style="padding:6px 12px;pointer-events:auto;background:linear-gradient(180deg,rgba(5,10,22,0.82),transparent);">
-          <div class="bar-track" style="height:5px;margin-bottom:4px;"><div class="bar-fill bar-fill-gold" style="width:${xpPct}%"></div></div>
+        <div style="padding:5px 12px;pointer-events:auto;background:linear-gradient(180deg,rgba(5,10,22,0.82),transparent);">
+          <div class="bar-track" style="height:5px;margin-bottom:3px;"><div class="bar-fill bar-fill-gold" style="width:${xpPct}%"></div></div>
           <div class="row-between" style="font-size:10px;color:#cbd5e1;">
             <span>XP ${prof.xp}/${nextLevelXp} &bull; Pass T${prof.battle_pass_tier}/15</span>
-            <span class="aaa-credit-gold" style="font-size:9px;letter-spacing:1.2px;">MOBEEN STRIKE AR v5.1</span>
-          </div>
-          <div style="text-align:right;font-size:8px;letter-spacing:1.1px;color:#94a3b8;margin-top:1px;">
-            DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN &bull; A MOBEEN DIGITAL STUDIOS PRODUCTION
+            <span class="aaa-credit-gold" style="font-size:9px;letter-spacing:1.2px;">MOBEEN STRIKE AR v6.0 &bull; DESIGNED BY SARDAR MOBEEN</span>
           </div>
         </div>
 
-        <!-- Center Interactive 3D Character Viewport (drag to spin head-to-toe 3D operator!) -->
-        <div style="flex:1;display:flex;justify-content:space-between;align-items:flex-start;padding:10px 12px;">
+        <!-- Center Interactive 3D Character Viewport (drag to spin + zoom real rigged human operator!) -->
+        <div style="flex:1;display:flex;justify-content:space-between;align-items:flex-start;padding:8px 12px;">
           <!-- Left Quick Action Rail -->
-          <div style="display:flex;flex-direction:column;gap:7px;pointer-events:auto;">
-            <button id="btn-open-news" class="btn btn-sm btn-gold" style="justify-content:flex-start;">
+          <div style="display:flex;flex-direction:column;gap:5px;pointer-events:auto;">
+            <button id="btn-open-news" class="btn btn-sm btn-gold" style="justify-content:flex-start;min-height:32px;">
               📰 News &amp; Events
             </button>
-            <button class="btn btn-sm btn-ghost" data-nav="battlepass" style="justify-content:flex-start;">
+            <button class="btn btn-sm btn-ghost" data-nav="battlepass" style="justify-content:flex-start;min-height:32px;">
               🎖️ Pass T${prof.battle_pass_tier}
             </button>
-            <button class="btn btn-sm btn-ghost" data-nav="standing" style="justify-content:flex-start;">
+            <button class="btn btn-sm btn-ghost" data-nav="standing" style="justify-content:flex-start;min-height:32px;">
               🏆 Standing
             </button>
-            <button class="btn btn-sm btn-ghost" data-nav="squads" style="justify-content:flex-start;">
+            <button class="btn btn-sm btn-ghost" data-nav="squads" style="justify-content:flex-start;min-height:32px;">
               🛡️ Squads
             </button>
-            <button class="btn btn-sm btn-ghost" data-nav="friends" style="justify-content:flex-start;">
+            <button class="btn btn-sm btn-ghost" data-nav="friends" style="justify-content:flex-start;min-height:32px;">
               👥 Friends (${onlineFriends})
             </button>
-            <button class="btn btn-sm btn-ghost" data-nav="compatibility" style="justify-content:flex-start;">
+            <button class="btn btn-sm btn-ghost" data-nav="compatibility" style="justify-content:flex-start;min-height:32px;">
               📱 AR Check
             </button>
-            <button id="btn-open-credits" class="btn btn-sm btn-ghost" style="justify-content:flex-start;">
+            <button id="btn-open-credits" class="btn btn-sm btn-ghost" style="justify-content:flex-start;min-height:32px;">
               🎬 Credits
             </button>
           </div>
 
-          <!-- Right Status Pills -->
-          <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:auto;">
+          <!-- Right Status, Camera Zoom & 4 Rigged Operator Quick-Switch -->
+          <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end;pointer-events:auto;">
             <span class="pill ${prof.is_guest ? 'pill-gold' : 'pill-emerald'}">${prof.is_guest ? '🕶️ Offline Guest' : '☁️ Cloud Linked'}</span>
-            <span class="pill" style="font-size:10px;">👁️ ${(settings.cameraMode || 'fp').toUpperCase()} View</span>
+            <div class="row" style="gap:4px;">
+              <button id="btn-lobby-zoom-in" class="aaa-zoom-btn" title="Zoom In">+</button>
+              <button id="btn-lobby-zoom-out" class="aaa-zoom-btn" title="Zoom Out">−</button>
+              <span class="pill" style="font-size:10px;">↔ 360° Operator</span>
+            </div>
+            <div class="row" style="gap:4px;">
+              <button class="btn btn-sm btn-ghost" data-quick-op="soldier_male" style="min-height:26px;padding:2px 7px;font-size:10px;">Soldier</button>
+              <button class="btn btn-sm btn-ghost" data-quick-op="operator_female" style="min-height:26px;padding:2px 7px;font-size:10px;">Valkyrie</button>
+              <button class="btn btn-sm btn-ghost" data-quick-op="exo_specialist" style="min-height:26px;padding:2px 7px;font-size:10px;">Exo</button>
+              <button class="btn btn-sm btn-ghost" data-quick-op="recon_agent" style="min-height:26px;padding:2px 7px;font-size:10px;">Recon</button>
+            </div>
             ${dailyReady ? `<button id="btn-lobby-daily" class="btn btn-primary btn-sm">🎁 Daily Bonus</button>` : ''}
-            <span class="pill" style="font-size:10px;">↔ Drag 3D Operator</span>
           </div>
         </div>
 
         <!-- Bottom Action Dock above Nav -->
-        <div style="padding:0 12px 74px;pointer-events:auto;">
+        <div style="padding:0 12px 66px;pointer-events:auto;">
           <div class="row" style="gap:8px;margin-bottom:6px;">
-            <button id="btn-instant-openworld" class="btn btn-gold" style="flex:1.15;min-height:48px;font-size:13px;">🌍 OPEN WORLD 520M</button>
-            <button id="btn-instant-solo" class="btn btn-emerald" style="flex:0.95;min-height:48px;font-size:12px;">📷 SOLO AR</button>
-            <button class="btn btn-primary" data-nav="play" style="flex:1.15;min-height:48px;font-size:13px;">⚔️ PLAY &amp; CAMPAIGN</button>
+            <button id="btn-instant-solo-fps" class="btn btn-gold" style="flex:1.1;min-height:44px;font-size:12px;">🎮 SOLO 3D FPS</button>
+            <button id="btn-instant-solo" class="btn btn-emerald" style="flex:1.0;min-height:44px;font-size:12px;">📷 ROOM-SCALE AR</button>
+            <button class="btn btn-primary" data-nav="play" style="flex:1.2;min-height:44px;font-size:13px;">⚔️ PLAY &amp; ROOMS</button>
           </div>
-          <div class="grid-3">
-            <button class="btn btn-sm btn-ghost" data-nav="army">🔫 Loadout</button>
-            <button class="btn btn-sm btn-ghost" data-nav="factory">🎨 Skins</button>
+          <div class="grid-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+            <button class="btn btn-sm btn-ghost" data-nav="army">🔫 Armory</button>
+            <button class="btn btn-sm btn-ghost" data-nav="factory">🔧 Gunsmith</button>
+            <button id="btn-instant-openworld" class="btn btn-sm btn-ghost">🌍 520M World</button>
             <button class="btn btn-sm btn-primary" data-nav="store">🛒 Store</button>
           </div>
         </div>
@@ -660,12 +706,34 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
     // WebGL fallback handled gracefully
   }
 
+  root.querySelector('#btn-lobby-zoom-in')?.addEventListener('click', () => scene?.setZoomDelta(-0.45));
+  root.querySelector('#btn-lobby-zoom-out')?.addEventListener('click', () => scene?.setZoomDelta(0.45));
+  root.querySelectorAll<HTMLElement>('[data-quick-op]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const modelId = b.getAttribute('data-quick-op') as 'soldier_male' | 'operator_female' | 'exo_specialist' | 'recon_agent';
+      scene?.loadOperatorModel(modelId);
+      const gender = modelId === 'operator_female' ? 'female' : 'male';
+      const charMap: Record<typeof modelId, typeof prof.character_id> = {
+        soldier_male: 'vanguard_ops',
+        operator_female: 'valkyrie_prime',
+        exo_specialist: 'aegis_titan',
+        recon_agent: 'ghost_recon',
+      };
+      await backend.updateProfile({ operator_gender: gender, character_id: charMap[modelId] });
+      showToast(`Operator switched: ${b.textContent}`);
+    })
+  );
+
   root.querySelector('#btn-instant-openworld')?.addEventListener('click', () => {
-    actions.launchMatch({ mode: 'open_world', mapId: 'open_world', title: 'OPEN WORLD FRONTIER (260M)' });
+    actions.launchMatch({ mode: 'open_world', mapId: 'open_world', title: 'OPEN WORLD FRONTIER (520M)', forceNonAr: true });
+  });
+
+  root.querySelector('#btn-instant-solo-fps')?.addEventListener('click', () => {
+    actions.launchMatch({ mode: 'solo', mapId: 'urban_outpost', title: 'SOLO 3D FPS — DRONES & PICKUPS', forceNonAr: true });
   });
 
   root.querySelector('#btn-instant-solo')?.addEventListener('click', () => {
-    actions.launchMatch({ mode: 'solo', title: 'SOLO 3D AR DRONE BATTLE' });
+    actions.launchMatch({ mode: 'solo', title: 'ROOM-SCALE AR DRONE BATTLE', forceNonAr: false });
   });
 
   root.querySelector('#btn-lobby-daily')?.addEventListener('click', async () => {
@@ -1139,7 +1207,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
     };
 
     root.innerHTML = `
-      <div class="screen">
+      <div class="screen" style="background:linear-gradient(180deg,rgba(6,10,20,0.82),rgba(4,8,16,0.96)), url('art/mode_select_bg.jpg') center/cover no-repeat;">
         ${renderTopBar('Play & Free Private Rooms')}
         <div id="mission-briefing-slot"></div>
         <div class="scroll-body">
@@ -1168,16 +1236,38 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
           ${
             tab === 'solo'
               ? `
+              <!-- Strict Separation: Room-Scale AR Mode vs Normal 3D FPS Mode -->
+              <div class="grid-2" style="margin-bottom:12px;">
+                <div class="card card-neon" style="border-color:rgba(16,185,129,0.55);margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between;">
+                  <div>
+                    <span class="pill pill-emerald">📷 ROOM-SCALE AR (6DoF)</span>
+                    <div style="font-weight:900;font-size:14px;margin:6px 0 4px;">REAL-WORLD AR DRONE COMBAT</div>
+                    <div style="font-size:11px;color:#cbd5e1;line-height:1.45;margin-bottom:10px;">
+                      Uses your real rear camera &amp; ARCore 6DoF spatial tracking. Physical movement in your room shifts your viewpoint — NO fake movement joystick. Stand in a clear, safe area.
+                    </div>
+                  </div>
+                  <button id="btn-solo-go" class="btn btn-emerald btn-block btn-sm">📷 DEPLOY ROOM-SCALE AR</button>
+                </div>
+
+                <div class="card card-neon" style="border-color:rgba(56,189,248,0.55);margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between;">
+                  <div>
+                    <span class="pill">🎮 NORMAL 3D FPS MODE</span>
+                    <div style="font-weight:900;font-size:14px;margin:6px 0 4px;">VIRTUAL 3D ARENA &amp; PICKUPS</div>
+                    <div style="font-size:11px;color:#cbd5e1;line-height:1.45;margin-bottom:10px;">
+                      Play on full 3D tactical maps with on-screen thumbstick, touch aiming, sprint/crouch/jump, sculpted drones &amp; dropped Ammo / Health / Shield / Strike Coin pickups.
+                    </div>
+                  </div>
+                  <button id="btn-solo-fps-go" class="btn btn-primary btn-block btn-sm">🎮 DEPLOY NORMAL 3D FPS</button>
+                </div>
+              </div>
+
               <div class="hero-card" style="border-color:rgba(212,166,74,0.55);background:linear-gradient(180deg,rgba(8,14,26,0.45),rgba(6,10,20,0.96)), url('art/map_open_world_frontier.jpg') center/cover no-repeat;">
                 <div class="row-between"><span class="pill pill-gold">🌍 520m × 520m OPEN WORLD</span><span class="pill pill-emerald">8 Districts &bull; 10 Vehicles</span></div>
                 <h3 style="margin:8px 0 4px;">OPEN WORLD FRONTIER — FREE ROAM</h3>
                 <div style="font-size:12px;color:#e2e8f0;margin-bottom:12px;">
-                  Explore 8 connected districts (City Plaza, Military Airbase, Industrial Complex, Desert FOB, Pine Forest Village, Alpine Mountain Ridge, Waterfront Harbor &amp; Canyon Bunker), discover 3 hidden sites, breach 6 furnished interiors &amp; drive 10 cockpit vehicles (APC, Dune Buggy, Amphibious Hovercraft, Helicopter, Boats, Sports Coupe &amp; more)!
+                  Explore 8 connected districts, discover 3 hidden vaults, breach 6 furnished interiors &amp; drive 10 cockpit vehicles (including Ferrari Sports Coupe, APC, Helicopter &amp; Hovercraft)!
                 </div>
-                <div class="grid-2">
-                  <button id="btn-openworld-go" class="btn btn-gold">🌍 LAUNCH 520M WORLD</button>
-                  <button id="btn-solo-go" class="btn btn-emerald">📷 SOLO 3D AR</button>
-                </div>
+                <button id="btn-openworld-go" class="btn btn-gold btn-block">🌍 LAUNCH 520M OPEN WORLD</button>
               </div>
 
               <div class="grid-2" style="margin-bottom:12px;">
@@ -1497,12 +1587,17 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
 
     root.querySelector('#btn-openworld-go')?.addEventListener('click', () => {
       cleanup();
-      actions.launchMatch({ mode: 'open_world', title: 'OPEN WORLD FRONTIER (520M)', mapId: 'open_world', botDifficulty: selectedBotDiff });
+      actions.launchMatch({ mode: 'open_world', title: 'OPEN WORLD FRONTIER (520M)', mapId: 'open_world', botDifficulty: selectedBotDiff, forceNonAr: true });
     });
 
     root.querySelector('#btn-solo-go')?.addEventListener('click', () => {
       cleanup();
-      actions.launchMatch({ mode: 'solo', title: 'SOLO 3D AR DRONE BATTLE', mapId: selectedMap, botDifficulty: selectedBotDiff });
+      actions.launchMatch({ mode: 'solo', title: 'ROOM-SCALE AR DRONE BATTLE', mapId: selectedMap, botDifficulty: selectedBotDiff, forceNonAr: false });
+    });
+
+    root.querySelector('#btn-solo-fps-go')?.addEventListener('click', () => {
+      cleanup();
+      actions.launchMatch({ mode: 'solo', title: 'SOLO 3D FPS — DRONES & PICKUPS', mapId: selectedMap, botDifficulty: selectedBotDiff, forceNonAr: true });
     });
     root.querySelectorAll<HTMLElement>('[data-quick-mode]').forEach((b) =>
       b.addEventListener('click', () => {

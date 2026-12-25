@@ -10,6 +10,7 @@ import {
   STORE_BUNDLES,
   WEAPONS,
 } from '../data/catalog';
+import { getAttachmentById } from '../data/gunsmithCatalog';
 import { nativeBridge } from '../native/NativeBridge';
 import type {
   AbilityId,
@@ -35,7 +36,7 @@ import type {
   WeaponId,
 } from '../types/game';
 
-// Dedicated Mobeen Strike AR v5.0.0 public Supabase & Web Auth endpoints (100% isolated from any other app)
+// Dedicated Mobeen Strike AR v6.0.0 public Supabase & Web Auth endpoints (100% isolated from any other app)
 export const DEFAULT_PUBLIC_SUPABASE_URL = 'https://zescjawpvuxahinvwpcr.supabase.co';
 export const DEFAULT_PUBLIC_SUPABASE_KEY = 'sb_publishable_Gr80T4PPHqUb91jUnb1uyQ_kFyl72gF';
 export const APP_WEB_ORIGIN = 'https://mobeen-strike-ar.vercel.app';
@@ -87,6 +88,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   cameraMode: 'fp',
   masterVolume: 0.85,
   sfxVolume: 0.9,
+  weaponVolume: 0.92,
+  ambientVolume: 0.65,
   musicVolume: 0.25,
   voiceVolume: 0.8,
   voiceChatMode: 'muted',
@@ -97,6 +100,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   cameraSensitivity: 1.0,
   aimSensitivity: 1.0,
   adsSensitivity: 0.72,
+  invertY: false,
+  autoReload: true,
   gyroEnabled: true,
   orientationMode: 'auto_rotate',
   hudLayout: 'standard',
@@ -339,7 +344,7 @@ export class GameBackend {
           persistSession: true,
           storage: authStorage,
           autoRefreshToken: true,
-          detectSessionInUrl: true,
+          detectSessionInUrl: false,
           flowType: 'pkce',
         },
         realtime: { params: { eventsPerSecond: 20 } },
@@ -379,6 +384,7 @@ export class GameBackend {
   private passwordRecoveryMode = false;
   private passwordRecoveryError: string | null = null;
   private emailConfirmState: { active: boolean; ok: boolean; message: string } = { active: false, ok: false, message: '' };
+  private lastOAuthError: string | null = null;
   private lastResetSentMs = 0;
   private lastSignupSentMs = 0;
 
@@ -394,6 +400,14 @@ export class GameBackend {
     return this.emailConfirmState;
   }
 
+  get oauthError(): string | null {
+    return this.lastOAuthError;
+  }
+
+  clearOAuthError(): void {
+    this.lastOAuthError = null;
+  }
+
   clearEmailConfirmation(): void {
     this.emailConfirmState = { active: false, ok: false, message: '' };
     this.emit();
@@ -405,8 +419,9 @@ export class GameBackend {
     this.emit();
   }
 
-  async handleOAuthCallbackUrl(callbackUrl: string): Promise<{ ok: boolean; recovery?: boolean; confirmed?: boolean; error?: string }> {
+  async handleOAuthCallbackUrl(callbackUrl: string): Promise<{ ok: boolean; recovery?: boolean; confirmed?: boolean; isNewAccount?: boolean; error?: string }> {
     if (!this.supabase) return { ok: false, error: 'Cloud client unavailable' };
+    this.lastOAuthError = null;
     try {
       const parsed = new URL(callbackUrl);
       const code = parsed.searchParams.get('code');
@@ -425,6 +440,7 @@ export class GameBackend {
 
       if (errDesc) {
         const cleanErr = decodeURIComponent(errDesc.replace(/\+/g, ' '));
+        this.lastOAuthError = cleanErr;
         if (isRecovery || cleanErr.toLowerCase().includes('expired') || cleanErr.toLowerCase().includes('otp')) {
           if (isEmailConfirm) {
             this.emailConfirmState = { active: true, ok: false, message: cleanErr };
@@ -440,6 +456,7 @@ export class GameBackend {
       if (tokenHash && otpType) {
         const { data, error } = await this.supabase.auth.verifyOtp({ token_hash: tokenHash, type: otpType });
         if (error) {
+          this.lastOAuthError = error.message;
           if (isRecovery) {
             this.passwordRecoveryMode = true;
             this.passwordRecoveryError = error.message;
@@ -467,15 +484,23 @@ export class GameBackend {
 
       if (code) {
         const { data, error } = await this.supabase.auth.exchangeCodeForSession(code);
+        let authUser = data?.user || null;
         if (error) {
-          if (isRecovery) {
-            this.passwordRecoveryMode = true;
-            this.passwordRecoveryError = error.message;
-          } else if (isEmailConfirm) {
-            this.emailConfirmState = { active: true, ok: false, message: error.message };
+          // If PKCE code was already exchanged in a prior tick, check existing valid session before failing
+          const { data: sessData } = await this.supabase.auth.getSession();
+          if (sessData?.session?.user) {
+            authUser = sessData.session.user;
+          } else {
+            this.lastOAuthError = error.message;
+            if (isRecovery) {
+              this.passwordRecoveryMode = true;
+              this.passwordRecoveryError = error.message;
+            } else if (isEmailConfirm) {
+              this.emailConfirmState = { active: true, ok: false, message: error.message };
+            }
+            this.emit();
+            return { ok: false, recovery: isRecovery, error: error.message };
           }
-          this.emit();
-          return { ok: false, recovery: isRecovery, error: error.message };
         }
         if (isRecovery) {
           this.passwordRecoveryMode = true;
@@ -483,17 +508,18 @@ export class GameBackend {
           this.emit();
           return { ok: true, recovery: true };
         }
-        if (data.user) {
-          await this.hydrateFromCloudUser(data.user);
+        if (authUser) {
+          const existedBefore = this.state.profile?.id === authUser.id && !this.state.profile.is_guest;
+          await this.hydrateFromCloudUser(authUser);
           if (isEmailConfirm) {
             this.emailConfirmState = {
               active: true,
               ok: true,
-              message: `Account verified for ${data.user.email || 'Commander'}! Tap Open Mobeen Strike AR below.`,
+              message: `Account verified for ${authUser.email || 'Commander'}! Tap Open Mobeen Strike AR below.`,
             };
           }
           this.emit();
-          return { ok: true, confirmed: isEmailConfirm };
+          return { ok: true, confirmed: isEmailConfirm, isNewAccount: !existedBefore };
         }
       }
 
@@ -1297,13 +1323,28 @@ export class GameBackend {
     const item = this.getInventoryItem(base.slot, weaponId);
     const lvl = item?.upgrade_level || 1;
     const c = item?.custom_config || {};
+    const slotIds = [c.optic, c.muzzle, c.barrel, c.handguard, c.magazine, c.stock].filter(Boolean);
+    let attDmg = 0;
+    let attAcc = 0;
+    let attMag = 0;
+    let attReload = 0;
+    let hasOpticZoom = Boolean(c.optics);
+    for (const id of slotIds) {
+      const att = getAttachmentById(id);
+      if (!att) continue;
+      attDmg += att.damageDelta;
+      attAcc += att.accuracyDelta;
+      attMag += att.ammoDelta;
+      attReload += att.reloadDeltaMs;
+      if (att.slot === 'optic') hasOpticZoom = true;
+    }
     return {
-      damage: Math.round(base.damage * (1 + (lvl - 1) * 0.12) * (c.energyCore ? 1.15 : 1)),
-      accuracyStat: Math.min(99, base.accuracyStat + (lvl - 1) * 2 + (c.optics ? 6 : 0)),
-      fireRateMs: Math.round(base.fireRateMs * (c.coolingVent ? 0.88 : 1)),
-      ammoCapacity: base.ammoCapacity + (lvl - 1) * 2,
-      reloadMs: Math.round(base.reloadMs * (c.coolingVent ? 0.85 : 1)),
-      precisionMultiplier: Number((base.precisionMultiplier + (c.optics ? 0.25 : 0)).toFixed(2)),
+      damage: Math.max(8, Math.round(base.damage * (1 + (lvl - 1) * 0.12) * (c.energyCore ? 1.15 : 1) + attDmg)),
+      accuracyStat: Math.max(25, Math.min(99, base.accuracyStat + (lvl - 1) * 2 + (c.optics ? 6 : 0) + attAcc)),
+      fireRateMs: Math.max(55, Math.round(base.fireRateMs * (c.coolingVent ? 0.88 : 1))),
+      ammoCapacity: Math.max(4, base.ammoCapacity + (lvl - 1) * 2 + attMag),
+      reloadMs: Math.max(650, Math.round(base.reloadMs * (c.coolingVent ? 0.85 : 1) + attReload)),
+      precisionMultiplier: Number((base.precisionMultiplier + (hasOpticZoom ? 0.25 : 0)).toFixed(2)),
     };
   }
 

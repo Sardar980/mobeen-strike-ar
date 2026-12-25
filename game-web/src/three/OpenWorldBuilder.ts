@@ -276,6 +276,17 @@ function buildVehicleMesh(type: VehicleType, primaryHex: string, accentHex: stri
       if (isTruck) addWheel(sx, wRad, len * 0.12, wRad, 0.3);
     }
     g.add(chassis, cab, wind);
+    if (isSports) {
+      assetManager.loadShowcaseGlb('sports_vehicle', true).then((carGlb) => {
+        if (!carGlb) return;
+        chassis.visible = false;
+        cab.visible = false;
+        wind.visible = false;
+        carGlb.scale.setScalar(1.0);
+        carGlb.position.set(0, 0.02, 0);
+        g.add(carGlb);
+      }).catch(() => { /* keep fallback hull */ });
+    }
   }
 
   // Vehicle Damage Smoke Plume (becomes visible when vehicle HP < 55%)
@@ -561,18 +572,36 @@ export function buildOpenWorldFrontier(
     { id: 'hidden_harbor_island', name: 'Sunken Waterfront Supply Point', position: new THREE.Vector3(-42, 0, 186), radius: 20, rewardCoins: 160, rewardDiamonds: 6, discovered: false },
   ];
 
-  // 12. Mission Command NPC in Central Plaza
+  // 12. Mission Command NPC in Central Plaza (Real Rigged Human Operator + Tactical Helmet Command Plinth)
   const missionNpcPos = new THREE.Vector3(-8, 0, -12);
   const missionNpcMesh = new THREE.Group();
-  const npcBody = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 1.55, 10), matCamo);
-  npcBody.position.y = 0.8;
-  const npcHead = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), new THREE.MeshStandardMaterial({ color: 0xc58f68 }));
-  npcHead.position.y = 1.72;
-  const npcBeacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-  npcBeacon.position.y = 2.35;
+  const npcBody = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 1.5, 10), matCamo);
+  npcBody.position.y = 0.78;
+  const npcHead = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), new THREE.MeshStandardMaterial({ color: 0xc58f68 }));
+  npcHead.position.y = 1.68;
+  const npcBeacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.2), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+  npcBeacon.position.y = 2.38;
   missionNpcMesh.add(npcBody, npcHead, npcBeacon);
   missionNpcMesh.position.copy(missionNpcPos);
   root.add(missionNpcMesh);
+
+  assetManager.loadCharacterRig('recon_agent', shadows).then((rig) => {
+    if (!rig) return;
+    npcBody.visible = false;
+    npcHead.visible = false;
+    missionNpcMesh.add(rig.group);
+  }).catch(() => { /* keep fallback */ });
+
+  // HQ Tactical Helmet Display Plinth beside Mission Commander
+  const helmetPlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 1.05, 12), matSteel);
+  helmetPlinth.position.set(-6.4, 0.52, -12);
+  root.add(helmetPlinth);
+  assetManager.loadShowcaseGlb('tactical_helmet', shadows).then((helmetGlb) => {
+    if (!helmetGlb) return;
+    helmetGlb.scale.setScalar(0.32);
+    helmetGlb.position.set(-6.4, 1.38, -12);
+    root.add(helmetGlb);
+  }).catch(() => { /* keep plinth */ });
 
   // 13. Weather Rain / Snow Particle System
   const rainCount = 900;

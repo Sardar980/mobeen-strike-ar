@@ -1,8 +1,12 @@
-// Mobeen Strike AR — Interactive 360° Realistic PBR 3D Weapon & Armory Inspector
-// Created & Designed by Sardar Mobeen — A Mobeen Digital Studios Production
+// Mobeen Strike AR v6.0 — Interactive 360° CAD-Beveled 3D Weapon Showcase & 6-Slot Gunsmith Inspector
+// Designed & Developed by Sardar Mobeen — A Mobeen Digital Studios Production
+// Renders unique sculpted .glb weapons, real 512x512 multi-channel PBR weapon skins,
+// live 6-slot modular 3D Gunsmith attachments, smooth touch/mouse 360° orbit, zoom & inspect animation.
 
 import * as THREE from 'three';
-import type { WeaponCustomization, WeaponId } from '../types/game';
+import { getWeaponById } from '../data/catalog';
+import type { GunsmithAttachmentId, WeaponCustomization, WeaponId } from '../types/game';
+import { assetManager } from './AssetManager';
 import { applyTacticalEnvironment, getSteelPlateTexture } from './PbrMaterials';
 import { buildEquipment3D, buildWeapon3D } from './ThreeAssetFactory';
 
@@ -11,81 +15,88 @@ export class ThreeWeaponInspector {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private pivot: THREE.Group;
-  private energyMats: THREE.MeshStandardMaterial[] = [];
-  private boltGroup: THREE.Group | null = null;
-  private magazineGroup: THREE.Group | null = null;
-  private boltRestZ = 0;
-  private magRestY = 0;
+  private weaponMount = new THREE.Group();
+  private attachmentMount = new THREE.Group();
   private muzzleFlash: THREE.PointLight;
-  private finishMode: WeaponCustomization['animatedFinish'] = 'none';
   private recoil = 0;
   private reloadTimer = 0;
-  private rotY = 0.65;
-  private rotX = 0.12;
+  private inspectTimer = 0;
+  private rotY = 0.72;
+  private rotX = 0.08;
+  private targetZoom = 1.65;
+  private currentZoom = 1.65;
   private dragging = false;
   private lastX = 0;
   private lastY = 0;
   private rafId = 0;
   private running = false;
+  private disposed = false;
+  private loadToken = 0;
   private canvas: HTMLCanvasElement;
 
   constructor(canvas: HTMLCanvasElement, weaponId: WeaponId, custom?: Partial<WeaponCustomization>) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.24;
+    this.renderer.toneMappingExposure = 1.28;
 
     this.scene = new THREE.Scene();
     applyTacticalEnvironment(this.renderer, this.scene);
 
-    this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 30);
-    this.camera.position.set(0, 0.22, 2.25);
+    this.camera = new THREE.PerspectiveCamera(34, 1, 0.08, 30);
+    this.camera.position.set(0, 0.16, this.currentZoom);
+    this.camera.lookAt(0, 0.02, 0);
 
-    // Studio Armory 3-Point Lighting for crisp metallic PBR reflections
-    this.scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.9));
-    const key = new THREE.DirectionalLight(0xfff5e4, 2.4);
-    key.position.set(2.8, 3.6, 3.2);
+    // Studio Armory 3-Point PBR Lighting
+    this.scene.add(new THREE.HemisphereLight(0xe2eeff, 0x1a2230, 1.0));
+    const key = new THREE.DirectionalLight(0xfff5e4, 2.7);
+    key.position.set(2.8, 3.8, 3.2);
     this.scene.add(key);
 
-    const rim = new THREE.DirectionalLight(0x38bdf8, 1.6);
-    rim.position.set(-2.8, 1.2, -2.5);
+    const rim = new THREE.DirectionalLight(0x38bdf8, 1.8);
+    rim.position.set(-2.8, 1.4, -2.5);
     this.scene.add(rim);
 
-    const fill = new THREE.DirectionalLight(0xf59e0b, 0.85);
-    fill.position.set(1.5, -1.8, 2.0);
+    const fill = new THREE.DirectionalLight(0xf59e0b, 1.1);
+    fill.position.set(1.6, -1.6, 2.2);
     this.scene.add(fill);
 
     this.muzzleFlash = new THREE.PointLight(0xffb74d, 0, 5);
+    this.muzzleFlash.position.set(0, 0.06, -0.75);
     this.scene.add(this.muzzleFlash);
 
+    // Sleek dark metallic turntable base
     const basePlate = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.86, 0.94, 0.05, 32),
+      new THREE.CylinderGeometry(0.72, 0.80, 0.04, 40),
       new THREE.MeshStandardMaterial({
         map: getSteelPlateTexture(2),
-        color: 0x222933,
-        metalness: 0.78,
-        roughness: 0.35,
+        color: 0x1d232c,
+        metalness: 0.84,
+        roughness: 0.28,
       })
     );
-    basePlate.position.y = -0.48;
+    basePlate.position.y = -0.38;
     this.scene.add(basePlate);
 
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.9, 0.01, 8, 48),
-      new THREE.MeshBasicMaterial({ color: 0xd4a64a, transparent: true, opacity: 0.45 })
+      new THREE.TorusGeometry(0.76, 0.009, 8, 56),
+      new THREE.MeshBasicMaterial({ color: 0xd4a64a, transparent: true, opacity: 0.55 })
     );
     ring.rotation.x = Math.PI / 2;
-    ring.position.y = -0.44;
+    ring.position.y = -0.35;
     this.scene.add(ring);
 
     this.pivot = new THREE.Group();
+    this.pivot.add(this.weaponMount);
+    this.pivot.add(this.attachmentMount);
     this.scene.add(this.pivot);
 
-    this.setWeapon(weaponId, custom);
+    void this.setWeapon(weaponId, custom);
     this.resize();
     window.addEventListener('resize', this.resize);
     this.canvas.addEventListener('pointerdown', this.onDown);
+    this.canvas.addEventListener('wheel', this.onWheel, { passive: true });
     window.addEventListener('pointermove', this.onMove);
     window.addEventListener('pointerup', this.onUp);
 
@@ -93,41 +104,81 @@ export class ThreeWeaponInspector {
     this.animate(0);
   }
 
-  setWeapon(weaponId: WeaponId, custom?: Partial<WeaponCustomization>): void {
-    while (this.pivot.children.length > 0) {
-      this.pivot.remove(this.pivot.children[0]);
+  async setWeapon(weaponId: WeaponId, custom?: Partial<WeaponCustomization>): Promise<void> {
+    const token = ++this.loadToken;
+    while (this.weaponMount.children.length > 0) this.weaponMount.remove(this.weaponMount.children[0]);
+    while (this.attachmentMount.children.length > 0) this.attachmentMount.remove(this.attachmentMount.children[0]);
+
+    const def = getWeaponById(weaponId);
+    const isPistol = def.slot === 'primary';
+    const glb = await assetManager.loadWeaponGlb(weaponId, true);
+    if (this.disposed || token !== this.loadToken) return;
+    if (!glb) {
+      const fb = buildWeapon3D(weaponId, custom, false).group;
+      fb.scale.setScalar(isPistol ? 0.72 : 0.82);
+      this.weaponMount.add(fb);
+      return;
     }
-    const built = buildWeapon3D(weaponId, custom, false);
-    built.group.scale.setScalar(1.28);
-    this.pivot.add(built.group);
-    this.energyMats = built.energyMats;
-    this.boltGroup = built.boltGroup;
-    this.magazineGroup = built.magazineGroup;
-    this.boltRestZ = built.boltGroup.position.z;
-    this.magRestY = built.magazineGroup.position.y;
-    this.finishMode = custom?.animatedFinish || 'none';
-    this.muzzleFlash.position.copy(built.muzzlePos);
-    if (custom?.energyColor) {
-      this.muzzleFlash.color = new THREE.Color(custom.energyColor);
+
+    // Normalize & center weapon cleanly inside turntable frame
+    const box = new THREE.Box3().setFromObject(glb);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const maxDim = Math.max(size.x, size.y, size.z, 0.1);
+    const targetSpan = isPistol ? 0.82 : 1.38;
+    const sc = targetSpan / maxDim;
+    glb.scale.setScalar(sc);
+
+    const centered = new THREE.Box3().setFromObject(glb);
+    const ctr = new THREE.Vector3();
+    centered.getCenter(ctr);
+    glb.position.sub(ctr);
+
+    // Apply genuine 512x512 multi-channel PBR weapon skin texture directly to the 3D weapon!
+    const skinKey = custom?.skinId || 'standard';
+    assetManager.applyWeaponPbrSkin(glb, skinKey, custom?.primaryColor || def.bodyColor);
+    this.weaponMount.add(glb);
+
+    // Mount all equipped 3D Gunsmith attachments directly onto weapon sockets!
+    const attachList: Array<{ id: GunsmithAttachmentId; pos: [number, number, number]; scale: number }> = [];
+    const opticId = custom?.optic || (custom?.optics ? 'optic_holo' : null);
+    if (opticId) attachList.push({ id: opticId, pos: [0, isPistol ? 0.14 : 0.13, isPistol ? -0.02 : -0.05], scale: isPistol ? 1.45 : 1.15 });
+    if (custom?.muzzle) attachList.push({ id: custom.muzzle, pos: [0, isPistol ? 0.09 : 0.06, isPistol ? -0.38 : -0.68], scale: isPistol ? 1.25 : 1.05 });
+    if (custom?.barrel) attachList.push({ id: custom.barrel, pos: [0, isPistol ? 0.09 : 0.06, isPistol ? -0.26 : -0.48], scale: isPistol ? 1.15 : 1.05 });
+    if (custom?.handguard && !isPistol) attachList.push({ id: custom.handguard, pos: [0, 0.05, -0.24], scale: 1.05 });
+    if (custom?.magazine) attachList.push({ id: custom.magazine, pos: [0, -0.04, isPistol ? 0.14 : -0.10], scale: isPistol ? 0.8 : 1.0 });
+    if (custom?.stock && !isPistol) attachList.push({ id: custom.stock, pos: [0, 0.05, 0.34], scale: 1.05 });
+
+    for (const att of attachList) {
+      void assetManager.loadAttachmentGlb(att.id, true).then((attMesh) => {
+        if (!attMesh || this.disposed || token !== this.loadToken) return;
+        attMesh.position.set(att.pos[0], att.pos[1], att.pos[2]);
+        attMesh.scale.setScalar(att.scale);
+        this.attachmentMount.add(attMesh);
+      });
     }
   }
 
   setEquipment(equipmentId: string): void {
-    while (this.pivot.children.length > 0) {
-      this.pivot.remove(this.pivot.children[0]);
-    }
+    this.loadToken++;
+    while (this.weaponMount.children.length > 0) this.weaponMount.remove(this.weaponMount.children[0]);
+    while (this.attachmentMount.children.length > 0) this.attachmentMount.remove(this.attachmentMount.children[0]);
     const eq = buildEquipment3D(equipmentId);
-    eq.scale.setScalar(1.15);
-    this.pivot.add(eq);
-    this.energyMats = [];
-    this.boltGroup = null;
-    this.magazineGroup = null;
-    this.finishMode = 'none';
+    eq.scale.setScalar(1.05);
+    this.weaponMount.add(eq);
+  }
+
+  setZoomDelta(delta: number): void {
+    this.targetZoom = Math.max(0.95, Math.min(2.6, this.targetZoom + delta));
+  }
+
+  triggerInspectAnimation(): void {
+    this.inspectTimer = 1;
   }
 
   triggerTestFire(): void {
     this.recoil = 1;
-    this.muzzleFlash.intensity = 6.5;
+    this.muzzleFlash.intensity = 7.5;
   }
 
   triggerTestReload(): void {
@@ -151,12 +202,15 @@ export class ThreeWeaponInspector {
   private onMove = (e: PointerEvent): void => {
     if (!this.dragging) return;
     this.rotY += (e.clientX - this.lastX) * 0.014;
-    this.rotX = Math.max(-0.6, Math.min(0.6, this.rotX + (e.clientY - this.lastY) * 0.01));
+    this.rotX = Math.max(-0.65, Math.min(0.65, this.rotX + (e.clientY - this.lastY) * 0.01));
     this.lastX = e.clientX;
     this.lastY = e.clientY;
   };
   private onUp = (): void => {
     this.dragging = false;
+  };
+  private onWheel = (e: WheelEvent): void => {
+    this.setZoomDelta(e.deltaY > 0 ? 0.18 : -0.18);
   };
 
   private animate = (t: number): void => {
@@ -164,59 +218,37 @@ export class ThreeWeaponInspector {
     this.rafId = requestAnimationFrame(this.animate);
     const sec = t * 0.001;
 
-    if (!this.dragging) this.rotY += 0.0055;
-    this.recoil = Math.max(0, this.recoil - 0.085);
-    this.muzzleFlash.intensity = Math.max(0, this.muzzleFlash.intensity - 0.5);
+    if (!this.dragging) this.rotY += 0.004;
+    this.currentZoom += (this.targetZoom - this.currentZoom) * 0.12;
+    this.camera.position.set(0, 0.16, this.currentZoom);
+    this.camera.lookAt(0, 0.02, 0);
 
-    // Realistic bolt/slide blowback on Test Fire
-    if (this.boltGroup) {
-      this.boltGroup.position.z = this.boltRestZ + this.recoil * 0.11;
+    if (this.recoil > 0) {
+      this.recoil = Math.max(0, this.recoil - 0.085);
+      this.muzzleFlash.intensity = Math.max(0, this.muzzleFlash.intensity - 0.9);
     }
+    if (this.reloadTimer > 0) this.reloadTimer = Math.max(0, this.reloadTimer - 0.024);
+    if (this.inspectTimer > 0) this.inspectTimer = Math.max(0, this.inspectTimer - 0.012);
 
-    // Realistic magazine drop/reinsert + bolt rack animation on Test Reload
-    let reloadTilt = 0;
-    if (this.reloadTimer > 0) {
-      this.reloadTimer = Math.max(0, this.reloadTimer - 0.018);
-      const p = 1 - this.reloadTimer; // 0 -> 1
-      reloadTilt = Math.sin(p * Math.PI) * 0.28;
-      if (this.magazineGroup) {
-        if (p < 0.45) {
-          this.magazineGroup.position.y = this.magRestY - (p / 0.45) * 0.34;
-        } else if (p < 0.78) {
-          this.magazineGroup.position.y = this.magRestY - (1 - (p - 0.45) / 0.33) * 0.34;
-        } else {
-          this.magazineGroup.position.y = this.magRestY;
-        }
-      }
-      if (this.boltGroup && p >= 0.78) {
-        const bp = (p - 0.78) / 0.22;
-        this.boltGroup.position.z = this.boltRestZ + Math.sin(bp * Math.PI) * 0.13;
-      }
-    } else if (this.magazineGroup) {
-      this.magazineGroup.position.y = this.magRestY;
-    }
+    const inspectWave = this.inspectTimer > 0 ? Math.sin(this.inspectTimer * Math.PI * 2) : 0;
+    const reloadTilt = this.reloadTimer > 0 ? Math.sin(this.reloadTimer * Math.PI) : 0;
 
-    this.pivot.rotation.set(this.rotX - this.recoil * 0.14 - reloadTilt * 0.5, this.rotY, reloadTilt);
-    this.pivot.position.z = this.recoil * 0.14;
-    this.pivot.position.y = Math.sin(sec * 2.0) * 0.025;
-
-    // Animated cosmetic energy finish
-    if (this.finishMode === 'plasma_pulse') {
-      const p = 1.1 + Math.sin(sec * 5.5) * 0.9;
-      this.energyMats.forEach((m) => (m.emissiveIntensity = p));
-    } else if (this.finishMode === 'solar_flux') {
-      const hue = (sec * 0.12) % 1;
-      this.energyMats.forEach((m) => m.emissive.setHSL(0.08 + hue * 0.12, 1, 0.55));
-    }
+    this.pivot.rotation.y = this.rotY + inspectWave * 0.55;
+    this.pivot.rotation.x = this.rotX + this.recoil * 0.14 - reloadTilt * 0.35 + inspectWave * 0.18;
+    this.pivot.rotation.z = reloadTilt * 0.25 + inspectWave * 0.12;
+    this.pivot.position.y = Math.sin(sec * 2.0) * 0.016;
+    this.pivot.position.z = this.recoil * 0.11;
 
     this.renderer.render(this.scene, this.camera);
   };
 
   dispose(): void {
     this.running = false;
+    this.disposed = true;
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.resize);
     this.canvas.removeEventListener('pointerdown', this.onDown);
+    this.canvas.removeEventListener('wheel', this.onWheel);
     window.removeEventListener('pointermove', this.onMove);
     window.removeEventListener('pointerup', this.onUp);
     this.renderer.dispose();

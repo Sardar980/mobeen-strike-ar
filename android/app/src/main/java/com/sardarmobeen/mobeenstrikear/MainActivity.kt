@@ -294,17 +294,15 @@ class MainActivity : AppCompatActivity() {
                     controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                     controller.hide(WindowInsetsCompat.Type.systemBars())
                 }
-                "landscape_lock" -> {
-                    requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                    controller.show(WindowInsetsCompat.Type.systemBars())
-                }
                 "portrait_menu" -> {
                     requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
                     controller.show(WindowInsetsCompat.Type.systemBars())
                 }
                 else -> {
-                    requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
-                    controller.show(WindowInsetsCompat.Type.systemBars())
+                    // AAA Mobile Shooter default: smooth bidirectional sensor landscape across all screens
+                    requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    controller.hide(WindowInsetsCompat.Type.systemBars())
                 }
             }
         }

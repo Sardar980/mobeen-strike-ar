@@ -555,12 +555,16 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
                     <button type="button" id="btn-mute-all" class="btn btn-sm ${s.masterVolume === 0 ? 'btn-danger' : 'btn-ghost'}" style="min-height:28px;">${s.masterVolume === 0 ? '🔇 Unmute All' : '🔊 Mute All'}</button>
                   </div>
                   <div class="field"><label>Master Volume (${Math.round(s.masterVolume * 100)}%)</label><input type="range" id="g-vol" min="0" max="1" step="0.05" value="${s.masterVolume}" style="width:100%;" /></div>
-                  <div class="field"><label>Weapon &amp; Combat Effects (${Math.round(s.sfxVolume * 100)}%)</label><input type="range" id="g-sfx" min="0" max="1" step="0.05" value="${s.sfxVolume}" style="width:100%;" /></div>
-                  <div class="field"><label>Music &amp; Ambience (${Math.round(s.musicVolume * 100)}%)</label><input type="range" id="g-mus" min="0" max="1" step="0.05" value="${s.musicVolume}" style="width:100%;" /></div>
-                  <div class="field" style="margin-bottom:0;"><label>Voice Volume (${Math.round((s.voiceVolume ?? 0.85) * 100)}%)</label><input type="range" id="g-vvol" min="0" max="1" step="0.05" value="${s.voiceVolume ?? 0.85}" style="width:100%;" /></div>
+                  <div class="field"><label>Sound Effects Volume (${Math.round(s.sfxVolume * 100)}%)</label><input type="range" id="g-sfx" min="0" max="1" step="0.05" value="${s.sfxVolume}" style="width:100%;" /></div>
+                  <div class="field"><label>Weapon Sound Volume (${Math.round((s.weaponVolume ?? 0.92) * 100)}%)</label><input type="range" id="g-wvol" min="0" max="1" step="0.05" value="${s.weaponVolume ?? 0.92}" style="width:100%;" /></div>
+                  <div class="field"><label>Ambient Sound Volume (${Math.round((s.ambientVolume ?? 0.65) * 100)}%)</label><input type="range" id="g-amb" min="0" max="1" step="0.05" value="${s.ambientVolume ?? 0.65}" style="width:100%;" /></div>
+                  <div class="field"><label>Music Volume (${Math.round(s.musicVolume * 100)}%)</label><input type="range" id="g-mus" min="0" max="1" step="0.05" value="${s.musicVolume}" style="width:100%;" /></div>
+                  <div class="field" style="margin-bottom:0;"><label>Voice Chat Volume (${Math.round((s.voiceVolume ?? 0.85) * 100)}%)</label><input type="range" id="g-vvol" min="0" max="1" step="0.05" value="${s.voiceVolume ?? 0.85}" style="width:100%;" /></div>
                 </div>
                 <div class="row wrap" style="font-size:12px;gap:10px;">
                   <label class="row"><input type="checkbox" id="g-autopick" ${s.autoPickup !== false ? 'checked' : ''} /> Auto-Pickup Supply Caches</label>
+                  <label class="row"><input type="checkbox" id="g-autorel" ${s.autoReload !== false ? 'checked' : ''} /> Auto-Reload Empty Mag</label>
+                  <label class="row"><input type="checkbox" id="g-invy" ${s.invertY ? 'checked' : ''} /> Invert Y-Axis Aim</label>
                   <label class="row"><input type="checkbox" id="g-gyro" ${s.gyroEnabled ? 'checked' : ''} /> Gyroscope Aim</label>
                   <label class="row"><input type="checkbox" id="g-dynres" ${s.dynamicResolution ? 'checked' : ''} /> Dynamic Res</label>
                   <label class="row"><input type="checkbox" id="g-vib" ${s.hapticsEnabled ? 'checked' : ''} /> Vibration</label>
@@ -637,7 +641,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           }
 
           <div class="card" style="text-align:center;background:rgba(6,11,24,0.88);">
-            <div style="font-size:11px;font-weight:900;color:#00f0ff;letter-spacing:1.6px;">MOBEEN STRIKE AR • v5.1.0</div>
+            <div style="font-size:11px;font-weight:900;color:#00f0ff;letter-spacing:1.6px;">MOBEEN STRIKE AR • v6.0.0</div>
             <div class="aaa-credit-gold" style="font-size:11px;margin-top:4px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
             <div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
           </div>
@@ -737,7 +741,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
       showToast(nextVol === 0 ? 'All Audio Muted' : 'Audio Unmuted');
       draw();
     });
-    root.querySelectorAll('#g-cam-mode,#g-gfx,#g-fps,#g-tex,#g-shd,#g-fx,#g-cam,#g-orient,#g-ctrl-preset,#g-hudl,#g-xh,#g-cb,#g-vc,#g-lang,#g-res,#g-btnsz,#g-fire-y,#g-ads-y,#g-csens,#g-asens,#g-adssens,#g-hud,#g-vol,#g-sfx,#g-mus,#g-vvol,#g-autopick,#g-gyro,#g-dynres,#g-vib,#g-rot,#g-lh,#g-batt').forEach((el) =>
+    root.querySelectorAll('#g-cam-mode,#g-gfx,#g-fps,#g-tex,#g-shd,#g-fx,#g-cam,#g-orient,#g-ctrl-preset,#g-hudl,#g-xh,#g-cb,#g-vc,#g-lang,#g-res,#g-btnsz,#g-fire-y,#g-ads-y,#g-csens,#g-asens,#g-adssens,#g-hud,#g-vol,#g-sfx,#g-wvol,#g-amb,#g-mus,#g-vvol,#g-autopick,#g-autorel,#g-invy,#g-gyro,#g-dynres,#g-vib,#g-rot,#g-lh,#g-batt').forEach((el) =>
       el.addEventListener('change', () => {
         const next = backend.updateSettings({
           cameraMode: (root.querySelector('#g-cam-mode') as HTMLSelectElement).value as CameraMode,
@@ -764,9 +768,13 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           hudOpacity: Number((root.querySelector('#g-hud') as HTMLInputElement).value),
           masterVolume: Number((root.querySelector('#g-vol') as HTMLInputElement).value),
           sfxVolume: Number((root.querySelector('#g-sfx') as HTMLInputElement).value),
+          weaponVolume: Number((root.querySelector('#g-wvol') as HTMLInputElement)?.value ?? 0.92),
+          ambientVolume: Number((root.querySelector('#g-amb') as HTMLInputElement)?.value ?? 0.65),
           musicVolume: Number((root.querySelector('#g-mus') as HTMLInputElement).value),
           voiceVolume: Number((root.querySelector('#g-vvol') as HTMLInputElement).value),
           autoPickup: (root.querySelector('#g-autopick') as HTMLInputElement).checked,
+          autoReload: (root.querySelector('#g-autorel') as HTMLInputElement)?.checked ?? true,
+          invertY: (root.querySelector('#g-invy') as HTMLInputElement)?.checked ?? false,
           gyroEnabled: (root.querySelector('#g-gyro') as HTMLInputElement).checked,
           dynamicResolution: (root.querySelector('#g-dynres') as HTMLInputElement).checked,
           hapticsEnabled: (root.querySelector('#g-vib') as HTMLInputElement).checked,

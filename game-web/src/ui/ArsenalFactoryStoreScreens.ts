@@ -24,7 +24,14 @@ import {
   WEAPON_SKINS,
   WEAPONS,
 } from '../data/catalog';
+import {
+  GUNSMITH_ATTACHMENTS,
+  GUNSMITH_SLOTS,
+  PBR_WEAPON_SKINS,
+  getAttachmentById,
+} from '../data/gunsmithCatalog';
 import { ThreeAREngine, type HudSnapshot3D, type MatchSummaryPayload3D } from '../three/ThreeAREngine';
+import { ThreeLobbyScene } from '../three/ThreeLobbyScene';
 import { ThreeWeaponInspector } from '../three/ThreeWeaponInspector';
 import type {
   AbilityId,
@@ -32,6 +39,8 @@ import type {
   CompanionId,
   CurrencyType,
   GrenadeId,
+  GunsmithAttachmentId,
+  GunsmithSlot,
   MatchLaunchConfig,
   TacticalId,
   WeaponCustomization,
@@ -54,19 +63,23 @@ function formatPrice(cost: number, currency?: CurrencyType): string {
 }
 
 // ============================================================================
-// 1. ARMY SCREEN — Exact 3-Slot Arsenal:
+// 1. ARMORY — AAA 3D WEAPON & RIGGED OPERATOR SHOWCASE (v6.0)
 //    Slot 1 Primary (Pistols) | Slot 2 Secondary (Rifles/SMGs/Snipers/Shotguns/LMGs)
-//    Slot 3 Tertiary (Grenades & Tactical Equipment with 3D Preview) | Character | Loadouts
+//    Slot 3 Field Kit (Grenades & Gear) | Operator (Live Rigged 3D) | Loadouts
 // ============================================================================
 export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => void {
   let tab: 'primary' | 'secondary' | 'tertiary' | 'character' | 'loadouts' = 'primary';
   let previewWeaponId: WeaponId = backend.getActiveLoadout().primary || 'glock_17';
   let previewEquipId: AbilityId = backend.getActiveLoadout().grenade || 'frag_grenade';
+  let previewSkinOverride: string | null = null;
   let inspector: ThreeWeaponInspector | null = null;
+  let operatorScene: ThreeLobbyScene | null = null;
 
   const disposeInspector = () => {
     inspector?.dispose();
     inspector = null;
+    operatorScene?.dispose();
+    operatorScene = null;
   };
 
   const draw = () => {
@@ -76,60 +89,85 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
     const lo = backend.getActiveLoadout();
     const previewDef = getWeaponById(previewWeaponId);
     const previewStats = backend.getWeaponStats(previewWeaponId);
+    const previewCustom = backend.getWeaponCustomization(previewWeaponId);
+    const activeSkinId = previewSkinOverride || previewCustom.skinId || 'standard';
     const previewEquipDef = EQUIPMENT.find((e) => e.id === previewEquipId) || EQUIPMENT[0];
     const ownedCount = state.inventory.filter((i) => i.item_type === 'primary' || i.item_type === 'secondary').length;
 
     const show3DViewport = tab === 'primary' || tab === 'secondary' || tab === 'tertiary';
+    const bgArt = tab === 'character' ? 'art/operator_hangar_bg.jpg' : 'art/armory_showcase_bg.jpg';
 
     root.innerHTML = `
-      <div class="screen">
-        ${renderTopBar('ARMY • 3D Tactical Arsenal')}
+      <div class="screen" style="background:linear-gradient(180deg,rgba(5,9,20,0.78),rgba(4,8,16,0.95)), url('${bgArt}') center/cover no-repeat;">
+        ${renderTopBar('ARMORY • 3D Tactical Showcase')}
         <div class="scroll-body">
           <div class="tabs">
             <button class="tab ${tab === 'primary' ? 'active' : ''}" data-atab="primary">1. Pistols</button>
             <button class="tab ${tab === 'secondary' ? 'active' : ''}" data-atab="secondary">2. Main Guns</button>
-            <button class="tab ${tab === 'tertiary' ? 'active' : ''}" data-atab="tertiary">3. Grenades &amp; Gear</button>
-            <button class="tab ${tab === 'character' ? 'active' : ''}" data-atab="character">Operator</button>
+            <button class="tab ${tab === 'tertiary' ? 'active' : ''}" data-atab="tertiary">3. Field Kit</button>
+            <button class="tab ${tab === 'character' ? 'active' : ''}" data-atab="character">Operator 3D</button>
             <button class="tab ${tab === 'loadouts' ? 'active' : ''}" data-atab="loadouts">Loadouts</button>
           </div>
 
           ${
             show3DViewport
               ? `
-              <div class="card card-neon" style="padding:10px;">
-                <div class="row-between" style="margin-bottom:4px;">
-                  <div>
-                    <b style="font-size:15px;color:${RARITY_META[tab === 'tertiary' ? previewEquipDef.rarity : previewDef.rarity].color};">${esc(tab === 'tertiary' ? previewEquipDef.name : previewDef.name)}</b>
-                    <span style="margin-left:6px;">${rarityBadge(tab === 'tertiary' ? previewEquipDef.rarity : previewDef.rarity)}</span>
+              <div class="aaa-showcase-split">
+                <div class="aaa-showcase-sticky">
+                  <div class="card card-neon" style="padding:10px;background:rgba(6,11,24,0.88);">
+                    <div class="row-between" style="margin-bottom:6px;">
+                      <div>
+                        <b style="font-size:15px;color:${RARITY_META[tab === 'tertiary' ? previewEquipDef.rarity : previewDef.rarity].color};">${esc(tab === 'tertiary' ? previewEquipDef.name : previewDef.name)}</b>
+                        <span style="margin-left:6px;">${rarityBadge(tab === 'tertiary' ? previewEquipDef.rarity : previewDef.rarity)}</span>
+                      </div>
+                      ${
+                        tab === 'tertiary'
+                          ? `<span class="pill pill-gold">${previewEquipDef.icon} ${previewEquipDef.kind.toUpperCase()}</span>`
+                          : `<div class="row" style="gap:4px;">
+                              <button id="btn-inspect-3d" class="btn btn-sm btn-ghost" style="min-height:28px;padding:2px 8px;">✨ Inspect</button>
+                              <button id="btn-test-fire-3d" class="btn btn-sm btn-danger" style="min-height:28px;padding:2px 8px;">🔥 Fire</button>
+                              <button id="btn-test-reload-3d" class="btn btn-sm btn-gold" style="min-height:28px;padding:2px 8px;">🔋 Reload</button>
+                            </div>`
+                      }
+                    </div>
+                    <div class="aaa-viewport-stage">
+                      <canvas id="army-3d-canvas" style="width:100%;height:100%;display:block;"></canvas>
+                      <div class="aaa-viewport-controls">
+                        <button id="btn-army-zoom-in" class="aaa-zoom-btn" title="Zoom In">+</button>
+                        <button id="btn-army-zoom-out" class="aaa-zoom-btn" title="Zoom Out">−</button>
+                      </div>
+                      <div style="position:absolute;bottom:6px;left:8px;font-size:10px;color:#94a3b8;">↔ Drag 360° • Scroll/Buttons to Zoom</div>
+                      <div style="position:absolute;bottom:6px;right:8px;font-size:10px;color:#00f0ff;">${tab === 'tertiary' ? `Field Kit: ${EQUIPMENT.length} Models` : `Arsenal: ${ownedCount}/${WEAPONS.length}`}</div>
+                    </div>
+                    ${
+                      tab === 'tertiary'
+                        ? `<div class="grid-3" style="margin-top:8px;">
+                            <div class="stat-box"><div class="stat-val" style="font-size:14px;">${previewEquipDef.cooldownSec}s</div><div class="stat-lbl">Cooldown</div></div>
+                            <div class="stat-box"><div class="stat-val" style="font-size:14px;">${previewEquipDef.durationSec}s</div><div class="stat-lbl">Duration</div></div>
+                            <div class="stat-box"><div class="stat-val" style="font-size:14px;">x${previewEquipDef.maxChargesPerMatch}</div><div class="stat-lbl">Charges</div></div>
+                          </div>`
+                        : `<div class="grid-3" style="margin-top:8px;">
+                            <div class="stat-box"><div class="stat-val" style="font-size:14px;">${previewStats.damage}</div><div class="stat-lbl">Damage</div></div>
+                            <div class="stat-box"><div class="stat-val" style="font-size:14px;">${previewStats.accuracyStat}%</div><div class="stat-lbl">Accuracy</div></div>
+                            <div class="stat-box"><div class="stat-val" style="font-size:14px;">${previewStats.ammoCapacity} • ${(previewStats.reloadMs / 1000).toFixed(1)}s</div><div class="stat-lbl">Mag / Reload</div></div>
+                          </div>
+                          <div style="margin-top:8px;">
+                            <div style="font-size:10px;font-weight:800;color:#7dd3fc;margin-bottom:5px;letter-spacing:0.8px;">LIVE 3D PBR WEAPON SKINS (TAP TO PREVIEW / APPLY)</div>
+                            <div class="skin-swatch-row">
+                              ${PBR_WEAPON_SKINS.map((sk) => {
+                                const isSel = activeSkinId === sk.id;
+                                return `<button class="skin-swatch-btn ${isSel ? 'active' : ''}" data-army-skin="${sk.id}"><span class="skin-dot" style="background:${sk.swatch};"></span>${esc(sk.name.split(' ')[0])}</button>`;
+                              }).join('')}
+                            </div>
+                          </div>
+                          <div class="row" style="gap:6px;margin-top:8px;">
+                            <button id="btn-try-range" class="btn btn-sm btn-emerald" style="flex:1;">🎯 Try in Range</button>
+                            <button class="btn btn-sm btn-gold" data-nav="factory" style="flex:1;">🔧 Open 6-Slot Gunsmith</button>
+                          </div>`
+                    }
                   </div>
-                  ${
-                    tab === 'tertiary'
-                      ? `<span class="pill pill-gold">${previewEquipDef.icon} ${previewEquipDef.kind.toUpperCase()}</span>`
-                      : `<div class="row" style="gap:5px;">
-                          <button id="btn-test-fire-3d" class="btn btn-sm btn-danger" style="min-height:30px;">🔥 Fire</button>
-                          <button id="btn-test-reload-3d" class="btn btn-sm btn-gold" style="min-height:30px;">🔋 Reload</button>
-                        </div>`
-                  }
                 </div>
-                <div style="position:relative;height:185px;border-radius:12px;background:radial-gradient(circle,#122444 0%,#060b18 80%);overflow:hidden;border:1px solid rgba(0,240,255,0.22);">
-                  <canvas id="army-3d-canvas" style="width:100%;height:100%;display:block;"></canvas>
-                  <div style="position:absolute;bottom:6px;left:8px;font-size:10px;color:#94a3b8;">↔ Drag to rotate 360° 3D model</div>
-                  <div style="position:absolute;bottom:6px;right:8px;font-size:10px;color:#00f0ff;">${tab === 'tertiary' ? `Equipment: ${EQUIPMENT.length} Models` : `Arsenal: ${ownedCount}/${WEAPONS.length}`}</div>
-                </div>
-                ${
-                  tab === 'tertiary'
-                    ? `<div class="grid-3" style="margin-top:8px;">
-                        <div class="stat-box"><div class="stat-val" style="font-size:14px;">${previewEquipDef.cooldownSec}s</div><div class="stat-lbl">Cooldown</div></div>
-                        <div class="stat-box"><div class="stat-val" style="font-size:14px;">${previewEquipDef.durationSec}s</div><div class="stat-lbl">Duration</div></div>
-                        <div class="stat-box"><div class="stat-val" style="font-size:14px;">x${previewEquipDef.maxChargesPerMatch}</div><div class="stat-lbl">Charges</div></div>
-                      </div>`
-                    : `<div class="grid-3" style="margin-top:8px;">
-                        <div class="stat-box"><div class="stat-val" style="font-size:14px;">${previewStats.damage}</div><div class="stat-lbl">Damage</div></div>
-                        <div class="stat-box"><div class="stat-val" style="font-size:14px;">${previewStats.accuracyStat}%</div><div class="stat-lbl">Accuracy</div></div>
-                        <div class="stat-box"><div class="stat-val" style="font-size:14px;">${previewStats.ammoCapacity} • ${(previewStats.reloadMs / 1000).toFixed(1)}s</div><div class="stat-lbl">Mag / Reload</div></div>
-                      </div>`
-                }
-              </div>
+                <div>
             `
               : ''
           }
@@ -161,7 +199,7 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
                               ? `
                             <button class="btn btn-sm ${equipped ? 'btn-primary' : 'btn-emerald'}" data-eq-w="${w.slot}:${w.id}">${equipped ? '✓ Equipped' : `Equip Slot ${w.slot === 'primary' ? '1' : '2'}`}</button>
                             <button class="btn btn-sm btn-gold" data-upg-w="${w.id}" ${lvl >= 5 ? 'disabled' : ''}>⬆ Upgrade (🪙 ${lvl * 220} SC)</button>
-                            <button class="btn btn-sm btn-ghost" data-nav="factory">🏭 Skins</button>
+                            <button class="btn btn-sm btn-ghost" data-nav="factory">🔧 Gunsmith</button>
                           `
                               : `
                             <button class="btn btn-sm ${w.currency === 'elite_diamonds' ? 'btn-primary' : 'btn-gold'}" data-buy-w="${w.id}">🔓 Unlock (${priceTag} • LV ${w.unlockLevel})</button>
@@ -198,11 +236,31 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
                 }).join('')
               : tab === 'character'
               ? `
-                <div class="card card-neon">
-                  <div style="position:relative;height:148px;border-radius:12px;overflow:hidden;margin-bottom:10px;border:1px solid rgba(212,166,74,0.4);background:linear-gradient(90deg,rgba(4,8,18,0.86) 0%,rgba(4,8,18,0.28) 65%), url('${prof.operator_gender === 'female' ? 'art/char_valkyrie_showcase.jpg' : 'art/char_vanguard_showcase.jpg'}') center/cover no-repeat;display:flex;flex-direction:column;justify-content:flex-end;padding:12px;">
-                    <div style="font-size:10px;letter-spacing:1.6px;color:#facc15;font-weight:900;">${prof.operator_gender === 'female' ? 'VALKYRIE SPEC-OPS UNIT' : 'VANGUARD STRIKE UNIT'}</div>
-                    <div style="font-size:16px;font-weight:900;color:#fff;">3D OPERATOR SHOWCASE &bull; 27 OUTFIT &amp; GEAR STYLES</div>
+                <div class="aaa-showcase-split">
+                  <div class="aaa-showcase-sticky">
+                    <div class="card card-neon" style="padding:10px;background:rgba(6,11,24,0.88);">
+                      <div class="row-between" style="margin-bottom:6px;">
+                        <b style="color:#facc15;font-size:14px;">🪖 LIVE 3D RIGGED OPERATOR TURNTABLE</b>
+                        <span class="pill pill-emerald">4 MIT Rigged Models</span>
+                      </div>
+                      <div class="aaa-viewport-stage" style="height:290px;background:linear-gradient(180deg,rgba(5,9,20,0.22),rgba(5,9,20,0.75)), url('art/operator_hangar_bg.jpg') center/cover no-repeat;">
+                        <canvas id="operator-3d-canvas" style="width:100%;height:100%;display:block;"></canvas>
+                        <div class="aaa-viewport-controls">
+                          <button id="btn-op-zoom-in" class="aaa-zoom-btn" title="Zoom In">+</button>
+                          <button id="btn-op-zoom-out" class="aaa-zoom-btn" title="Zoom Out">−</button>
+                        </div>
+                        <div style="position:absolute;bottom:6px;left:8px;font-size:10px;color:#cbd5e1;">↔ Drag to rotate full-body 3D operator</div>
+                      </div>
+                      <div class="row wrap" style="gap:5px;margin-top:8px;">
+                        <button class="btn btn-sm btn-primary" data-rig-model="soldier_male">Vanguard Soldier</button>
+                        <button class="btn btn-sm btn-gold" data-rig-model="operator_female">Valkyrie Spec-Ops</button>
+                        <button class="btn btn-sm btn-emerald" data-rig-model="exo_specialist">Aegis Exo</button>
+                        <button class="btn btn-sm btn-ghost" data-rig-model="recon_agent">Spectre Recon</button>
+                      </div>
+                    </div>
                   </div>
+                  <div>
+                <div class="card card-neon">
                   <div class="card-title">🪖 Full-Body 3D Operator, Appearance, Jackets &amp; Outfits</div>
                   <div class="row" style="margin-bottom:10px;">
                     <button class="btn btn-sm ${(prof.operator_gender || 'male') === 'male' ? 'btn-primary' : 'btn-ghost'}" style="flex:1;" data-op-gender="male">🪖 Male Operator</button>
@@ -343,6 +401,7 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
                 </div>
               `
           }
+          ${show3DViewport || tab === 'character' ? '</div></div>' : ''}
           ${renderBrandFooter()}
         </div>
         ${renderBottomNav('army')}
@@ -355,7 +414,10 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
       const c = root.querySelector('#army-3d-canvas') as HTMLCanvasElement | null;
       if (c) {
         try {
-          inspector = new ThreeWeaponInspector(c, previewWeaponId, backend.getWeaponCustomization(previewWeaponId));
+          inspector = new ThreeWeaponInspector(c, previewWeaponId, {
+            ...previewCustom,
+            skinId: activeSkinId,
+          });
           if (tab === 'tertiary') {
             inspector.setEquipment(previewEquipId);
           }
@@ -363,6 +425,12 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
           // ignore WebGL error in headless
         }
       }
+      root.querySelector('#btn-army-zoom-in')?.addEventListener('click', () => inspector?.setZoomDelta(-0.35));
+      root.querySelector('#btn-army-zoom-out')?.addEventListener('click', () => inspector?.setZoomDelta(0.35));
+      root.querySelector('#btn-inspect-3d')?.addEventListener('click', () => {
+        soundEngine.playUiClick();
+        inspector?.triggerInspectAnimation();
+      });
       root.querySelector('#btn-test-fire-3d')?.addEventListener('click', () => {
         soundEngine.playWeaponFire(previewDef.soundType);
         inspector?.triggerTestFire();
@@ -373,11 +441,83 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
         setTimeout(() => soundEngine.playBoltRack(), 700);
         inspector?.triggerTestReload();
       });
+      root.querySelector('#btn-try-range')?.addEventListener('click', () => {
+        disposeInspector();
+        actions.launchMatch({
+          mode: 'training_ground',
+          title: `TRY WEAPON: ${previewDef.name}`,
+          mapId: 'urban_outpost',
+          practiceBots: true,
+          forceNonAr: true,
+        });
+      });
+      root.querySelectorAll<HTMLElement>('[data-army-skin]').forEach((b) =>
+        b.addEventListener('click', async () => {
+          const sid = b.getAttribute('data-army-skin') || 'standard';
+          previewSkinOverride = sid;
+          const skDef = PBR_WEAPON_SKINS.find((s) => s.id === sid);
+          if (backend.isItemUnlocked(previewDef.slot, previewWeaponId) && (!skDef || skDef.cost === 0 || backend.isItemUnlocked('weapon_skin', sid))) {
+            await backend.saveWeaponCustomization(previewWeaponId, { skinId: sid });
+            showToast(`Applied ${skDef?.name || sid} PBR skin!`);
+          } else {
+            showToast(`Previewing ${skDef?.name || sid} (Unlock in Gunsmith)`);
+          }
+          draw();
+        })
+      );
+    }
+
+    if (tab === 'character') {
+      const opCanvas = root.querySelector('#operator-3d-canvas') as HTMLCanvasElement | null;
+      if (opCanvas) {
+        const armorSkin = ARMOR_SKINS.find((s) => s.id === prof.armor_skin) || ARMOR_SKINS[0];
+        const jacketDef = JACKET_SKINS.find((j) => j.id === (prof.jacket_skin || 'field_olive')) || JACKET_SKINS[0];
+        const outfitDef = OUTFIT_SKINS.find((o) => o.id === (prof.outfit_skin || 'ranger_bdu')) || OUTFIT_SKINS[0];
+        const settings = backend.getSettings();
+        try {
+          operatorScene = new ThreeLobbyScene(opCanvas, {
+            characterId: prof.character_id,
+            armorColor: armorSkin.color,
+            weaponId: lo.secondary || lo.primary,
+            graphics: settings.graphics === 'ultra' ? 'high' : settings.graphics,
+            outfit: {
+              gender: prof.operator_gender || 'male',
+              skinTone: prof.skin_tone || 'tan',
+              hairstyle: prof.hairstyle || 'tactical_fade',
+              jacketColor: jacketDef.color,
+              pantColor: outfitDef.pantColor,
+              bootColor: outfitDef.bootColor,
+            },
+          });
+        } catch {
+          // ignore WebGL error in headless
+        }
+      }
+      root.querySelector('#btn-op-zoom-in')?.addEventListener('click', () => operatorScene?.setZoomDelta(-0.45));
+      root.querySelector('#btn-op-zoom-out')?.addEventListener('click', () => operatorScene?.setZoomDelta(0.45));
+      root.querySelectorAll<HTMLElement>('[data-rig-model]').forEach((b) =>
+        b.addEventListener('click', async () => {
+          const mid = b.getAttribute('data-rig-model') as 'soldier_male' | 'operator_female' | 'exo_specialist' | 'recon_agent';
+          operatorScene?.loadOperatorModel(mid);
+          const charMap: Record<typeof mid, CharacterId> = {
+            soldier_male: 'vanguard_ops',
+            operator_female: 'valkyrie_prime',
+            exo_specialist: 'aegis_titan',
+            recon_agent: 'ghost_recon',
+          };
+          await backend.updateProfile({
+            operator_gender: mid === 'operator_female' ? 'female' : 'male',
+            character_id: charMap[mid],
+          });
+          showToast(`Active 3D Operator: ${b.textContent}`);
+        })
+      );
     }
 
     root.querySelectorAll<HTMLElement>('[data-atab]').forEach((b) =>
       b.addEventListener('click', () => {
         tab = b.getAttribute('data-atab') as typeof tab;
+        previewSkinOverride = null;
         if (tab === 'primary') previewWeaponId = lo.primary;
         if (tab === 'secondary') previewWeaponId = lo.secondary;
         if (tab === 'tertiary') previewEquipId = lo.grenade;
@@ -387,6 +527,7 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
     root.querySelectorAll<HTMLElement>('[data-preview-w]').forEach((b) =>
       b.addEventListener('click', () => {
         previewWeaponId = b.getAttribute('data-preview-w') as WeaponId;
+        previewSkinOverride = null;
         draw();
       })
     );
@@ -573,137 +714,217 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
 }
 
 // ============================================================================
-// 2. FACTORY — 3D WEAPON & SKIN WORKSHOP
+// 2. GUNSMITH & FACTORY — 6-SLOT 3D ATTACHMENTS & 10-SET PBR WEAPON SKINS (v6.0)
 // ============================================================================
 export function renderFactoryScreen(root: HTMLElement, actions: AppActions): () => void {
   const unlockedWeapons = WEAPONS.filter((w) => backend.isItemUnlocked(w.slot, w.id));
-  let selectedWeapon: WeaponId = unlockedWeapons[0]?.id || 'viper_pistol';
+  let selectedWeapon: WeaponId = backend.getActiveLoadout().secondary || unlockedWeapons[0]?.id || 'm4a1';
+  let activeSlot: GunsmithSlot = 'optic';
+  let previewAttachmentId: GunsmithAttachmentId | null = null;
+  let previewSkinId: string | null = null;
   let inspector: ThreeWeaponInspector | null = null;
 
-  const dispose = () => { inspector?.dispose(); inspector = null; };
+  const dispose = () => {
+    inspector?.dispose();
+    inspector = null;
+  };
 
   const draw = () => {
     dispose();
     const prof = backend.getProfile()!;
     const cust = backend.getWeaponCustomization(selectedWeapon);
     const wDef = getWeaponById(selectedWeapon);
+    const baseStats = backend.getWeaponStats(selectedWeapon);
+
+    // Build live preview customization (allows Preview Before Purchase on the real 3D weapon!)
+    const effectiveCust: WeaponCustomization = {
+      ...cust,
+      skinId: previewSkinId || cust.skinId || 'standard',
+      ...(previewAttachmentId ? { [activeSlot]: previewAttachmentId } : {}),
+    };
+
+    const equippedSlotId = cust[activeSlot] || null;
+    const previewAtt = previewAttachmentId ? getAttachmentById(previewAttachmentId) : undefined;
+    const equippedAtt = equippedSlotId ? getAttachmentById(equippedSlotId) : undefined;
+    const deltaDmg = (previewAtt?.damageDelta || 0) - (previewAttachmentId ? equippedAtt?.damageDelta || 0 : 0);
+    const deltaAcc = (previewAtt?.accuracyDelta || 0) - (previewAttachmentId ? equippedAtt?.accuracyDelta || 0 : 0);
+    const deltaMag = (previewAtt?.ammoDelta || 0) - (previewAttachmentId ? equippedAtt?.ammoDelta || 0 : 0);
+    const deltaRel = (previewAtt?.reloadDeltaMs || 0) - (previewAttachmentId ? equippedAtt?.reloadDeltaMs || 0 : 0);
+
+    const fmtDelta = (val: number, suffix = '', invertGood = false) => {
+      if (!val) return '';
+      const good = invertGood ? val < 0 : val > 0;
+      return `<span class="${good ? 'stat-delta-pos' : 'stat-delta-neg'}"> (${val > 0 ? '+' : ''}${val}${suffix})</span>`;
+    };
+
+    const slotAttachments = GUNSMITH_ATTACHMENTS.filter((a) => a.slot === activeSlot);
 
     root.innerHTML = `
-      <div class="screen">
-        ${renderTopBar('FACTORY • 3D Skin Workshop')}
+      <div class="screen" style="background:linear-gradient(180deg,rgba(5,9,20,0.78),rgba(4,8,16,0.96)), url('art/gunsmith_bench_bg.jpg') center/cover no-repeat;">
+        ${renderTopBar('GUNSMITH • 6-Slot 3D Weapon Bench')}
         <div class="scroll-body">
-          <div class="card card-neon" style="padding:10px;">
-            <div class="row-between" style="margin-bottom:6px;">
-              <select class="select" id="fac-weapon" style="flex:1;min-height:36px;">
-                ${unlockedWeapons.map((w) => `<option value="${w.id}" ${w.id === selectedWeapon ? 'selected' : ''}>${esc(w.name)} (${w.slot.toUpperCase()})</option>`).join('')}
-              </select>
-              <button id="fac-fire" class="btn btn-sm btn-danger">🔥 Fire</button>
-              <button id="fac-reload" class="btn btn-sm btn-gold">🔋 Reload</button>
-            </div>
-            <div style="height:200px;border-radius:12px;background:radial-gradient(circle,#162a4d 0%,#050915 80%);border:1px solid rgba(0,240,255,0.28);overflow:hidden;">
-              <canvas id="factory-3d-canvas" style="width:100%;height:100%;display:block;"></canvas>
-            </div>
-          </div>
+          <div class="aaa-showcase-split">
+            <!-- Left / Top Sticky 3D Gunsmith Bench Viewport -->
+            <div class="aaa-showcase-sticky">
+              <div class="card card-neon" style="padding:10px;background:rgba(6,11,24,0.9);">
+                <div class="row-between" style="margin-bottom:6px;gap:6px;">
+                  <select class="select" id="fac-weapon" style="flex:1;min-height:34px;">
+                    ${unlockedWeapons.map((w) => `<option value="${w.id}" ${w.id === selectedWeapon ? 'selected' : ''}>${esc(w.name)} (${w.slot === 'primary' ? 'PISTOL' : 'MAIN GUN'})</option>`).join('')}
+                  </select>
+                  <button id="fac-inspect" class="btn btn-sm btn-ghost" style="min-height:32px;">✨</button>
+                  <button id="fac-fire" class="btn btn-sm btn-danger" style="min-height:32px;">🔥</button>
+                  <button id="fac-reload" class="btn btn-sm btn-gold" style="min-height:32px;">🔋</button>
+                </div>
 
-          <div class="card">
-            <div class="card-title">🎨 3D Weapon Skins &amp; Material Finishes</div>
-            <div class="row wrap" style="margin-bottom:10px;">
-              ${WEAPON_SKINS.map((sk) => {
-                const owned = sk.cost === 0 || backend.isItemUnlocked('weapon_skin', sk.id);
-                const active = cust.skinId === sk.id;
-                return `<button class="btn btn-sm ${active ? 'btn-primary' : 'btn-ghost'}" style="border-color:${sk.energy};" data-fskin="${sk.id}">${owned ? '' : '🔒 '}${esc(sk.name)} ${owned ? '' : `(${formatPrice(sk.cost, sk.currency)})`}</button>`;
-              }).join('')}
-            </div>
+                <div class="aaa-viewport-stage">
+                  <canvas id="factory-3d-canvas" style="width:100%;height:100%;display:block;"></canvas>
+                  <div class="aaa-viewport-controls">
+                    <button id="fac-zoom-in" class="aaa-zoom-btn" title="Zoom In">+</button>
+                    <button id="fac-zoom-out" class="aaa-zoom-btn" title="Zoom Out">−</button>
+                  </div>
+                  <div style="position:absolute;bottom:6px;left:8px;font-size:10px;color:#cbd5e1;">
+                    ↔ Drag 360° &bull; ${previewAttachmentId ? `Previewing: ${esc(previewAtt?.name || '')}` : 'Live 3D Build'}
+                  </div>
+                </div>
 
-            <div class="grid-2" style="margin-bottom:10px;">
-              <div class="field"><label>Custom Chassis Colour</label><input type="color" id="fac-body-col" value="${cust.primaryColor}" style="width:100%;height:38px;border-radius:8px;border:none;" /></div>
-              <div class="field"><label>Accent / Optic Glow Colour</label><input type="color" id="fac-en-col" value="${cust.energyColor}" style="width:100%;height:38px;border-radius:8px;border:none;" /></div>
-            </div>
+                <!-- Live Weapon Statistics with Preview Deltas -->
+                <div class="grid-2" style="margin-top:8px;gap:6px;">
+                  <div class="stat-box" style="padding:6px;">
+                    <div class="stat-val" style="font-size:14px;">${baseStats.damage + deltaDmg}${fmtDelta(deltaDmg)}</div>
+                    <div class="stat-lbl">Damage</div>
+                  </div>
+                  <div class="stat-box" style="padding:6px;">
+                    <div class="stat-val" style="font-size:14px;">${Math.min(99, baseStats.accuracyStat + deltaAcc)}%${fmtDelta(deltaAcc, '%')}</div>
+                    <div class="stat-lbl">Accuracy</div>
+                  </div>
+                  <div class="stat-box" style="padding:6px;">
+                    <div class="stat-val" style="font-size:14px;">${baseStats.ammoCapacity + deltaMag}${fmtDelta(deltaMag)}</div>
+                    <div class="stat-lbl">Magazine</div>
+                  </div>
+                  <div class="stat-box" style="padding:6px;">
+                    <div class="stat-val" style="font-size:14px;">${((baseStats.reloadMs + deltaRel) / 1000).toFixed(2)}s${fmtDelta(deltaRel, 'ms', true)}</div>
+                    <div class="stat-lbl">Reload Speed</div>
+                  </div>
+                </div>
 
-            <div class="field">
-              <label>3D Material &amp; Animated Finish</label>
-              <select class="select" id="fac-finish">
-                <option value="none" ${cust.animatedFinish === 'none' ? 'selected' : ''}>Matte Black Tactical Alloy</option>
-                <option value="carbon_weave" ${cust.animatedFinish === 'carbon_weave' ? 'selected' : ''}>Carbon Fiber Weave</option>
-                <option value="gold_metallic" ${cust.animatedFinish === 'gold_metallic' ? 'selected' : ''}>24K Brushed Gold Metallic</option>
-                <option value="camo_desert" ${cust.animatedFinish === 'camo_desert' ? 'selected' : ''}>Desert Tan Camouflage</option>
-                <option value="camo_arctic" ${cust.animatedFinish === 'camo_arctic' ? 'selected' : ''}>Arctic White Camouflage</option>
-                <option value="camo_woodland" ${cust.animatedFinish === 'camo_woodland' ? 'selected' : ''}>Woodland Tactical Camo</option>
-                <option value="plasma_pulse" ${cust.animatedFinish === 'plasma_pulse' ? 'selected' : ''}>Animated Plasma Pulse</option>
-                <option value="holo_grid" ${cust.animatedFinish === 'holo_grid' ? 'selected' : ''}>Holographic Cyber Grid</option>
-                <option value="solar_flux" ${cust.animatedFinish === 'solar_flux' ? 'selected' : ''}>Solar Flux Thermal Shift</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-title">🔧 3D Visual Attachments (🪙 180 SC unlock)</div>
-            <div class="row wrap">
-              <button class="btn btn-sm ${cust.optics ? 'btn-primary' : 'btn-ghost'}" data-fatt="optics">🔭 Holo Optics Scope ${cust.optics ? '✓' : ''}</button>
-              <button class="btn btn-sm ${cust.energyCore ? 'btn-primary' : 'btn-ghost'}" data-fatt="energyCore">🔋 Tactical Rail Module ${cust.energyCore ? '✓' : ''}</button>
-              <button class="btn btn-sm ${cust.coolingVent ? 'btn-primary' : 'btn-ghost'}" data-fatt="coolingVent">❄️ Barrel Shroud / Vents ${cust.coolingVent ? '✓' : ''}</button>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-title">🤖 Drone &amp; Character Cosmetics</div>
-            <div class="row wrap" style="margin-bottom:8px;">
-              ${DRONE_SKINS.map((ds) => {
-                const owned = ds.cost === 0 || backend.isItemUnlocked('drone_skin', ds.id);
-                return `<button class="btn btn-sm ${prof.drone_skin === ds.id ? 'btn-primary' : 'btn-ghost'}" style="border-color:${ds.color};" data-dskin="${ds.id}">${owned ? '' : '🔒 '}Drone: ${esc(ds.name)}</button>`;
-              }).join('')}
-            </div>
-            <div class="row wrap" style="margin-bottom:10px;">
-              ${ARMOR_SKINS.map((as) => {
-                const owned = as.cost === 0 || backend.isItemUnlocked('skin', as.id);
-                return `<button class="btn btn-sm ${prof.armor_skin === as.id ? 'btn-emerald' : 'btn-ghost'}" style="border-color:${as.color};" data-askin="${as.id}">${owned ? '' : '🔒 '}Armor: ${esc(as.name)}</button>`;
-              }).join('')}
-            </div>
-            <div class="grid-2">
-              <div class="field">
-                <label>Tactical Helmet</label>
-                <select class="select" id="fac-helmet">
-                  <option value="vanguard_visor" ${(prof.helmet_skin || 'vanguard_visor') === 'vanguard_visor' ? 'selected' : ''}>Vanguard Visor</option>
-                  <option value="recon_optic" ${prof.helmet_skin === 'recon_optic' ? 'selected' : ''}>Recon Optic Hood</option>
-                  <option value="titan_helm" ${prof.helmet_skin === 'titan_helm' ? 'selected' : ''}>Titan Assault Helm</option>
-                  <option value="apex_gold_helm" ${prof.helmet_skin === 'apex_gold_helm' ? 'selected' : ''}>Apex Gold Crest</option>
-                </select>
-              </div>
-              <div class="field">
-                <label>Combat Gloves</label>
-                <select class="select" id="fac-gloves">
-                  <option value="carbon_grip" ${(prof.gloves_skin || 'carbon_grip') === 'carbon_grip' ? 'selected' : ''}>Carbon Tactical Grip</option>
-                  <option value="plasma_knuckle" ${prof.gloves_skin === 'plasma_knuckle' ? 'selected' : ''}>Plasma Knuckle</option>
-                  <option value="stealth_weave" ${prof.gloves_skin === 'stealth_weave' ? 'selected' : ''}>Stealth Weave</option>
-                  <option value="gold_command" ${prof.gloves_skin === 'gold_command' ? 'selected' : ''}>Gold Command</option>
-                </select>
-              </div>
-              <div class="field">
-                <label>Commander Emblem</label>
-                <select class="select" id="fac-emblem">
-                  <option value="strike_crest" ${(prof.emblem || 'strike_crest') === 'strike_crest' ? 'selected' : ''}>⚡ Strike Crest</option>
-                  <option value="cyber_falcon" ${prof.emblem === 'cyber_falcon' ? 'selected' : ''}>🦅 Cyber Falcon</option>
-                  <option value="omega_skull" ${prof.emblem === 'omega_skull' ? 'selected' : ''}>👑 Omega Crown</option>
-                  <option value="titan_shield" ${prof.emblem === 'titan_shield' ? 'selected' : ''}>🛡️ Titan Shield</option>
-                </select>
-              </div>
-              <div class="field">
-                <label>Lobby Banner</label>
-                <select class="select" id="fac-banner">
-                  <option value="neon_vanguard" ${(prof.banner || 'neon_vanguard') === 'neon_vanguard' ? 'selected' : ''}>Neon Vanguard</option>
-                  <option value="solar_citadel" ${prof.banner === 'solar_citadel' ? 'selected' : ''}>Solar Citadel</option>
-                  <option value="obsidian_ops" ${prof.banner === 'obsidian_ops' ? 'selected' : ''}>Obsidian Ops</option>
-                  <option value="gold_dynasty" ${prof.banner === 'gold_dynasty' ? 'selected' : ''}>Gold Dynasty</option>
-                </select>
+                <!-- Current 6-Slot Build Indicator -->
+                <div style="margin-top:8px;padding:8px;border-radius:10px;background:rgba(15,23,42,0.72);border:1px solid rgba(250,204,21,0.22);font-size:11px;">
+                  <div style="font-weight:800;color:#facc15;margin-bottom:4px;">CURRENT 6-SLOT BUILD</div>
+                  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:3px 8px;color:#cbd5e1;">
+                    ${GUNSMITH_SLOTS.map((sl) => {
+                      const eqId = cust[sl.id];
+                      const eqDef = getAttachmentById(eqId);
+                      return `<div>${sl.icon} <b>${sl.label}:</b> <span style="color:${eqDef ? '#34d399' : '#64748b'};">${eqDef ? esc(eqDef.name.split(' ')[0] + ' ' + (eqDef.name.split(' ')[1] || '')) : 'Stock'}</span></div>`;
+                    }).join('')}
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div class="card" style="opacity:0.78;">
-            <div class="card-title"><span>🧪 Future Workshop Modules</span><span class="pill pill-gold">UPCOMING</span></div>
-            <div style="font-size:12px;color:#94a3b8;line-height:1.5;">
-              • <b>Custom Decal Layer Painter</b> — UPCOMING (Season 2)<br/>
-              • <b>Physics Weapon Charms & Kill-Counter Holograms</b> — UPCOMING (Season 2)
+            <!-- Right / Bottom 6-Slot Attachments, 10 PBR Skins & Operator Cosmetics -->
+            <div>
+              <div class="card card-neon">
+                <div class="card-title">🔧 6-Slot Modular 3D Gunsmith (Preview Before Purchase)</div>
+                <div class="gunsmith-slot-bar">
+                  ${GUNSMITH_SLOTS.map((sl) => {
+                    const hasEq = Boolean(cust[sl.id]);
+                    return `<button class="gunsmith-slot-pill ${activeSlot === sl.id ? 'active' : ''}" data-gslot="${sl.id}">
+                      <div>${sl.icon}</div>
+                      <div>${sl.label}${hasEq ? ' ✓' : ''}</div>
+                    </button>`;
+                  }).join('')}
+                </div>
+
+                ${slotAttachments
+                  .map((att) => {
+                    const owned = att.cost === 0 || backend.isItemUnlocked('attachment', att.id);
+                    const equipped = cust[activeSlot] === att.id;
+                    const isPreview = previewAttachmentId === att.id;
+                    const statTags = [
+                      att.damageDelta ? `${att.damageDelta > 0 ? '+' : ''}${att.damageDelta} DMG` : '',
+                      att.accuracyDelta ? `${att.accuracyDelta > 0 ? '+' : ''}${att.accuracyDelta}% ACC` : '',
+                      att.ammoDelta ? `+${att.ammoDelta} MAG` : '',
+                      att.reloadDeltaMs ? `${att.reloadDeltaMs > 0 ? '+' : ''}${att.reloadDeltaMs}ms REL` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' • ');
+                    return `
+                      <div class="card" style="padding:10px;background:rgba(6,11,24,0.84);border-color:${equipped ? '#10b981' : isPreview ? '#facc15' : 'rgba(148,163,184,0.18)'};">
+                        <div class="row-between">
+                          <b style="font-size:13px;color:${equipped ? '#34d399' : '#e2e8f0'};">${esc(att.name)}</b>
+                          <span class="pill ${owned ? 'pill-emerald' : 'pill-gold'}">${owned ? (equipped ? 'EQUIPPED' : 'OWNED') : `🪙 ${att.cost} SC`}</span>
+                        </div>
+                        <div style="font-size:11px;color:#94a3b8;margin:3px 0;">${esc(att.description)}</div>
+                        <div style="font-size:11px;color:#38bdf8;font-weight:700;margin-bottom:7px;">${esc(statTags || 'Visual Tactical Upgrade')}</div>
+                        <div class="row wrap" style="gap:6px;">
+                          <button class="btn btn-sm btn-ghost" data-gatt-prev="${att.id}">👁️ 3D Preview</button>
+                          ${
+                            equipped
+                              ? `<button class="btn btn-sm btn-danger" data-gatt-rem="${activeSlot}">✕ Remove</button>`
+                              : owned
+                              ? `<button class="btn btn-sm btn-emerald" data-gatt-eq="${att.id}">✓ Equip on ${esc(wDef.name.split(' ')[0])}</button>`
+                              : `<button class="btn btn-sm btn-gold" data-gatt-buy="${att.id}">🔓 Unlock &amp; Equip (🪙 ${att.cost} SC)</button>`
+                          }
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>
+
+              <div class="card">
+                <div class="card-title">🎨 10 Real 512×512 PBR Weapon Skins (Applied Directly to 3D Mesh)</div>
+                <div class="skin-swatch-row" style="margin-bottom:10px;">
+                  ${PBR_WEAPON_SKINS.map((sk) => {
+                    const owned = sk.cost === 0 || backend.isItemUnlocked('weapon_skin', sk.id);
+                    const active = (cust.skinId || 'standard') === sk.id;
+                    return `<button class="skin-swatch-btn ${active || previewSkinId === sk.id ? 'active' : ''}" data-pbr-skin="${sk.id}">
+                      <span class="skin-dot" style="background:${sk.swatch};"></span>
+                      <span>${owned ? '' : '🔒 '}${esc(sk.name)}${active ? ' ✓' : owned ? '' : ` (${formatPrice(sk.cost, sk.currency)})`}</span>
+                    </button>`;
+                  }).join('')}
+                </div>
+                <div class="grid-2">
+                  <div class="field"><label>Custom Chassis Tint</label><input type="color" id="fac-body-col" value="${cust.primaryColor}" style="width:100%;height:34px;border-radius:8px;border:none;" /></div>
+                  <div class="field"><label>Optic / Accent Glow</label><input type="color" id="fac-en-col" value="${cust.energyColor}" style="width:100%;height:34px;border-radius:8px;border:none;" /></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-title">🤖 Drone &amp; Operator Gear Cosmetics</div>
+                <div class="row wrap" style="margin-bottom:8px;">
+                  ${DRONE_SKINS.map((ds) => {
+                    const owned = ds.cost === 0 || backend.isItemUnlocked('drone_skin', ds.id);
+                    return `<button class="btn btn-sm ${prof.drone_skin === ds.id ? 'btn-primary' : 'btn-ghost'}" style="border-color:${ds.color};" data-dskin="${ds.id}">${owned ? '' : '🔒 '}Drone: ${esc(ds.name)}</button>`;
+                  }).join('')}
+                </div>
+                <div class="row wrap" style="margin-bottom:10px;">
+                  ${ARMOR_SKINS.map((as) => {
+                    const owned = as.cost === 0 || backend.isItemUnlocked('skin', as.id);
+                    return `<button class="btn btn-sm ${prof.armor_skin === as.id ? 'btn-emerald' : 'btn-ghost'}" style="border-color:${as.color};" data-askin="${as.id}">${owned ? '' : '🔒 '}Armor: ${esc(as.name)}</button>`;
+                  }).join('')}
+                </div>
+                <div class="grid-2">
+                  <div class="field">
+                    <label>Tactical Helmet</label>
+                    <select class="select" id="fac-helmet">
+                      <option value="vanguard_visor" ${(prof.helmet_skin || 'vanguard_visor') === 'vanguard_visor' ? 'selected' : ''}>Vanguard Visor</option>
+                      <option value="recon_optic" ${prof.helmet_skin === 'recon_optic' ? 'selected' : ''}>Recon Optic Hood</option>
+                      <option value="titan_helm" ${prof.helmet_skin === 'titan_helm' ? 'selected' : ''}>Titan Assault Helm</option>
+                      <option value="apex_gold_helm" ${prof.helmet_skin === 'apex_gold_helm' ? 'selected' : ''}>Apex Gold Crest</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Combat Gloves</label>
+                    <select class="select" id="fac-gloves">
+                      <option value="carbon_grip" ${(prof.gloves_skin || 'carbon_grip') === 'carbon_grip' ? 'selected' : ''}>Carbon Tactical Grip</option>
+                      <option value="plasma_knuckle" ${prof.gloves_skin === 'plasma_knuckle' ? 'selected' : ''}>Plasma Knuckle</option>
+                      <option value="stealth_weave" ${prof.gloves_skin === 'stealth_weave' ? 'selected' : ''}>Stealth Weave</option>
+                      <option value="gold_command" ${prof.gloves_skin === 'gold_command' ? 'selected' : ''}>Gold Command</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
           ${renderBrandFooter()}
@@ -717,15 +938,23 @@ export function renderFactoryScreen(root: HTMLElement, actions: AppActions): () 
     const canvas = root.querySelector('#factory-3d-canvas') as HTMLCanvasElement | null;
     if (canvas) {
       try {
-        inspector = new ThreeWeaponInspector(canvas, selectedWeapon, cust);
+        inspector = new ThreeWeaponInspector(canvas, selectedWeapon, effectiveCust);
       } catch {
-        // ignore
+        // ignore headless WebGL
       }
     }
 
     root.querySelector('#fac-weapon')?.addEventListener('change', (e) => {
       selectedWeapon = (e.target as HTMLSelectElement).value as WeaponId;
+      previewAttachmentId = null;
+      previewSkinId = null;
       draw();
+    });
+    root.querySelector('#fac-zoom-in')?.addEventListener('click', () => inspector?.setZoomDelta(-0.35));
+    root.querySelector('#fac-zoom-out')?.addEventListener('click', () => inspector?.setZoomDelta(0.35));
+    root.querySelector('#fac-inspect')?.addEventListener('click', () => {
+      soundEngine.playUiClick();
+      inspector?.triggerInspectAnimation();
     });
     root.querySelector('#fac-fire')?.addEventListener('click', () => {
       soundEngine.playWeaponFire(wDef.soundType);
@@ -745,37 +974,91 @@ export function renderFactoryScreen(root: HTMLElement, actions: AppActions): () 
       await backend.saveWeaponCustomization(selectedWeapon, { energyColor: (e.target as HTMLInputElement).value });
       draw();
     });
-    root.querySelector('#fac-finish')?.addEventListener('change', async (e) => {
-      await backend.saveWeaponCustomization(selectedWeapon, { animatedFinish: (e.target as HTMLSelectElement).value as WeaponCustomization['animatedFinish'] });
-      showToast('3D material finish applied!');
-      draw();
-    });
 
-    root.querySelectorAll<HTMLElement>('[data-fskin]').forEach((b) =>
-      b.addEventListener('click', async () => {
-        const sk = WEAPON_SKINS.find((x) => x.id === b.getAttribute('data-fskin'));
-        if (!sk) return;
-        if (sk.cost > 0 && !backend.isItemUnlocked('weapon_skin', sk.id)) {
-          const r = await backend.purchaseItem({ type: 'weapon_skin', id: sk.id, name: sk.name, rarity: sk.rarity, cost: sk.cost, currency: sk.currency });
-          if (!r.ok) return showToast(r.error || 'Insufficient balance');
-        }
-        await backend.saveWeaponCustomization(selectedWeapon, { skinId: sk.id, primaryColor: sk.body, energyColor: sk.energy, animatedFinish: sk.finish });
-        showToast(`${sk.name} skin equipped!`);
+    root.querySelectorAll<HTMLElement>('[data-gslot]').forEach((b) =>
+      b.addEventListener('click', () => {
+        activeSlot = b.getAttribute('data-gslot') as GunsmithSlot;
+        previewAttachmentId = null;
         draw();
       })
     );
 
-    root.querySelectorAll<HTMLElement>('[data-fatt]').forEach((b) =>
+    root.querySelectorAll<HTMLElement>('[data-gatt-prev]').forEach((b) =>
+      b.addEventListener('click', () => {
+        previewAttachmentId = b.getAttribute('data-gatt-prev') as GunsmithAttachmentId;
+        soundEngine.playUiClick();
+        draw();
+      })
+    );
+
+    root.querySelectorAll<HTMLElement>('[data-gatt-eq]').forEach((b) =>
       b.addEventListener('click', async () => {
-        const key = b.getAttribute('data-fatt') as 'optics' | 'energyCore' | 'coolingVent';
-        const current = Boolean(cust[key]);
-        if (!current) {
-          const p = backend.getProfile()!;
-          if (p.coins < 180) return showToast('Need 180 Strike Coins to install attachment');
-          await backend.updateProfile({ coins: p.coins - 180 });
+        const id = b.getAttribute('data-gatt-eq') as GunsmithAttachmentId;
+        const att = getAttachmentById(id);
+        if (!att) return;
+        await backend.saveWeaponCustomization(selectedWeapon, { [att.slot]: id });
+        previewAttachmentId = null;
+        showToast(`Equipped ${att.name} on ${wDef.name}!`);
+        draw();
+      })
+    );
+
+    root.querySelectorAll<HTMLElement>('[data-gatt-rem]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const sl = b.getAttribute('data-gatt-rem') as GunsmithSlot;
+        await backend.saveWeaponCustomization(selectedWeapon, { [sl]: null });
+        previewAttachmentId = null;
+        showToast(`Removed ${sl} attachment.`);
+        draw();
+      })
+    );
+
+    root.querySelectorAll<HTMLElement>('[data-gatt-buy]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const id = b.getAttribute('data-gatt-buy') as GunsmithAttachmentId;
+        const att = getAttachmentById(id);
+        if (!att) return;
+        const r = await backend.purchaseItem({
+          type: 'attachment',
+          id: att.id,
+          name: att.name,
+          rarity: att.cost >= 500 ? 'epic' : att.cost >= 300 ? 'rare' : 'uncommon',
+          cost: att.cost,
+          currency: 'strike_coins',
+        });
+        if (!r.ok) return showToast(r.error || 'Insufficient Strike Coins');
+        await backend.saveWeaponCustomization(selectedWeapon, { [att.slot]: att.id });
+        previewAttachmentId = null;
+        showToast(`Unlocked & equipped ${att.name}!`);
+        draw();
+      })
+    );
+
+    root.querySelectorAll<HTMLElement>('[data-pbr-skin]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const sid = b.getAttribute('data-pbr-skin') || 'standard';
+        const sk = PBR_WEAPON_SKINS.find((x) => x.id === sid);
+        if (!sk) return;
+        if (sk.cost > 0 && !backend.isItemUnlocked('weapon_skin', sk.id)) {
+          if (previewSkinId !== sk.id) {
+            previewSkinId = sk.id;
+            showToast(`Previewing ${sk.name} — tap again to unlock (${formatPrice(sk.cost, sk.currency)})`);
+            draw();
+            return;
+          }
+          const r = await backend.purchaseItem({
+            type: 'weapon_skin',
+            id: sk.id,
+            name: sk.name,
+            rarity: sk.rarity,
+            cost: sk.cost,
+            currency: sk.currency,
+          });
+          if (!r.ok) return showToast(r.error || 'Insufficient balance');
         }
-        await backend.saveWeaponCustomization(selectedWeapon, { [key]: !current });
-        showToast(current ? 'Attachment removed' : '3D Attachment installed!');
+        previewSkinId = null;
+        await backend.saveWeaponCustomization(selectedWeapon, { skinId: sk.id, primaryColor: sk.swatch });
+        showToast(`${sk.name} PBR skin equipped!`);
         draw();
       })
     );
@@ -800,20 +1083,19 @@ export function renderFactoryScreen(root: HTMLElement, actions: AppActions): () 
         if (!as) return;
         if (as.cost > 0 && !backend.isItemUnlocked('skin', as.id)) {
           const r = await backend.purchaseItem({ type: 'skin', id: as.id, name: as.name, rarity: as.rarity, cost: as.cost });
-          if (!r.ok) return showToast(r.error || 'Need more Tactical Points');
+          if (!r.ok) return showToast(r.error || 'Insufficient balance');
         }
         await backend.updateProfile({ armor_skin: as.id });
         showToast(`Armor skin ${as.name} applied!`);
         draw();
       })
     );
-    root.querySelectorAll('#fac-helmet,#fac-gloves,#fac-emblem,#fac-banner').forEach((el) =>
+
+    root.querySelectorAll('#fac-helmet,#fac-gloves').forEach((el) =>
       el.addEventListener('change', async () => {
         await backend.updateProfile({
           helmet_skin: (root.querySelector('#fac-helmet') as HTMLSelectElement).value,
           gloves_skin: (root.querySelector('#fac-gloves') as HTMLSelectElement).value,
-          emblem: (root.querySelector('#fac-emblem') as HTMLSelectElement).value,
-          banner: (root.querySelector('#fac-banner') as HTMLSelectElement).value,
         });
         showToast('Operator gear customization saved!');
       })
@@ -1495,13 +1777,13 @@ export function mountBattleScreen3D(
       });
 
       const joyEl = root.querySelector('#hud-joystick') as HTMLElement | null;
-      if (joyEl) joyEl.style.display = (h.isTacticalMap || h.isOpenWorld) && !h.spectator ? 'block' : 'none';
+      if (joyEl) joyEl.style.display = !h.isRoomScaleAr && (h.isTacticalMap || h.isOpenWorld) && !h.spectator ? 'block' : 'none';
       root.querySelector('#hud-ads')?.classList.toggle('active', h.ads);
       root.querySelector('#hud-crouch')?.classList.toggle('active', h.crouching);
       root.querySelector('#hud-sprint')?.classList.toggle('active', h.sprinting);
 
       const camFb = root.querySelector('#hud-cam-fallback') as HTMLElement | null;
-      if (camFb) camFb.style.display = h.cameraFailed ? 'flex' : 'none';
+      if (camFb) camFb.style.display = h.cameraFailed && !config.forceNonAr ? 'flex' : 'none';
 
       // Dynamic combat event banner
       const evEl = root.querySelector('#hud-event-banner') as HTMLElement | null;

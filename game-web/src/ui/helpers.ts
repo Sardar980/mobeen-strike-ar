@@ -83,8 +83,8 @@ export function renderBottomNav(active: ScreenId): string {
   const items: Array<{ id: ScreenId; icon: string; label: string }> = [
     { id: 'lobby', icon: '🏰', label: 'LOBBY' },
     { id: 'play', icon: '⚡', label: 'PLAY' },
-    { id: 'army', icon: '🔫', label: 'ARMY' },
-    { id: 'factory', icon: '🏭', label: 'FACTORY' },
+    { id: 'army', icon: '🔫', label: 'ARMORY' },
+    { id: 'factory', icon: '🔧', label: 'GUNSMITH' },
     { id: 'store', icon: '🛒', label: 'STORE' },
   ];
   return `

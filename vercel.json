@@ -10,6 +10,17 @@
     }
   ],
   "rewrites": [
+    { "source": "/auth/assets/:path*", "destination": "/assets/:path*" },
+    { "source": "/auth/art/:path*", "destination": "/art/:path*" },
+    { "source": "/auth/models/:path*", "destination": "/models/:path*" },
+    { "source": "/auth/audio/:path*", "destination": "/audio/:path*" },
+    { "source": "/auth/textures/:path*", "destination": "/textures/:path*" },
+    { "source": "/auth/asset_inventory.json", "destination": "/asset_inventory.json" },
+    { "source": "/room/assets/:path*", "destination": "/assets/:path*" },
+    { "source": "/room/art/:path*", "destination": "/art/:path*" },
+    { "source": "/room/models/:path*", "destination": "/models/:path*" },
+    { "source": "/room/audio/:path*", "destination": "/audio/:path*" },
+    { "source": "/room/textures/:path*", "destination": "/textures/:path*" },
     { "source": "/auth/callback", "destination": "/index.html" },
     { "source": "/auth/confirm", "destination": "/index.html" },
     { "source": "/auth/reset-password", "destination": "/index.html" },

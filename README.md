@@ -1,59 +1,54 @@
-# Mobeen Strike AR — Complete AAA 3D Open-World + Tactical FPS + AR Game (v5.1.0)
+# Mobeen Strike AR — AAA 3D Mobile Shooter & Room-Scale AR Game (v6.0.0)
 
 **DESIGNED & DEVELOPED BY SARDAR MOBEEN — A MOBEEN DIGITAL STUDIOS PRODUCTION**
 
 - **Live Web Portal:** https://mobeen-strike-ar.vercel.app
-- **Direct Signed Android APK (v5.1.0):** [`release/mobeen-strike-ar-v5.1.0-signed.apk`](https://github.com/Sardar980/mobeen-strike-ar/raw/main/release/mobeen-strike-ar-v5.1.0-signed.apk) (**43.63 MiB** compressed / **44.86 MiB** uncompressed content, **93 genuine loaded assets**, **0 unused files**)
-- **Android Package:** `com.sardarmobeen.mobeenstrikear` (`versionCode=8`, `versionName=5.1.0`, `minSdk=28`, `targetSdk=35`)
-- **APK SHA-256:** `9488c6d881df0ac632d9087037e60445c3f7e3c8841164b3100166c18c7fe775`
-- **Dedicated Supabase Project:** `https://zescjawpvuxahinvwpcr.supabase.co` (100% isolated for Mobeen Strike AR — zero WeatherWise URLs, callbacks, or shared tables)
+- **Direct Signed Android APK (v6.0.0):** [`release/mobeen-strike-ar-v6.0.0-signed.apk`](https://github.com/Sardar980/mobeen-strike-ar/raw/main/release/mobeen-strike-ar-v6.0.0-signed.apk) (**66.43 MiB** compressed / **78.73 MiB** uncompressed installed size, **171 genuine bundled assets**, **0 unused files**)
+- **Android Package:** `com.sardarmobeen.mobeenstrikear` (`versionCode=9`, `versionName=6.0.0`, `minSdk=28`, `targetSdk=35`)
+- **APK SHA-256:** `3ccc0ef115e16498efa9dcfacf39fb8d39ab7dd56ddeb0c2aa274656322bb319`
+- **Release Signing Cert SHA-256:** `85:E6:9A:0C:39:9B:E5:89:90:31:EC:A5:AD:E9:FA:D8:17:9F:0D:47:C5:BE:93:54:1D:1A:57:9F:50:C1:39:87` (preserved across upgrades)
+- **Dedicated Supabase Project:** `https://zescjawpvuxahinvwpcr.supabase.co` (100% isolated for Mobeen Strike AR)
 
-A real, installable, signed Android 3D Open-World, Tactical FPS, and Real-World AR multiplayer game combining **native Android Kotlin + Sharp HD CameraX (`960×540` / `1280×720` / `1920×1080` + continuous center AF/AE) + Google ARCore 6DoF Pose/Recenter Bridge (`1.45.0`) + Strictly On-Demand Runtime Permissions (Camera, Microphone, Optional Location) + Verified Android HTTPS App Links (`assetlinks.json`) + Automatic Landscape Rotation & WhatsApp Share Bridge** with a **hardware-accelerated Three.js WebGL2 PBR 3D engine (520m × 520m 8-District Open World Frontier with 10 drivable cockpit vehicles, 9 Playable Maps, 31+ distinct 3D weapons & grenades, 27 character outfits/gear styles, 6-Chapter 30-Mission Story Campaign with cinematic briefings & checkpoints, 2/3/4-finger customizable HUD presets, and real WebRTC team voice chat)**.
+A real, installable, signed Android landscape-first AAA 3D shooter, Open-World tactical sandbox, and Room-Scale AR game built on **native Android Kotlin + Sharp HD CameraX + Google ARCore 6DoF (`1.45.0`) + Bidirectional `sensorLandscape` Fullscreen Rotation + Strictly On-Demand Runtime Permissions + Verified HTTPS App Links + WhatsApp Private Room Invite Bridge** paired with a **Three.js WebGL2 PBR 3D engine**.
 
 ---
 
-## Key Upgrades in v5.1.0
+## Major Transformations in v6.0.0
 
-### 1. Genuine 31.44 MiB Original Bundled Asset Library (93 Files — 100% Loaded, 0 Unused)
-See [`docs/ASSET_INVENTORY.md`](docs/ASSET_INVENTORY.md) and [`game-web/public/asset_inventory.json`](game-web/public/asset_inventory.json) for the complete file-by-file verification table:
-- **14 Original AAA Artworks (`art/*.jpg` — 10.67 MiB):** Startup hero, hangar lobby, all 9 map previews, Boss Reckoning campaign art, and Male/Female Operator showcases.
-- **12 Complete 512×512 Multi-Channel PBR Material Sets (`textures/pbr/*.png` — 39 Albedo/Normal/Roughness/Metallic maps, 8.85 MiB):** Loaded through `AssetManager.ts` with Android `Low` / `Medium` / `High` Texture Quality scaling.
-- **24 Original Studio WAV Audio Tracks & Spatial SFX (`audio/*.wav` — 11.53 MiB):** 4 looping stereo soundtracks (Menu, Stealth, Combat, Boss Reckoning), 8 distinct weapon audio classes, reload Foley, footsteps, 4 vehicle engine/rotor loops, drone rotors, rain/wind weather ambience, and victory stinger with distance attenuation & indoor acoustics.
-- **16 Binary GLTF 2.0 `.glb` 3D Models (`models/*.glb` — 398.9 KiB):** Watchtowers, radar domes, hangar arches, shipping containers, bunkers, interior command desks, server racks, supply crates, pine trees, alpine boulders, street lamps, barricades, helipad beacons, armored APC hull, patrol boat hull, and recon drone chassis.
+### 1. Fixed Google OAuth `/auth/callback?code=...` Blank White Screen & PKCE Race
+- Added nested-route asset rewrites in [`vercel.json`](vercel.json) (`/auth/assets/*`, `/auth/art/*`, `/auth/models/*`, `/auth/audio/*`, `/auth/textures/*`, `/room/*`) so `/auth/callback?code=...` never 404s on relative ES module bundles.
+- Disabled duplicate auto-exchange (`detectSessionInUrl: false`) in [`GameBackend.ts`](game-web/src/backend/GameBackend.ts) so [`handleOAuthCallbackUrl`](game-web/src/backend/GameBackend.ts) runs a single clean PKCE `exchangeCodeForSession(code)` with `getSession()` fallback, dark handoff UI (`"COMPLETING GOOGLE SIGN-IN..."`), URL cleanup, and clear error banners on cancel/expiry.
 
-### 2. 6-Chapter 30-Mission Story Campaign & Cinematic Briefings
-- **30 Playable Story Missions (`campaignMissions.ts`):** 6 chapters × 5 missions each with multi-stage objectives, mid-mission checkpoint restoration (+HP/Shield/Ammo), **Recruit (`0.8x`) / Veteran (`1.0x`) / Elite (`1.35x`)** difficulty selector, boss battles, star ratings, replayability, and Strike Coins + Elite Diamonds rewards.
-- **Cinematic 2.2s Tactical Intro Camera Fly-In** on Story Missions and Open World deployment.
+### 2. Replaced Blocky Primitives with Genuine 65.22 MiB AAA 3D Asset Library (171 Files — 0 Unused)
+See [`docs/ASSET_INVENTORY.md`](docs/ASSET_INVENTORY.md) and [`game-web/public/asset_inventory.json`](game-web/public/asset_inventory.json) for full per-file sizes, licenses/origins, and runtime loaders:
+- **4 MIT Skeletal-Rigged Human 3D Operators (`models/characters/*.glb`):** `soldier_male.glb` (Three.js Soldier), `operator_female.glb` (Three.js Michelle), `exo_specialist.glb` (Three.js Xbot), and `recon_agent.glb` (ReadyPlayerMe), animated with `THREE.AnimationMixer` in the Lobby, Operator 3D Showcase, and Open World HQ.
+- **18 Unique CAD-Beveled 3D Weapons (`models/weapons/*.glb`):** Individual beveled receiver/slide/barrel/magazine silhouettes for Glock 17, Desert Eagle, M1911, Beretta M9, USP, .357 Revolver, AK-47, M4A1, SCAR-L, AUG, FAMAS, MP5, P90, Vector, M870 Shotgun, AWM Sniper, MK14 DMR, and M249 LMG.
+- **14 Modular 3D Gunsmith Attachments across 6 Slots (`models/attachments/*.glb`):** Optics (`Red-Dot`, `Holo`, `ACOG 4x`, `Sniper 8x`), Muzzle (`Suppressor`, `Muzzle Brake`), Barrel (`Extended Match`, `CQB Short`), Handguard (`Quad-Rail`, `Carbon M-LOK`), Magazine (`Extended`, `Drum`), and Stock (`Tactical`, `Skeleton`), modifying live weapon stats (`Damage`, `Accuracy`, `Magazine`, `Reload Speed`) and supporting live 3D Preview Before Purchase.
+- **10 Multi-Channel 512×512 PBR Weapon Skin Texture Sets (`textures/skins/*.png` — 30 maps):** Standard Gunmetal, Military Olive, Desert Tan, Woodland Camo, Urban Hex, Arctic Frost, Carbon Fiber, Brushed Chrome, Cyber Plasma Pulse, and 24K Engraved Gold applied directly to 3D weapon geometry.
+- **8 Showcase & Tactical Drone `.glb` Models (`models/showcase/*.glb`):** `fps_arms_rig.glb` (MIT), `boss_ion_drone.glb` (MIT), `tactical_helmet.glb` (CC-BY 4.0), `sports_vehicle.glb` (MIT Ferrari), plus 4 sculpted quadcopter/hexacopter drones (`drone_scout`, `drone_striker`, `drone_heavy`, `drone_stealth`).
+- **18 Original AAA Artworks (`art/*.jpg`), 16 Environment GLBs (`models/*.glb`), 12 Environment PBR Sets (`textures/pbr/*.png`), and 24 Studio WAV Soundtracks & Spatial SFX (`audio/*.wav`).**
 
-### 3. Expanded 520m × 520m 8-District Open World Frontier & 9 Playable Maps
-- **8 Connected Open World Districts:** Modern City Plaza, Military Airbase, Industrial Complex, Desert FOB, Pine Forest Village, **Alpine Mountain Ridge**, **Waterfront Harbor & Lake**, and **Hidden Canyon Bunker**.
-- **10 Drivable Vehicles with Cockpits, Steering Wheels, Dashboards & Damage Smoke:** Military Jeep, Armored SUV, Sports Car, Combat Motorcycle, Cargo Truck, Patrol Speedboat, Recon Helicopter, **Armored APC**, **Dune Buggy**, and **Amphibious Coastal Hovercraft** (glides across both land and water), supporting **First-Person Cockpit View** and **Third-Person Chase View**.
-- **6 Enterable Furnished Buildings, 12 Supply Caches & 3 Hidden Discoverable Locations** awarding bonus Strike Coins & Elite Diamonds.
-- **9 Playable Standalone Tactical Maps:** Added **Alpine Mountain Ridge** and **Waterfront Naval Harbor** alongside Open World, Urban Outpost, Industrial Complex, Desert FOB, Forest Tactical, Indoor CQB, and Night Ops.
-
-### 4. Upgraded 3D Character Animations, 2/3/4-Finger Control Presets & Live Synced Multiplayer
-- **Full 3D Character Animation State Machine:** Idle breathing, walk/sprint stride, jump tuck, crouch, ADS brace, firing recoil, 3-stage reload, weapon-switch dip, grenade throw swing, and hit flinch.
-- **2-Finger, 3-Finger & 4-Finger Customizable Control Presets:** Top-left index Fire trigger (`3-Finger` & `4-Finger`) + top-right index ADS/Jump claw cluster (`4-Finger`), custom vertical offset sliders, saved HUD layouts, and instant **Training Range** test launch from Settings.
-- **Live Synchronized Multiplayer Verified:** Tested live across 4 concurrent clients on `zescjawpvuxahinvwpcr` covering presence, movement, weapon firing, hit/damage & HP reduction, eliminations, match results, automatic host ownership transfer on disconnect, and clean reconnect restoration (~9 ms avg event latency).
+### 3. Landscape-First AAA UI, Real Asset Loading Progress, Pickups & Strict Room-Scale AR vs Normal 3D FPS Separation
+- **Android Bidirectional Landscape (`sensorLandscape`):** Configured across [`AndroidManifest.xml`](android/app/src/main/AndroidManifest.xml), [`MainActivity.kt`](android/app/src/main/java/com/sardarmobeen/mobeenstrikear/MainActivity.kt), and responsive widescreen CSS split layouts (zero portrait-only cramping, safe-area insets).
+- **Real Startup Asset Loading:** [`renderSplashScreen`](game-web/src/ui/LobbyAndPlayScreens.ts) tracks genuine GLB/PBR preloading progress via `assetManager.preloadCoreAssetsWithProgress()` (zero fake timers).
+- **Real In-World 3D Pickups:** Dropped spinning 3D crates (`Ammo`, `Health`, `Shield`, `Strike Coins`, `Tactical`) refill ammo/HP/shield/charges or save `+25 Strike Coins` on proximity walk-over or shoot-to-collect.
+- **Strict Mode Separation:** **Room-Scale AR Mode** (`forceNonAr: false`) drives camera motion from ARCore 6DoF physical movement and hides the virtual joystick; **Normal 3D FPS Mode** (`forceNonAr: true`) deploys full 3D tactical maps with on-screen joystick, 2/3/4-finger claw HUD, and bottom-left segmented health pod (zero center health line).
 
 ---
 
 ## Quick Install & Build
 
-### Install the Pre-Built Signed Android APK (v5.1.0)
-Download [`release/mobeen-strike-ar-v5.1.0-signed.apk`](release/mobeen-strike-ar-v5.1.0-signed.apk) (or `release/mobeen-strike-ar-latest-signed.apk`) to any Android 12–16 device (`minSdk 28+`) and install or upgrade in-place over `v5.0.0` (identical release keystore certificate):
+### Install the Pre-Built Signed Android APK (v6.0.0)
+Download [`release/mobeen-strike-ar-v6.0.0-signed.apk`](release/mobeen-strike-ar-v6.0.0-signed.apk) (or `release/mobeen-strike-ar-latest-signed.apk`) to any Android 12–16 device (`minSdk 28+`) and install or upgrade in-place over `v5.1.0`:
 ```bash
-adb install -r release/mobeen-strike-ar-v5.1.0-signed.apk
+adb install -r release/mobeen-strike-ar-v6.0.0-signed.apk
 ```
 
 ### Build From Source
 ```bash
-# 1. Regenerate asset inventory, test & build TypeScript/Three.js engine into Android assets
+# 1. Regenerate asset inventory, run Vitest & build TypeScript/Three.js bundle
 node scripts/generate_asset_inventory.mjs
-cd game-web
-npm install
-npm test
-npm run build
+cd game-web && npm install && npm test && npm run build
 
 # 2. Run Android Kotlin unit tests & build signed release APK
 cd ../android
@@ -61,4 +56,4 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 gradle --no-daemon testDebugUnitTest assembleRelease
 ```
 
-See [`docs/TESTING_REPORT.md`](docs/TESTING_REPORT.md) for the honest `PASS / FAIL / NOT TESTED / BLOCKED` verification report and [`docs/ASSET_INVENTORY.md`](docs/ASSET_INVENTORY.md) for the full 93-file asset inventory.
+See [`docs/TESTING_REPORT.md`](docs/TESTING_REPORT.md) for the honest `PASS / FAIL / BLOCKED / NOT TESTED` report and [`docs/ASSET_INVENTORY.md`](docs/ASSET_INVENTORY.md) for the full 171-file asset inventory.

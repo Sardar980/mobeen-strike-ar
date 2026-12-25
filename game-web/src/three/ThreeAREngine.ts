@@ -82,6 +82,14 @@ interface Debris3D {
   expiresAt: number;
 }
 
+interface Pickup3D {
+  id: string;
+  kind: 'ammo' | 'health' | 'shield' | 'coins' | 'tactical';
+  mesh: THREE.Group;
+  position: THREE.Vector3;
+  expiresAt: number;
+}
+
 export interface HudSnapshot3D {
   hp: number;
   maxHp: number;
@@ -131,6 +139,8 @@ export interface HudSnapshot3D {
   ads: boolean;
   isTacticalMap: boolean;
   isOpenWorld: boolean;
+  isRoomScaleAr: boolean;
+  pickupsCollected: number;
   cameraMode: CameraMode;
   zoneName?: string;
   weatherMode?: 'day' | 'dusk' | 'night' | 'rain';
@@ -311,6 +321,9 @@ export class ThreeAREngine {
   private entities: Entity3D[] = [];
   private bolts: Bolt3D[] = [];
   private debris: Debris3D[] = [];
+  private pickups: Pickup3D[] = [];
+  private pickupsCollected = 0;
+  private weaponLoadToken = 0;
   private nextNetSyncMs = 0;
   private raycaster = new THREE.Raycaster();
 
@@ -632,6 +645,50 @@ export class ThreeAREngine {
     this.weaponMagRestY = built.magazineGroup.position.y;
     this.weaponMuzzleLocal.set(leftSign * 0.22, -0.19, -0.84 + built.muzzlePos.z * 0.35);
     this.muzzleLight.color = new THREE.Color(custom.energyColor || getWeaponById(wId).beamColor);
+
+    // Upgrade first-person weapon asynchronously with our v6.0 CAD-beveled weapon GLB, PBR skin, Gunsmith attachments & fps_arms_rig
+    const token = ++this.weaponLoadToken;
+    Promise.all([
+      assetManager.loadWeaponGlb(wId, false),
+      assetManager.loadShowcaseGlb('fps_arms_rig', false),
+    ]).then(([weaponGlb, armsGlb]) => {
+      if (token !== this.weaponLoadToken || !this.weaponModelGroup) return;
+      if (weaponGlb) {
+        assetManager.applyWeaponPbrSkin(weaponGlb, custom.skinId || 'standard');
+        const holder = new THREE.Group();
+        weaponGlb.rotation.y = Math.PI / 2;
+        weaponGlb.scale.setScalar(0.92);
+        weaponGlb.position.set(0, 0.02, -0.05);
+        holder.add(weaponGlb);
+
+        // Mount equipped 6-slot Gunsmith attachments onto the FP weapon
+        const slotOffsets: Array<[string | null | undefined, [number, number, number]]> = [
+          [custom.optic, [0, 0.14, 0.04]],
+          [custom.muzzle, [0, 0.04, -0.56]],
+          [custom.barrel, [0, 0.04, -0.36]],
+          [custom.handguard, [0, 0.01, -0.20]],
+          [custom.magazine, [0, -0.16, -0.02]],
+          [custom.stock, [0, 0.02, 0.38]],
+        ];
+        for (const [attId, pos] of slotOffsets) {
+          if (!attId) continue;
+          assetManager.loadAttachmentGlb(attId as Parameters<typeof assetManager.loadAttachmentGlb>[0], false).then((attGlb) => {
+            if (!attGlb || token !== this.weaponLoadToken) return;
+            attGlb.rotation.y = Math.PI / 2;
+            attGlb.position.set(pos[0], pos[1], pos[2]);
+            holder.add(attGlb);
+          }).catch(() => {});
+        }
+        if (armsGlb) {
+          armsGlb.scale.setScalar(0.32);
+          armsGlb.position.set(0, -0.42, 0.42);
+          armsGlb.rotation.y = Math.PI;
+          holder.add(armsGlb);
+        }
+        // Keep hands visible from built.group while swapping the core weapon body to the sculpted GLB
+        this.weaponModelGroup.add(holder);
+      }
+    }).catch(() => { /* keep procedural weapon fallback */ });
   }
 
   private buildCompanionDrone(): void {
@@ -755,23 +812,33 @@ export class ThreeAREngine {
     this.unsubOrient = nativeBridge.onOrientationChanged(() => this.onOrientationResize());
     this.bindTouchAiming();
 
+    // Strict separation between Room-Scale AR Mode and Normal 3D FPS Mode
     const caps = nativeBridge.getDeviceCapabilities();
-    const camStarted = await nativeBridge.startCamera(this.settings.cameraQuality);
+    const wantsNormalFps = Boolean(this.config.forceNonAr || this.config.mode === 'open_world');
+    const camStarted = wantsNormalFps ? false : await nativeBridge.startCamera(this.settings.cameraQuality);
     this.cameraActive = camStarted;
     this.arMode = camStarted
       ? caps.recommendedArMode === 'practice_fallback'
         ? 'estimated_vision'
         : caps.recommendedArMode
       : 'practice_fallback';
-    if (!camStarted) {
+    if (camStarted) {
+      this.arTrackingState = 'ROOM-SCALE 6DOF ACTIVE';
+      this.removeNonArFallbackRoom();
+    } else {
+      this.arTrackingState = 'NORMAL 3D FPS MODE';
       this.buildNonArFallbackRoom();
       // Trigger smooth 2.2s cinematic camera fly-in on Story Missions & Open World Frontier
       if (this.openWorld || this.config.mode === 'mission') {
         this.introCinematicStartMs = nowPerf;
         this.introCinematicUntil = nowPerf + 2200;
       }
-    } else {
-      this.removeNonArFallbackRoom();
+    }
+    // Spawn initial interactive 3D pickups (Ammo, Health, Strike Coins) in Solo & Training
+    if (this.config.mode === 'solo' || this.config.mode === 'training_ground' || this.config.mode === 'drone_survival') {
+      this.spawnPickup3D('ammo', new THREE.Vector3(-2.6, 1.0, 2.5));
+      this.spawnPickup3D('shield', new THREE.Vector3(2.8, 1.0, 1.5));
+      this.spawnPickup3D('coins', new THREE.Vector3(0, 1.1, -3.5));
     }
 
     this.unsubSensor = nativeBridge.onSensor((s) => {
@@ -949,8 +1016,9 @@ export class ThreeAREngine {
     this.lastTouchY = e.clientY;
     const adsScale = this.adsActive ? Math.max(0.35, this.settings.adsSensitivity || 0.72) : 1;
     const sens = 0.0044 * this.settings.aimSensitivity * adsScale;
+    const ySign = this.settings.invertY ? -1 : 1;
     this.dragYaw = this.tacticalArena || this.openWorld ? this.dragYaw - dx * sens : Math.max(-1.6, Math.min(1.6, this.dragYaw - dx * sens));
-    this.dragPitch = Math.max(-0.85, Math.min(0.85, this.dragPitch - dy * sens));
+    this.dragPitch = Math.max(-0.85, Math.min(0.85, this.dragPitch - dy * sens * ySign));
     this.targetYaw = this.dragYaw;
     this.targetPitch = this.dragPitch;
   };
@@ -1297,6 +1365,27 @@ export class ThreeAREngine {
 
     const s = specs[type];
     const built = buildDrone3D(type, s.color, false);
+    // Overlay realistic sculpted v6.0 tactical drone GLBs (or boss_ion_drone.glb for bosses!)
+    const droneGlbKey =
+      type === 'boss_omega' || type === 'boss_leviathan' || type === 'boss_valkyrie'
+        ? 'boss_ion_drone'
+        : type === 'heavy_shield_drone'
+        ? 'drone_heavy'
+        : type === 'stealth_assassin' || type === 'emp_disruptor'
+        ? 'drone_stealth'
+        : type === 'striker_drone'
+        ? 'drone_striker'
+        : type === 'scout_drone'
+        ? 'drone_scout'
+        : null;
+    if (droneGlbKey) {
+      assetManager.loadShowcaseGlb(droneGlbKey, false).then((glb) => {
+        if (!glb) return;
+        const scl = droneGlbKey === 'boss_ion_drone' ? 0.65 : 1.15;
+        glb.scale.setScalar(scl);
+        built.group.add(glb);
+      }).catch(() => {});
+    }
     let pos: THREE.Vector3;
     if (this.tacticalArena) {
       const openSpots = this.tacticalArena.spawnPoints.length > 0
@@ -1368,7 +1457,12 @@ export class ThreeAREngine {
     if (now - this.lastFireMs < stats.fireRateMs) return;
 
     if (this.ammoMap[this.activeSlot] <= 0) {
-      this.triggerReload();
+      if (this.settings.autoReload !== false) {
+        this.triggerReload();
+      } else {
+        this.lastFireMs = now;
+        soundEngine.playUiClick();
+      }
       return;
     }
 
@@ -1420,6 +1514,16 @@ export class ThreeAREngine {
         });
       }
 
+      // Check raycast hit against floating 3D pickups (allows shooting pickups to collect in AR & FPS!)
+      for (let pi = this.pickups.length - 1; pi >= 0; pi--) {
+        const pk = this.pickups[pi];
+        if (this.raycaster.ray.distanceToPoint(pk.position) <= 0.78) {
+          this.collectPickup3D(pk);
+          hitAny = true;
+          break;
+        }
+      }
+
       // 3D sphere & precision head/core ray intersection check (nearest target first)
       const enemies = this.entities
         .filter((e) => !this.isFriendly(e))
@@ -1445,7 +1549,7 @@ export class ThreeAREngine {
     }
 
     if (hitAny) this.shotsHit += 1;
-    if (this.ammoMap[this.activeSlot] <= 0) this.triggerReload();
+    if (this.ammoMap[this.activeSlot] <= 0 && this.settings.autoReload !== false) this.triggerReload();
   }
 
   private damageEntity(e: Entity3D, dmg: number, isPrecision: boolean, now: number): void {
@@ -1576,6 +1680,14 @@ export class ThreeAREngine {
     }
 
     if (e.isBoss) this.bossDefeated = true;
+    // Drop a real in-world 3D pickup crate (Ammo, Health, Shield, Strike Coins, or Tactical charge)
+    if (byLocalPlayer && (e.isBoss || Math.random() < 0.68)) {
+      const kinds: Pickup3D['kind'][] = ['ammo', 'health', 'shield', 'coins', 'tactical'];
+      const chosen = e.isBoss ? 'coins' : kinds[Math.floor(Math.random() * kinds.length)];
+      const dropPos = e.mesh.position.clone();
+      dropPos.y = Math.max(0.85, Math.min(2.2, dropPos.y));
+      this.spawnPickup3D(chosen, dropPos);
+    }
     const wasRemote = Boolean(e.isRemotePlayer);
     const savedId = e.id;
     const savedName = e.name;
@@ -2204,6 +2316,7 @@ export class ThreeAREngine {
     }
 
     if (this.isFiringHeld) this.tryFire(now);
+    this.updatePickups3D(now, dt);
 
     // 3-Stage Realistic Reload Animation (Tilt -> Drop Mag -> Insert Mag -> Rack Bolt)
     if (this.reloading) {
@@ -2494,6 +2607,94 @@ export class ThreeAREngine {
     }
   }
 
+  private spawnPickup3D(kind: Pickup3D['kind'], pos: THREE.Vector3): void {
+    const colorMap: Record<Pickup3D['kind'], number> = {
+      ammo: 0x38bdf8,
+      health: 0x22c55e,
+      shield: 0x6366f1,
+      coins: 0xfacc15,
+      tactical: 0xf97316,
+    };
+    const col = colorMap[kind];
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(
+      kind === 'coins' ? new THREE.OctahedronGeometry(0.28) : new THREE.BoxGeometry(0.42, 0.34, 0.42),
+      new THREE.MeshStandardMaterial({
+        color: col,
+        emissive: col,
+        emissiveIntensity: 0.55,
+        metalness: 0.7,
+        roughness: 0.25,
+      })
+    );
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.42, 0.035, 8, 20),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.72 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    g.add(core, ring);
+    g.position.copy(pos);
+    this.scene.add(g);
+    this.pickups.push({
+      id: `pk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      kind,
+      mesh: g,
+      position: pos.clone(),
+      expiresAt: performance.now() + 26000,
+    });
+  }
+
+  private collectPickup3D(pk: Pickup3D): void {
+    const idx = this.pickups.findIndex((p) => p.id === pk.id);
+    if (idx < 0) return;
+    this.scene.remove(pk.mesh);
+    this.pickups.splice(idx, 1);
+    this.pickupsCollected += 1;
+    soundEngine.playHit(true);
+    nativeBridge.triggerHaptic('ui', this.settings.hapticsEnabled);
+
+    if (pk.kind === 'ammo') {
+      const cap = backend.getWeaponStats(this.getActiveWeaponId()).ammoCapacity;
+      this.ammoMap[this.activeSlot] = cap;
+      this.reloading = false;
+      this.killFeed = ['🔋 AMMO PICKUP: Magazine Refilled', ...this.killFeed].slice(0, 4);
+    } else if (pk.kind === 'health') {
+      this.hp = Math.min(this.maxHp, this.hp + 35);
+      this.killFeed = ['❤️ MEDKIT PICKUP: +35 HP', ...this.killFeed].slice(0, 4);
+    } else if (pk.kind === 'shield') {
+      this.shield = Math.min(this.maxShield, this.shield + 40);
+      this.killFeed = ['🛡️ SHIELD CELL: +40 Shield', ...this.killFeed].slice(0, 4);
+    } else if (pk.kind === 'tactical') {
+      for (const k of Object.keys(this.abilityCharges)) {
+        this.abilityCharges[k] = Math.min(5, (this.abilityCharges[k] || 0) + 1);
+      }
+      this.killFeed = ['⚡ TACTICAL CRATE: +1 Equipment Charge', ...this.killFeed].slice(0, 4);
+    } else if (pk.kind === 'coins') {
+      const p = backend.getProfile();
+      if (p) {
+        void backend.updateProfile({ coins: (p.coins || 0) + 25 });
+      }
+      this.killFeed = ['🪙 STRIKE COIN PICKUP: +25 SC Saved', ...this.killFeed].slice(0, 4);
+    }
+  }
+
+  private updatePickups3D(now: number, dt: number): void {
+    for (let i = this.pickups.length - 1; i >= 0; i--) {
+      const pk = this.pickups[i];
+      if (now > pk.expiresAt) {
+        this.scene.remove(pk.mesh);
+        this.pickups.splice(i, 1);
+        continue;
+      }
+      pk.mesh.rotation.y += dt * 2.1;
+      pk.mesh.position.y = pk.position.y + Math.sin(now * 0.0045 + i) * 0.14;
+      const dist = pk.mesh.position.distanceTo(this.camera.position);
+      if (dist < 2.65) {
+        this.collectPickup3D(pk);
+      }
+    }
+  }
+
   private pushHud(now: number): void {
     const lo = backend.getActiveLoadout();
     const wId = this.getActiveWeaponId();
@@ -2701,6 +2902,8 @@ export class ThreeAREngine {
       ads: this.adsActive,
       isTacticalMap: Boolean(this.tacticalArena || this.openWorld),
       isOpenWorld: Boolean(this.openWorld),
+      isRoomScaleAr: this.cameraActive,
+      pickupsCollected: this.pickupsCollected,
       cameraMode: this.cameraMode,
       zoneName,
       weatherMode: this.openWorld ? this.weatherMode : undefined,
