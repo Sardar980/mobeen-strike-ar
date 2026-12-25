@@ -16,6 +16,8 @@ interface AndroidBridgeGlobal {
   startSensors(): void;
   stopSensors(): void;
   triggerHaptic(pattern: string): void;
+  triggerHapticWithIntensity?(pattern: string, intensity: number): void;
+  hasHapticsHardware?(): boolean;
   openExternalAuthUrl(url: string): void;
   getLocalIp(): string;
   startLanHost(roomCode: String, hostName: string, mode: string): string;
@@ -78,8 +80,8 @@ export class NativeBridge {
     return {
       appName: 'Mobeen Strike AR',
       packageName: 'com.sardarmobeen.mobeenstrikear',
-      versionName: '7.1.0',
-      versionCode: 11,
+      versionName: '7.1.1',
+      versionCode: 12,
       creator: 'Designed & Developed by Sardar Mobeen',
     };
   }
@@ -269,13 +271,58 @@ export class NativeBridge {
     }
   }
 
-  triggerHaptic(pattern: 'fire' | 'heavy_fire' | 'hit' | 'damage' | 'kill' | 'ui', enabled: boolean): void {
+  private lastHapticMs = 0;
+
+  hasHapticsHardware(): boolean {
+    if (this.isAndroid && window.MobeenNative?.hasHapticsHardware) {
+      try {
+        return Boolean(window.MobeenNative.hasHapticsHardware());
+      } catch {
+        return true;
+      }
+    }
+    return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+  }
+
+  triggerHaptic(
+    pattern: 'fire' | 'heavy_fire' | 'hit' | 'bullet_hit' | 'damage' | 'heavy_damage' | 'explosion' | 'kill' | 'death' | 'ui',
+    enabled: boolean,
+    intensity: 'low' | 'medium' | 'strong' = 'medium'
+  ): void {
     if (!enabled) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const isPriority = pattern === 'death' || pattern === 'explosion' || pattern === 'heavy_damage';
+    if (!isPriority && now - this.lastHapticMs < 48) return;
+    this.lastHapticMs = now;
+
+    const scalar = intensity === 'low' ? 0.38 : intensity === 'strong' ? 1.0 : 0.72;
     if (this.isAndroid && window.MobeenNative) {
-      window.MobeenNative.triggerHaptic(pattern);
+      if (typeof window.MobeenNative.triggerHapticWithIntensity === 'function') {
+        window.MobeenNative.triggerHapticWithIntensity(pattern, scalar);
+      } else {
+        window.MobeenNative.triggerHaptic(pattern);
+      }
     } else if (typeof navigator !== 'undefined' && navigator.vibrate) {
-      const ms = pattern === 'heavy_fire' ? 35 : pattern === 'damage' ? [40, 30, 50] : 18;
-      navigator.vibrate(ms);
+      const scale = (n: number) => Math.max(8, Math.round(n * scalar));
+      const seq: number | number[] =
+        pattern === 'explosion'
+          ? [scale(95), 35, scale(70), 28, scale(45)]
+          : pattern === 'death'
+          ? [scale(115), 45, scale(85), 40, scale(55)]
+          : pattern === 'heavy_damage'
+          ? [scale(68), 30, scale(90)]
+          : pattern === 'bullet_hit' || pattern === 'damage'
+          ? [scale(42), 28, scale(55)]
+          : pattern === 'heavy_fire'
+          ? scale(36)
+          : pattern === 'kill'
+          ? [scale(24), 24, scale(44)]
+          : pattern === 'hit'
+          ? scale(22)
+          : pattern === 'fire'
+          ? scale(16)
+          : scale(12);
+      navigator.vibrate(seq);
     }
   }
 

@@ -94,6 +94,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   voiceVolume: 0.8,
   voiceChatMode: 'muted',
   hapticsEnabled: true,
+  hapticsIntensity: 'medium',
   crosshairStyle: 'tactical_cross',
   crosshairColor: '#00f0ff',
   crosshairSize: 1.0,
@@ -1396,6 +1397,8 @@ export class GameBackend {
     shots_hit: number;
     precision_hits: number;
     damage_dealt: number;
+    match_id?: string | null;
+    cancelled?: boolean;
     mission_id?: string | null;
     mission_stars?: number;
     waves_cleared?: number;
@@ -1404,7 +1407,39 @@ export class GameBackend {
   }): Promise<MatchRecord> {
     const p = this.state.profile;
     const accuracy = payload.shots_fired > 0 ? Number(((payload.shots_hit / payload.shots_fired) * 100).toFixed(1)) : 0;
-    const nonce = `msar_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    const nonce = payload.match_id?.trim() || `msar_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+
+    // v7.1.1 Rule: Never count cancelled/aborted matches as wins, losses, or kills!
+    if (payload.cancelled) {
+      return {
+        id: `cancelled_${nonce}`,
+        game_mode: payload.game_mode,
+        is_multiplayer: payload.is_multiplayer,
+        is_ranked: payload.is_ranked,
+        ar_mode: payload.ar_mode,
+        duration_seconds: payload.duration_seconds,
+        outcome: 'draw',
+        kills: 0,
+        deaths: 0,
+        shots_fired: payload.shots_fired,
+        shots_hit: payload.shots_hit,
+        precision_hits: 0,
+        accuracy,
+        damage_dealt: 0,
+        xp_earned: 0,
+        coins_earned: 0,
+        rank_delta: 0,
+        server_validated: false,
+        opponents: [],
+        created_at: new Date().toISOString(),
+      };
+    }
+
+    // v7.1.1 Rule: Prevent duplicate match-result submissions for the same match_id
+    if (payload.match_id) {
+      const existing = this.state.matches.find((m) => m.id === payload.match_id);
+      if (existing) return existing;
+    }
 
     let serverValidated = false;
     // Authentic completed-match reward tiers: 20 / 30 / 50 / 100 Tactical Points based on performance & completion

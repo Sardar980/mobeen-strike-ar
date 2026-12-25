@@ -172,6 +172,10 @@ export interface HudSnapshot3D {
   isRoomScaleAr: boolean;
   pickupsCollected: number;
   cameraMode: CameraMode;
+  droneCameraActive: boolean;
+  droneAltitudeM: number;
+  droneCameraZoom2x: boolean;
+  canUseDroneCamera: boolean;
   zoneName?: string;
   weatherMode?: 'day' | 'dusk' | 'night' | 'rain';
   activeVehicleName?: string;
@@ -193,6 +197,8 @@ export interface HudSnapshot3D {
 }
 
 export interface MatchSummaryPayload3D {
+  match_id: string;
+  cancelled?: boolean;
   config: MatchLaunchConfig;
   outcome: 'win' | 'loss' | 'draw';
   duration_seconds: number;
@@ -211,6 +217,7 @@ export interface MatchSummaryPayload3D {
 }
 
 export class ThreeAREngine {
+  private readonly matchSessionId = `msar_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
   private canvas: HTMLCanvasElement;
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
@@ -319,6 +326,10 @@ export class ThreeAREngine {
   private lastDetectedEnemyId = '';
   private thermalLowFpsSec = 0;
   private thermalDownscaled = false;
+  private droneCameraActive = false;
+  private droneCameraZoom2x = false;
+  private reconDronePos = new THREE.Vector3(0, 3.4, 6.0);
+  private reconDroneSavedPitch = 0;
   private paused = false;
   private pausedAccumMs = 0;
   private pauseStartedAt = 0;
@@ -1307,13 +1318,59 @@ export class ThreeAREngine {
     }
   }
 
+  private haptic(
+    pattern: 'fire' | 'heavy_fire' | 'hit' | 'bullet_hit' | 'damage' | 'heavy_damage' | 'explosion' | 'kill' | 'death' | 'ui'
+  ): void {
+    nativeBridge.triggerHaptic(pattern, this.settings.hapticsEnabled, this.settings.hapticsIntensity || 'medium');
+  }
+
+  /** v7.1.1 Playable Solo Military Recon Drone Camera — ONLY available in Solo modes (never in human-only MP) */
+  toggleDroneCamera(): boolean {
+    if (this.config.room || this.config.spectator || this.eliminatedSpectator || this.paused) return false;
+    this.droneCameraActive = !this.droneCameraActive;
+    if (this.droneCameraActive) {
+      this.droneCameraZoom2x = false;
+      this.adsActive = false;
+      this.isFiringHeld = false;
+      this.reconDroneSavedPitch = this.targetPitch;
+      const maxAlt = this.config.mapId === 'tactical_residence' || this.config.mapId === 'indoor_cqb' ? 3.55 : 7.5;
+      this.reconDronePos.set(this.playerPos.x, Math.min(maxAlt, this.playerPos.y + 2.1), this.playerPos.z - 1.2);
+      this.targetPitch = -0.34;
+      this.weaponPivot.visible = false;
+      if (this.playerThirdPersonMesh) {
+        this.playerThirdPersonMesh.visible = true;
+        this.playerThirdPersonMesh.position.set(this.playerPos.x, Math.max(0, this.playerPos.y - 1.68), this.playerPos.z);
+      }
+      this.companionMesh.visible = true;
+      this.scannerUntil = Math.max(this.scannerUntil, performance.now() + 8000);
+      soundEngine.playEquipmentFoley('sfx_beacon_ping');
+      this.haptic('ui');
+      this.killFeed = ['🛸 DRONE RECON CAM ACTIVE — Fly & tag targets (+25% DMG)', ...this.killFeed].slice(0, 2);
+    } else {
+      this.droneCameraZoom2x = false;
+      this.targetPitch = this.reconDroneSavedPitch;
+      this.weaponPivot.visible = this.cameraMode === 'fp' && !this.activeVehicle;
+      if (this.playerThirdPersonMesh && this.cameraMode === 'fp') this.playerThirdPersonMesh.visible = false;
+      this.camera.fov = 62;
+      this.camera.updateProjectionMatrix();
+      this.haptic('ui');
+    }
+    return this.droneCameraActive;
+  }
+
+  toggleDroneCameraZoom(): void {
+    if (!this.droneCameraActive) return;
+    this.droneCameraZoom2x = !this.droneCameraZoom2x;
+    this.haptic('ui');
+  }
+
   triggerReload(): void {
-    if (this.config.spectator || this.eliminatedSpectator || this.paused || this.reloading) return;
+    if (this.config.spectator || this.eliminatedSpectator || this.paused || this.reloading || this.droneCameraActive) return;
     const stats = backend.getWeaponStats(this.getActiveWeaponId());
     if (this.ammoMap[this.activeSlot] >= stats.ammoCapacity) return;
     if ((this.reserveAmmoMap[this.activeSlot] || 0) <= 0) {
       soundEngine.playUiClick();
-      this.killFeed = ['⚠️ OUT OF RESERVE AMMO — Collect Ammo Crate or Switch Weapon', ...this.killFeed].slice(0, 4);
+      this.killFeed = ['⚠️ OUT OF RESERVE AMMO — Collect Ammo Crate or Switch Weapon', ...this.killFeed].slice(0, 2);
       return;
     }
     this.reloading = true;
@@ -1323,7 +1380,7 @@ export class ThreeAREngine {
     this.reloadDurationMs = stats.reloadMs;
     soundEngine.playMagOut();
     soundEngine.playVoiceCallout('voice_reloading');
-    nativeBridge.triggerHaptic('ui', this.settings.hapticsEnabled);
+    this.haptic('ui');
   }
 
   swapWeapon(): void {
@@ -1345,7 +1402,7 @@ export class ThreeAREngine {
     this.abilityCharges[id] -= 1;
     this.throwAnimUntil = now + 420;
     soundEngine.playAbility();
-    nativeBridge.triggerHaptic('hit', this.settings.hapticsEnabled);
+    this.haptic(id === 'frag_grenade' || id === 'energy_grenade' || id === 'incendiary_grenade' ? 'explosion' : 'hit');
 
     const forward = new THREE.Vector3();
     this.camera.getWorldDirection(forward);
@@ -1358,7 +1415,7 @@ export class ThreeAREngine {
     switch (id) {
       case 'frag_grenade':
       case 'energy_grenade':
-        this.killFeed = [id === 'frag_grenade' ? '💣 M67 Frag Grenade detonated!' : '💥 Tactical Energy Grenade detonated!', ...this.killFeed].slice(0, 4);
+        this.killFeed = [id === 'frag_grenade' ? '💣 M67 Frag Grenade detonated!' : '💥 Tactical Energy Grenade detonated!', ...this.killFeed].slice(0, 2);
         for (const e of [...this.entities]) {
           if (this.isFriendly(e)) continue;
           this.spawnExplosion3D(e.mesh.position, id === 'frag_grenade' ? 0xf97316 : 0xff6b35, 16);
@@ -1488,13 +1545,7 @@ export class ThreeAREngine {
   }
 
   finishEarly(): void {
-    const outcome =
-      this.config.mode === 'training_ground' || this.config.mode === 'solo' || this.config.mode === 'drone_survival'
-        ? this.kills >= 5
-          ? 'win'
-          : 'draw'
-        : 'loss';
-    this.finishMatch(outcome);
+    this.finishMatch('draw', true);
   }
 
   // -------------------- SPAWNING & MODE LOGIC --------------------
@@ -1749,6 +1800,15 @@ export class ThreeAREngine {
 
   private tryFire(now: number): void {
     if (this.reloading) return;
+    if (this.droneCameraActive) {
+      if (now - this.lastFireMs < 900) return;
+      this.lastFireMs = now;
+      this.scannerUntil = Math.max(this.scannerUntil, now + 8000);
+      soundEngine.playEquipmentFoley('sfx_beacon_ping');
+      this.haptic('ui');
+      this.killFeed = ['📡 DRONE RECON PULSE — All hostiles tagged (+25% DMG)', ...this.killFeed].slice(0, 2);
+      return;
+    }
     const wId = this.getActiveWeaponId();
     const def = getWeaponById(wId);
     const stats = backend.getWeaponStats(wId);
@@ -1773,7 +1833,7 @@ export class ThreeAREngine {
     this.muzzleLight.intensity = def.soundType === 'rpg' ? 9.5 : 6.5;
 
     soundEngine.playWeaponFire(def.soundType);
-    nativeBridge.triggerHaptic(def.soundType === 'cannon' || def.soundType === 'shotgun' || def.soundType === 'rpg' ? 'heavy_fire' : 'fire', this.settings.hapticsEnabled);
+    this.haptic(def.soundType === 'cannon' || def.soundType === 'shotgun' || def.soundType === 'rpg' ? 'heavy_fire' : 'fire');
 
     const beamHex = custom.energyColor || def.beamColor;
     const muzzleWorld = this.weaponMuzzleLocal.clone().applyMatrix4(this.camera.matrixWorld);
@@ -1855,6 +1915,7 @@ export class ThreeAREngine {
       if (isRpg) {
         const blastCenter = directHitPoint || muzzleWorld.clone().addScaledVector(rayDir, 22);
         soundEngine.playExplosion();
+        this.haptic('explosion');
         this.spawnExplosion3D(blastCenter, 0xff5500, 24);
         for (const e of [...enemies]) {
           const ePos = e.mesh.position.clone();
@@ -2144,7 +2205,7 @@ export class ThreeAREngine {
     this.damageFlashUntil = now + 220;
     soundEngine.playDamage();
     soundEngine.playVoiceCallout('voice_taking_fire');
-    nativeBridge.triggerHaptic('damage', this.settings.hapticsEnabled);
+    this.haptic(rawDmg >= 30 ? 'heavy_damage' : 'bullet_hit');
 
     // Phase 8: Functional Helmet (headshots) & Armor Vest (body hits) damage reduction + real durability degradation
     if (isHeadshot && this.helmetDurability > 0) {
@@ -2153,7 +2214,7 @@ export class ThreeAREngine {
       dmg = Math.max(1, dmg - blocked);
       if (this.helmetDurability === 0) {
         soundEngine.playEquipmentFoley('sfx_armor_break');
-        this.killFeed = [`🪖 ${this.helmetName} shattered!`, ...this.killFeed].slice(0, 4);
+        this.killFeed = [`🪖 ${this.helmetName} shattered!`, ...this.killFeed].slice(0, 2);
       }
     } else if (!isHeadshot && this.vestDurability > 0) {
       const blocked = Math.max(1, Math.round(dmg * this.vestReduction));
@@ -2161,7 +2222,7 @@ export class ThreeAREngine {
       dmg = Math.max(1, dmg - blocked);
       if (this.vestDurability === 0) {
         soundEngine.playEquipmentFoley('sfx_armor_break');
-        this.killFeed = [`🦺 ${this.vestName} broken!`, ...this.killFeed].slice(0, 4);
+        this.killFeed = [`🦺 ${this.vestName} broken!`, ...this.killFeed].slice(0, 2);
       }
     }
 
@@ -2175,11 +2236,13 @@ export class ThreeAREngine {
     if (this.hp > 0 && this.hp <= 28 && !this.lowHealthWarned) {
       this.lowHealthWarned = true;
       soundEngine.playVoiceCallout('voice_low_health', true);
-      this.killFeed = ['⚠️ LOW HEALTH — Take cover or use Medkit!', ...this.killFeed].slice(0, 4);
+      this.killFeed = ['⚠️ LOW HEALTH — Take cover or use Medkit!', ...this.killFeed].slice(0, 2);
     }
 
     // Phase 11: Persistent HP (NO automatic reset mid-round!) — at 0 HP player is eliminated and becomes Spectator!
     if (this.hp <= 0) {
+      this.droneCameraActive = false;
+      this.haptic('death');
       this.deaths += 1;
       if (this.myTeam === 'omega') this.scoreAlpha += 1;
       else this.scoreOmega += 1;
@@ -2430,7 +2493,40 @@ export class ThreeAREngine {
     const isMoving = moveMag > 0.08;
     const activeSprint = this.sprinting && isMoving && moveY > 0.15 && !this.crouching && !this.adsActive && !this.reloading;
 
-    if (this.openWorld) {
+    if (this.droneCameraActive && !this.config.room) {
+      const yaw = this.camera.rotation.y;
+      const fwdX = -Math.sin(yaw);
+      const fwdZ = -Math.cos(yaw);
+      const rightX = Math.cos(yaw);
+      const rightZ = -Math.sin(yaw);
+      const speed = 11.5;
+      const maxRadius = this.openWorld ? this.openWorld.worldRadius - 4 : (this.tacticalArena?.mapBounds || 15) - 1.2;
+      const maxAlt = this.config.mapId === 'tactical_residence' || this.config.mapId === 'indoor_cqb' ? 3.7 : 16.0;
+      const climb = this.keysPressed.has('Space') || !this.isGrounded ? 4.8 : this.crouching ? -4.8 : 0;
+
+      this.reconDronePos.x = THREE.MathUtils.clamp(this.reconDronePos.x + (fwdX * moveY + rightX * moveX) * speed * dt, -maxRadius, maxRadius);
+      this.reconDronePos.z = THREE.MathUtils.clamp(this.reconDronePos.z + (fwdZ * moveY + rightZ * moveX) * speed * dt, -maxRadius, maxRadius);
+      this.reconDronePos.y = THREE.MathUtils.clamp(this.reconDronePos.y + climb * dt, 2.2, maxAlt);
+
+      const hoverBob = Math.sin(now * 0.005) * 0.06;
+      this.camera.position.set(this.reconDronePos.x, this.reconDronePos.y + hoverBob, this.reconDronePos.z);
+      // Keep sculpted 3D quadcopter chassis just behind optical gimbal so view is 100% unobstructed
+      this.companionMesh.visible = true;
+      this.companionMesh.position.set(
+        this.reconDronePos.x - fwdX * 0.55,
+        this.reconDronePos.y + hoverBob + 0.14,
+        this.reconDronePos.z - fwdZ * 0.55
+      );
+      this.companionMesh.rotation.y = yaw;
+      this.weaponPivot.visible = false;
+      const targetDroneFov = this.droneCameraZoom2x ? 34 : 62;
+      if (Math.abs(this.camera.fov - targetDroneFov) > 0.25) {
+        this.camera.fov += (targetDroneFov - this.camera.fov) * Math.min(1, dt * 10);
+        this.camera.updateProjectionMatrix();
+      }
+      // Auto-tag enemies observed through the drone recon camera (+25% tactical damage bonus)
+      this.scannerUntil = Math.max(this.scannerUntil, now + 2200);
+    } else if (this.openWorld) {
       const ow = this.openWorld;
       // Animate swinging doors smoothly
       for (const door of ow.doors) {
@@ -3379,7 +3475,7 @@ export class ThreeAREngine {
       abilityCooldowns: cooldowns as Record<AbilityId, number>,
       abilityCharges: { ...this.abilityCharges } as Record<AbilityId, number>,
       activeEffects: effects,
-      killFeed: this.killFeed,
+      killFeed: this.killFeed.slice(0, 2),
       radarBlips,
       connectedPlayers,
       spectatingName,
@@ -3403,6 +3499,10 @@ export class ThreeAREngine {
       isRoomScaleAr: this.cameraActive,
       pickupsCollected: this.pickupsCollected,
       cameraMode: this.cameraMode,
+      droneCameraActive: this.droneCameraActive,
+      droneAltitudeM: Number(this.reconDronePos.y.toFixed(1)),
+      droneCameraZoom2x: this.droneCameraZoom2x,
+      canUseDroneCamera: !this.config.room && !this.config.spectator && !this.eliminatedSpectator && !this.activeVehicle,
       zoneName,
       weatherMode: this.openWorld ? this.weatherMode : undefined,
       activeVehicleName: this.activeVehicle?.name,
@@ -3418,15 +3518,17 @@ export class ThreeAREngine {
     });
   }
 
-  private finishMatch(outcome: 'win' | 'loss' | 'draw'): void {
+  private finishMatch(outcome: 'win' | 'loss' | 'draw', cancelled = false): void {
     if (!this.running) return;
-    if (outcome === 'win') soundEngine.playVoiceCallout('voice_victory', true);
-    else if (outcome === 'loss') soundEngine.playVoiceCallout('voice_defeat', true);
+    if (!cancelled) {
+      if (outcome === 'win') soundEngine.playVoiceCallout('voice_victory', true);
+      else if (outcome === 'loss') soundEngine.playVoiceCallout('voice_defeat', true);
+    }
     this.stop(true);
     const durationSec = Math.max(1, Math.round((performance.now() - this.startTimeMs - this.pausedAccumMs) / 1000));
     const acc = this.shotsFired > 0 ? (this.shotsHit / this.shotsFired) * 100 : 0;
     let stars = 0;
-    if (outcome === 'win') {
+    if (!cancelled && outcome === 'win') {
       stars = 1;
       if (acc >= 45 && this.hp >= this.maxHp * 0.4) stars = 2;
       if (acc >= 62 && this.hp >= this.maxHp * 0.7) stars = 3;
@@ -3438,6 +3540,8 @@ export class ThreeAREngine {
       .sort((a, b) => b.kills - a.kills);
 
     this.onMatchComplete({
+      match_id: this.matchSessionId,
+      cancelled,
       config: this.config,
       outcome,
       duration_seconds: durationSec,

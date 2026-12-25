@@ -1,4 +1,4 @@
-# Mobeen Strike AR v7.1.0 — Verified Bundled Asset Inventory
+# Mobeen Strike AR v7.1.1 — Verified Bundled Asset Inventory
 
 **Designed & Developed by Sardar Mobeen — A Mobeen Digital Studios Production**
 

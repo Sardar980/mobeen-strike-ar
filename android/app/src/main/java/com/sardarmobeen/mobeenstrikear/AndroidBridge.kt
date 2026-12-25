@@ -77,7 +77,17 @@ class AndroidBridge(
 
     @JavascriptInterface
     fun triggerHaptic(pattern: String) {
-        activity.triggerNativeHaptic(pattern)
+        activity.triggerNativeHaptic(pattern, 0.72f)
+    }
+
+    @JavascriptInterface
+    fun triggerHapticWithIntensity(pattern: String, intensity: Float) {
+        activity.triggerNativeHaptic(pattern, intensity)
+    }
+
+    @JavascriptInterface
+    fun hasHapticsHardware(): Boolean {
+        return activity.hasHapticsHardware()
     }
 
     @JavascriptInterface

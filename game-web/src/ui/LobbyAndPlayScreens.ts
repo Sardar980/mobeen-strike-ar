@@ -56,9 +56,9 @@ export function renderSplashScreen(root: HTMLElement, onEnter: () => void): () =
       <div style="position:relative;z-index:3;width:100%;max-width:680px;height:100%;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:18px 16px;">
         <!-- Top Brand Title Header -->
         <div style="text-align:center;margin-top:4px;">
-          <div class="aaa-subtitle" style="opacity:0.96;letter-spacing:2.4px;">AAA 3D TACTICAL SHOOTER &bull; ROOM-SCALE AR &bull; v7.1</div>
+          <div class="aaa-subtitle" style="opacity:0.96;letter-spacing:2.4px;">AAA 3D TACTICAL SHOOTER &bull; ROOM-SCALE AR &bull; v7.1.1</div>
           <h1 class="aaa-title" style="margin:4px 0 2px;font-size:clamp(26px,4.5vw,42px);text-shadow:0 4px 28px rgba(0,0,0,0.9);">MOBEEN STRIKE AR</h1>
-          <div class="aaa-tagline" style="font-size:12px;">24 CAD Weapons &bull; 16 Operators &bull; 8-Slot Gunsmith &bull; 12P Multi-Team</div>
+          <div class="aaa-tagline" style="font-size:12px;">27 Weapons + RPGs &bull; 18 Vibrant Skins &bull; Drone Cam &bull; 16P Human-Only MP</div>
         </div>
 
         <!-- Center Clear Framing Window for 3D Soldier -->
@@ -182,9 +182,9 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
           <div class="aaa-auth-grid">
             <div>
               <div class="hero-card" style="text-align:center;border-color:rgba(212,166,74,0.45);">
-                <div class="aaa-subtitle" style="font-size:10px;margin-bottom:4px;">AAA TACTICAL FPS &bull; ROOM-SCALE AR &bull; v7.1</div>
+                <div class="aaa-subtitle" style="font-size:10px;margin-bottom:4px;">AAA TACTICAL FPS &bull; ROOM-SCALE AR &bull; v7.1.1</div>
                 <h1 class="aaa-title" style="margin:0;font-size:26px;">MOBEEN STRIKE AR</h1>
-                <div class="aaa-tagline" style="margin-top:4px;font-size:11px;">27 CAD Weapons + RPGs. 18 Vibrant Skins. 16 Operators. Human-Only MP.</div>
+                <div class="aaa-tagline" style="margin-top:4px;font-size:11px;">27 CAD Weapons + RPGs. 18 Vibrant Skins. 16 Operators. Solo UAV Drone Cam. Human-Only MP.</div>
                 <div style="margin-top:8px;">
                   <span class="pill pill-emerald">☁️ Dedicated Mobeen Strike AR Auth</span>
                 </div>
@@ -218,7 +218,7 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
                       </div>
                       <div class="grid-2">
                         <a href="com.sardarmobeen.mobeenstrikear://room/${esc(cleanCode)}" class="btn btn-emerald btn-sm" style="text-decoration:none;">🎮 Open Mobeen Strike AR</a>
-                        <a href="https://github.com/Sardar980/mobeen-strike-ar/releases/download/v7.1.0/mobeen-strike-ar-v7.1.0-signed.apk" class="btn btn-ghost btn-sm" style="text-decoration:none;">⬇ Get Android APK (v7.1)</a>
+                        <a href="https://github.com/Sardar980/mobeen-strike-ar/releases/tag/v7.1.1" class="btn btn-ghost btn-sm" style="text-decoration:none;">⬇ Get Android APK (v7.1.1)</a>
                       </div>
                     </div>`
                   : ''
@@ -587,13 +587,13 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
             </div>
             <div style="padding:12px;border-radius:12px;border:1px solid rgba(212,166,74,0.4);background:rgba(6,11,24,0.88);margin-bottom:10px;">
               <div class="aaa-title" style="font-size:20px;margin:0;">MOBEEN STRIKE AR</div>
-              <div style="font-size:11px;color:#38bdf8;margin:4px 0;">Version 7.1.0 &bull; Ultimate AAA Production Release</div>
+              <div style="font-size:11px;color:#38bdf8;margin:4px 0;">Version 7.1.1 &bull; Ultimate AAA Production Release</div>
               <div class="aaa-credit-gold" style="font-size:12px;margin-top:8px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
               <div class="aaa-studio-sub" style="font-size:10px;margin-top:3px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
             </div>
             <div style="text-align:left;font-size:11px;color:#cbd5e1;line-height:1.65;margin-bottom:10px;">
               <div><b>3D Characters &amp; Arsenal:</b> 16 Distinct Selectable Operators &bull; 27 CAD-Beveled 3D Weapons (Pistols, Rifles, SMGs, Shotguns, Snipers, LMGs, DMRs, RPGs &amp; Launchers) &bull; 23 Modular 8-Slot Gunsmith Attachments &bull; 18 Vibrant Full-HD PBR Weapon Skins &bull; 10 3D Throwables &bull; 6 Functional Armor/Helmet Models</div>
-              <div><b>Worlds &amp; Modes:</b> Real Home Room-Scale AR + Surface Anchor &bull; Tactical Residence Home CQB &bull; 10 Playable Maps &bull; 30 Story Missions &bull; 520m Open World &bull; Up to 16P FFA &amp; 2–6 Team Human-Only Rooms (autoBots=false, autoDrones=false)</div>
+              <div><b>Worlds &amp; Modes:</b> Real Home Room-Scale AR + Surface Anchor &bull; Custom 3D Private Rooms &bull; Playable Solo UAV Drone Camera &bull; 10 Playable Maps &bull; 30 Story Missions &bull; 520m Open World &bull; Up to 16P FFA &amp; 2–6 Team Human-Only Rooms (autoBots=false, autoDrones=false)</div>
               <div><b>Verified Full-HD Asset Bundle (178.4 MiB Raw):</b> 20 AAA Artworks &bull; 46 Multi-Channel 1024&times;1024 PBR Sets &bull; 94 Binary GLTF 2.0 (.glb) 3D Models &bull; 43 Studio WAV Soundtracks, RPG/Equipment Foley &amp; 14 Spoken Voice Alerts/Callouts</div>
             </div>
             <button id="btn-close-overlay-btm" class="btn btn-gold btn-sm btn-block">Close Credits</button>
@@ -636,7 +636,7 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
           <div class="bar-track" style="height:5px;margin-bottom:3px;"><div class="bar-fill bar-fill-gold" style="width:${xpPct}%"></div></div>
           <div class="row-between" style="font-size:10px;color:#cbd5e1;">
             <span>XP ${prof.xp}/${nextLevelXp} &bull; Pass T${prof.battle_pass_tier}/15</span>
-            <span class="aaa-credit-gold" style="font-size:9px;letter-spacing:1.2px;">MOBEEN STRIKE AR v7.1 &bull; DESIGNED BY SARDAR MOBEEN</span>
+            <span class="aaa-credit-gold" style="font-size:9px;letter-spacing:1.2px;">MOBEEN STRIKE AR v7.1.1 &bull; DESIGNED BY SARDAR MOBEEN</span>
           </div>
         </div>
 
@@ -1289,28 +1289,28 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
           ${
             tab === 'solo'
               ? `
-              <!-- Strict Separation: Room-Scale AR Mode vs Normal 3D FPS Mode -->
+              <!-- Strict Separation: Real Home AR (Phone Camera) vs Normal 3D Solo Environments (Zero Camera/GPS Required) -->
               <div class="grid-2" style="margin-bottom:12px;">
                 <div class="card card-neon" style="border-color:rgba(16,185,129,0.55);margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between;">
                   <div>
-                    <span class="pill pill-emerald">📷 ROOM-SCALE AR (6DoF)</span>
+                    <span class="pill pill-emerald">📷 REAL HOME AR (CAMERA + ARCORE)</span>
                     <div style="font-weight:900;font-size:14px;margin:6px 0 4px;">REAL-WORLD AR DRONE COMBAT</div>
                     <div style="font-size:11px;color:#cbd5e1;line-height:1.45;margin-bottom:10px;">
-                      Uses your real rear camera &amp; ARCore 6DoF spatial tracking. Physical movement in your room shifts your viewpoint — NO fake movement joystick. Stand in a clear, safe area.
+                      Uses your real rear camera &amp; ARCore surface tracking to place military drones in your actual room. Unsupported devices clearly fall back to Normal 3D FPS.
                     </div>
                   </div>
-                  <button id="btn-solo-go" class="btn btn-emerald btn-block btn-sm">📷 DEPLOY ROOM-SCALE AR</button>
+                  <button id="btn-solo-go" class="btn btn-emerald btn-block btn-sm">📷 DEPLOY REAL HOME AR</button>
                 </div>
 
                 <div class="card card-neon" style="border-color:rgba(56,189,248,0.55);margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between;">
                   <div>
-                    <span class="pill">🎮 NORMAL 3D FPS MODE</span>
-                    <div style="font-weight:900;font-size:14px;margin:6px 0 4px;">VIRTUAL 3D ARENA &amp; PICKUPS</div>
+                    <span class="pill">🎮 SOLO 3D ENVIRONMENTS + 🛸 DRONE CAM</span>
+                    <div style="font-weight:900;font-size:14px;margin:6px 0 4px;">10 SELECTABLE 3D MAPS &amp; UAV RECON</div>
                     <div style="font-size:11px;color:#cbd5e1;line-height:1.45;margin-bottom:10px;">
-                      Play on full 3D tactical maps with on-screen thumbstick, touch aiming, sprint/crouch/jump, sculpted drones &amp; dropped Ammo / Health / Shield / Strike Coin pickups.
+                      Play Residential, Military, Forest, Urban &amp; 6 more 3D maps (zero camera/GPS required) with realistic military combat drones &amp; playable onboard <b>🛸 DRONE CAM</b> (1x/2x aerial view).
                     </div>
                   </div>
-                  <button id="btn-solo-fps-go" class="btn btn-primary btn-block btn-sm">🎮 DEPLOY NORMAL 3D FPS</button>
+                  <button id="btn-solo-fps-go" class="btn btn-primary btn-block btn-sm">🎮 DEPLOY 3D SOLO + DRONE CAM</button>
                 </div>
               </div>
 
@@ -1395,9 +1395,24 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
             `
               : tab === 'ffa'
               ? `
+              <div class="grid-2" style="margin-bottom:10px;">
+                <div class="card" style="border-color:#38bdf8;background:rgba(56,189,248,0.08);margin-bottom:0;padding:10px 12px;">
+                  <div style="font-weight:900;color:#38bdf8;font-size:11px;">🏠 A. CUSTOM 3D PRIVATE ROOM</div>
+                  <div style="font-size:10px;color:#cbd5e1;margin-top:4px;line-height:1.45;">
+                    Select any 3D House, Residential, Military, Forest or Urban map above, create a free room code &amp; invite friends. <b>No camera or GPS required.</b>
+                  </div>
+                </div>
+                <div class="card" style="border-color:#10b981;background:rgba(16,185,129,0.08);margin-bottom:0;padding:10px 12px;">
+                  <div style="font-weight:900;color:#10b981;font-size:11px;">📷 B. REAL HOME AR (PHONE CAMERA)</div>
+                  <div style="font-size:10px;color:#cbd5e1;margin-top:4px;line-height:1.45;">
+                    Want your actual physical room via rear camera + ARCore surface scanning? Switch to <b>SOLO &amp; OPS → Deploy Real Home AR</b> (unsupported phones fall back cleanly to 3D FPS).
+                  </div>
+                </div>
+              </div>
+
               <div class="card" style="border-color:#10b981;background:rgba(16,185,129,0.08);padding:10px 12px;">
                 <div style="font-weight:900;color:#10b981;font-size:12px;">🆓 100% FREE PRIVATE ROOMS — ZERO COINS OR PASS REQUIRED</div>
-                <div style="font-size:11px;color:#cbd5e1;margin-top:3px;">Play 2, 3, 4, 5, 6, 10 or up to 24 friends in Free-for-All or Multi-Team Battles. Share verified App Links via WhatsApp!</div>
+                <div style="font-size:11px;color:#cbd5e1;margin-top:3px;">Play 2, 3, 4, 5, 6, 10 or up to 16 friends in Free-for-All or Multi-Team Battles. Share verified App Links via WhatsApp!</div>
               </div>
 
               <div class="card card-neon">
@@ -1410,7 +1425,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
               </div>
 
               <div class="card">
-                <div class="card-title">⚔️ CREATE FREE PRIVATE ROOM (Free-for-All • 2–24 Friends)</div>
+                <div class="card-title">⚔️ CREATE CUSTOM 3D PRIVATE ROOM (Free-for-All • 2–16 Friends)</div>
                 <form id="form-ffa">
                   <div class="field"><label>Room Name</label><input class="input" id="ffa-name" value="${esc(prof.username)}'s Free-for-All" /></div>
                   <div class="grid-3">

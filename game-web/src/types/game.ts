@@ -700,6 +700,7 @@ export interface GameSettings {
   voiceVolume?: number;
   voiceChatMode: 'muted' | 'ptt' | 'open';
   hapticsEnabled: boolean;
+  hapticsIntensity?: 'low' | 'medium' | 'strong';
   crosshairStyle: CrosshairStyle;
   crosshairColor: string;
   crosshairSize: number;

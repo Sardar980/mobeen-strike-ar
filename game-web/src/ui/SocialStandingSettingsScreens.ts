@@ -54,12 +54,27 @@ export function renderStandingScreen(root: HTMLElement, actions: AppActions): vo
     const prof = backend.getProfile()!;
     const friendIds = new Set(backend.getState().friends.filter((f) => f.status === 'accepted').map((f) => f.user_id));
 
-    const filtered =
+    const baseFiltered =
       tab === 'friends'
         ? playerRows.filter((r) => r.id === prof.id || friendIds.has(String(r.id)))
         : tab === 'country'
         ? playerRows.filter((r) => String(r.country_code || 'PK') === prof.country_code)
         : playerRows;
+
+    const filtered =
+      tab === 'friends'
+        ? [...baseFiltered].sort((a, b) => {
+            const aw = Number(a.wins || 0);
+            const bw = Number(b.wins || 0);
+            if (bw !== aw) return bw - aw;
+            const am = Math.max(1, Number(a.matches_played || aw + Number(a.losses || 0)));
+            const bm = Math.max(1, Number(b.matches_played || bw + Number(b.losses || 0)));
+            const aWinPct = aw / am;
+            const bWinPct = bw / bm;
+            if (bWinPct !== aWinPct) return bWinPct - aWinPct;
+            return Number(b.rank_points || 0) - Number(a.rank_points || 0);
+          })
+        : baseFiltered;
 
     root.innerHTML = `
       <div class="screen">
@@ -70,11 +85,12 @@ export function renderStandingScreen(root: HTMLElement, actions: AppActions): vo
               <span class="pill ${live ? 'pill-emerald' : 'pill-gold'}">${live ? '☁️ Live Cloud Rankings' : '📱 Local Player Data (Sign in for Live World Rankings)'}</span>
               <span class="pill">${esc(prof.rank_tier)} • ${prof.rank_points} RP</span>
             </div>
+            ${tab === 'friends' ? `<div style="font-size:11px;color:#34d399;margin-top:6px;">🏆 Friends Leaderboard ranked by <b>Most Matches Won</b> (completed matches only; cancelled matches excluded).</div>` : ''}
           </div>
 
           <div class="tabs">
             <button class="tab ${tab === 'world' ? 'active' : ''}" data-lt="world">World</button>
-            <button class="tab ${tab === 'friends' ? 'active' : ''}" data-lt="friends">Friends</button>
+            <button class="tab ${tab === 'friends' ? 'active' : ''}" data-lt="friends">Friends (Most Wins)</button>
             <button class="tab ${tab === 'country' ? 'active' : ''}" data-lt="country">Country (${esc(prof.country_code)})</button>
             <button class="tab ${tab === 'squad' ? 'active' : ''}" data-lt="squad">Squads</button>
             <button class="tab ${tab === 'weekly' ? 'active' : ''}" data-lt="weekly">Weekly</button>
@@ -98,21 +114,25 @@ export function renderStandingScreen(root: HTMLElement, actions: AppActions): vo
                   : `<div class="empty-state">No squads ranked yet. Create a Squad in the Squads hub!</div>`
                 : filtered.length > 0
                 ? filtered
-                    .map(
-                      (r, i) => `
+                    .map((r, i) => {
+                      const wins = Number(r.wins || 0);
+                      const losses = Number(r.losses || 0);
+                      const totalM = Number(r.matches_played || wins + losses);
+                      const winPct = totalM > 0 ? Math.round((wins / totalM) * 100) : 0;
+                      return `
                   <div class="row-between" style="padding:8px 0;border-bottom:1px solid rgba(148,163,184,0.12);">
                     <div class="row">
                       <span class="pill ${i === 0 ? 'pill-gold' : ''}">#${i + 1}</span>
                       <span style="font-size:18px;">${getAvatarEmoji(String(r.avatar_id || 'cyber_striker'))}</span>
                       <div>
                         <div style="font-weight:800;">${esc(r.display_name || r.username)} ${r.squad_tag ? `<span style="color:#facc15;font-size:11px;">[${esc(r.squad_tag)}]</span>` : ''}</div>
-                        <div style="font-size:10px;color:#94a3b8;">${esc(r.rank_tier)} • LV ${r.level} • ${r.wins}W • ${r.accuracy}% ACC • ${esc(r.country_code || 'PK')}</div>
+                        <div style="font-size:10px;color:#94a3b8;">${esc(r.rank_tier)} • ${wins}W-${losses}L (${winPct}% Win) • ${totalM} Matches • ${r.accuracy}% ACC</div>
                       </div>
                     </div>
-                    <b style="color:#00f0ff;">${r.rank_points} RP</b>
+                    <b style="color:${tab === 'friends' ? '#34d399' : '#00f0ff'};">${tab === 'friends' ? `${wins} WINS` : `${r.rank_points} RP`}</b>
                   </div>
-                `
-                    )
+                `;
+                    })
                     .join('')
                 : `<div class="empty-state">No players in this ranking filter yet.</div>`
             }
@@ -340,6 +360,8 @@ export function renderProfileScreen(root: HTMLElement, actions: AppActions): voi
     const lo = backend.getActiveLoadout();
     const acc = prof.shots_fired > 0 ? ((prof.shots_hit / prof.shots_fired) * 100).toFixed(1) : '0.0';
     const kd = (prof.kills / Math.max(1, prof.deaths)).toFixed(2);
+    const totalMatches = Math.max(prof.matches_played, prof.wins + prof.losses + prof.draws);
+    const winPct = totalMatches > 0 ? ((prof.wins / totalMatches) * 100).toFixed(1) : '0.0';
 
     root.innerHTML = `
       <div class="screen">
@@ -382,30 +404,62 @@ export function renderProfileScreen(root: HTMLElement, actions: AppActions): voi
             tab === 'stats'
               ? `
                 <div class="grid-3" style="margin-bottom:10px;">
-                  <div class="stat-box"><div class="stat-val">${prof.wins}</div><div class="stat-lbl">Wins</div></div>
-                  <div class="stat-box"><div class="stat-val">${prof.losses}</div><div class="stat-lbl">Losses</div></div>
-                  <div class="stat-box"><div class="stat-val">${acc}%</div><div class="stat-lbl">Accuracy</div></div>
+                  <div class="stat-box"><div class="stat-val">${totalMatches}</div><div class="stat-lbl">Total Matches</div></div>
+                  <div class="stat-box"><div class="stat-val" style="color:#34d399;">${prof.wins}</div><div class="stat-lbl">Wins</div></div>
+                  <div class="stat-box"><div class="stat-val" style="color:#fda4af;">${prof.losses}</div><div class="stat-lbl">Losses</div></div>
+                  <div class="stat-box"><div class="stat-val" style="color:#facc15;">${winPct}%</div><div class="stat-lbl">Win Rate</div></div>
                   <div class="stat-box"><div class="stat-val">${prof.kills}</div><div class="stat-lbl">Kills</div></div>
+                  <div class="stat-box"><div class="stat-val">${prof.deaths}</div><div class="stat-lbl">Deaths</div></div>
                   <div class="stat-box"><div class="stat-val">${kd}</div><div class="stat-lbl">K/D Ratio</div></div>
+                  <div class="stat-box"><div class="stat-val">${acc}%</div><div class="stat-lbl">Accuracy</div></div>
                   <div class="stat-box"><div class="stat-val">🔥 ${prof.best_win_streak}</div><div class="stat-lbl">Best Streak</div></div>
                 </div>
                 <div class="card">
                   <div class="card-title">🔫 Favourite Active Weapons</div>
                   <div style="font-size:12px;color:#cbd5e1;">Primary: <b>${esc(getWeaponById(lo.primary).name)}</b> • Secondary: <b>${esc(getWeaponById(lo.secondary).name)}</b></div>
                 </div>
+                <div class="card">
+                  <div class="row-between" style="margin-bottom:6px;">
+                    <div class="card-title" style="margin:0;">📊 Recent Completed Matches</div>
+                    <button class="btn btn-sm btn-ghost" data-nav="standing">🏆 Friends Leaderboard</button>
+                  </div>
+                  ${
+                    state.matches.length > 0
+                      ? state.matches
+                          .slice(0, 3)
+                          .map(
+                            (m) => `<div class="row-between" style="padding:5px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:11px;">
+                              <span><b style="color:${m.outcome === 'win' ? '#34d399' : m.outcome === 'loss' ? '#fda4af' : '#facc15'};">${m.outcome.toUpperCase()}</b> &bull; ${esc(m.game_mode.toUpperCase())} &bull; ${m.kills}K/${m.deaths}D</span>
+                              <span style="color:#94a3b8;">${new Date(m.created_at).toLocaleDateString()}</span>
+                            </div>`
+                          )
+                          .join('')
+                      : `<div style="font-size:11px;color:#94a3b8;">Complete a Solo or Multiplayer match to track persistent statistics. Cancelled matches are excluded.</div>`
+                  }
+                </div>
               `
               : tab === 'history'
               ? state.matches.length > 0
                 ? state.matches
-                    .map(
-                      (m) => `<div class="card">
-                    <div class="row-between"><b style="color:${m.outcome === 'win' ? '#10b981' : '#ff2e63'};">${m.outcome.toUpperCase()} • ${esc(m.game_mode.toUpperCase())}</b><span class="pill">${m.server_validated ? 'Verified' : 'Local'}</span></div>
+                    .map((m) => {
+                      const oppList =
+                        m.opponents && m.opponents.length > 0
+                          ? m.opponents
+                              .slice(0, 4)
+                              .map((o) => `${esc(o.username)} (${o.kills}K/${o.deaths}D)`)
+                              .join(', ')
+                          : m.is_multiplayer
+                          ? 'Human Lobby Match'
+                          : 'Solo Military Drone Ops';
+                      return `<div class="card">
+                    <div class="row-between"><b style="color:${m.outcome === 'win' ? '#10b981' : m.outcome === 'draw' ? '#facc15' : '#ff2e63'};">${m.outcome.toUpperCase()} • ${esc(m.game_mode.toUpperCase())}</b><span class="pill">${m.server_validated ? 'Verified' : 'Synced'}</span></div>
                     <div style="font-size:12px;color:#cbd5e1;margin:5px 0;">K/D: ${m.kills}/${m.deaths} • Acc: ${m.accuracy}% • +${m.xp_earned} XP • +${m.coins_earned}🪙</div>
+                    <div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">Opponents: <b style="color:#e2e8f0;">${oppList}</b></div>
                     <div class="row-between" style="font-size:10px;color:#94a3b8;"><span>${new Date(m.created_at).toLocaleString()}</span><button class="btn btn-sm btn-ghost" data-rep="${esc(m.game_mode)}">🔁 Rematch</button></div>
-                  </div>`
-                    )
+                  </div>`;
+                    })
                     .join('')
-                : `<div class="card empty-state">No matches played yet.</div>`
+                : `<div class="card empty-state">No completed matches recorded yet. Cancelled matches are not saved.</div>`
               : `<div class="card">
                   <form id="form-ep">
                     <div class="field"><label>Display Name</label><input class="input" id="ep-name" value="${esc(prof.display_name)}" maxlength="30" required /></div>
@@ -561,13 +615,30 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
                   <div class="field"><label>Music Volume (${Math.round(s.musicVolume * 100)}%)</label><input type="range" id="g-mus" min="0" max="1" step="0.05" value="${s.musicVolume}" style="width:100%;" /></div>
                   <div class="field" style="margin-bottom:0;"><label>Voice Chat Volume (${Math.round((s.voiceVolume ?? 0.85) * 100)}%)</label><input type="range" id="g-vvol" min="0" max="1" step="0.05" value="${s.voiceVolume ?? 0.85}" style="width:100%;" /></div>
                 </div>
+                <div class="card" style="background:rgba(6,11,24,0.75);margin:8px 0;">
+                  <div class="row-between" style="margin-bottom:6px;">
+                    <b style="font-size:12px;color:#34d399;">📳 Real Phone Vibration &amp; Haptics (${nativeBridge.hasHapticsHardware() ? 'Hardware Ready ✓' : 'Web / Device Fallback'})</b>
+                    <button type="button" id="btn-test-vib" class="btn btn-sm btn-emerald" style="min-height:28px;">📳 Test Haptic</button>
+                  </div>
+                  <div class="grid-2" style="align-items:center;">
+                    <label class="row" style="font-size:12px;"><input type="checkbox" id="g-vib" ${s.hapticsEnabled ? 'checked' : ''} /> Enable Combat Vibration</label>
+                    <div class="field" style="margin-bottom:0;">
+                      <label>Haptic Intensity</label>
+                      <select class="select" id="g-vib-int">
+                        <option value="low" ${(s.hapticsIntensity || 'medium') === 'low' ? 'selected' : ''}>Low (Subtle Feedback)</option>
+                        <option value="medium" ${(s.hapticsIntensity || 'medium') === 'medium' ? 'selected' : ''}>Medium (Tactical Standard)</option>
+                        <option value="strong" ${(s.hapticsIntensity || 'medium') === 'strong' ? 'selected' : ''}>Strong (Heavy Recoil &amp; Blasts)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div style="font-size:10px;color:#94a3b8;margin-top:6px;">Distinct waveforms for weapon fire, incoming hits, nearby explosions, heavy damage &amp; elimination. Rate-limited to prevent continuous buzzing.</div>
+                </div>
                 <div class="row wrap" style="font-size:12px;gap:10px;">
                   <label class="row"><input type="checkbox" id="g-autopick" ${s.autoPickup !== false ? 'checked' : ''} /> Auto-Pickup Supply Caches</label>
                   <label class="row"><input type="checkbox" id="g-autorel" ${s.autoReload !== false ? 'checked' : ''} /> Auto-Reload Empty Mag</label>
                   <label class="row"><input type="checkbox" id="g-invy" ${s.invertY ? 'checked' : ''} /> Invert Y-Axis Aim</label>
                   <label class="row"><input type="checkbox" id="g-gyro" ${s.gyroEnabled ? 'checked' : ''} /> Gyroscope Aim</label>
                   <label class="row"><input type="checkbox" id="g-dynres" ${s.dynamicResolution ? 'checked' : ''} /> Dynamic Res</label>
-                  <label class="row"><input type="checkbox" id="g-vib" ${s.hapticsEnabled ? 'checked' : ''} /> Vibration</label>
                   <label class="row"><input type="checkbox" id="g-rot" ${s.autoRotation ? 'checked' : ''} /> Auto-Rotation</label>
                   <label class="row"><input type="checkbox" id="g-lh" ${s.leftHanded ? 'checked' : ''} /> Left-Handed</label>
                   <label class="row"><input type="checkbox" id="g-batt" ${s.batterySaver ? 'checked' : ''} /> Battery Saver</label>
@@ -641,7 +712,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           }
 
           <div class="card" style="text-align:center;background:rgba(6,11,24,0.88);">
-            <div style="font-size:11px;font-weight:900;color:#00f0ff;letter-spacing:1.6px;">MOBEEN STRIKE AR • v7.1.0</div>
+            <div style="font-size:11px;font-weight:900;color:#00f0ff;letter-spacing:1.6px;">MOBEEN STRIKE AR • v7.1.1</div>
             <div class="aaa-credit-gold" style="font-size:11px;margin-top:4px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
             <div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
           </div>
@@ -733,6 +804,15 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
     });
 
     // Game listeners
+    root.querySelector('#btn-test-vib')?.addEventListener('click', () => {
+      const cur = backend.getSettings();
+      if (!cur.hapticsEnabled) {
+        showToast('Enable Combat Vibration first to test haptics.');
+        return;
+      }
+      nativeBridge.triggerHaptic('explosion', true, cur.hapticsIntensity || 'medium');
+      showToast(`Tested ${String(cur.hapticsIntensity || 'medium').toUpperCase()} haptic pulse!`);
+    });
     root.querySelector('#btn-mute-all')?.addEventListener('click', () => {
       const cur = backend.getSettings();
       const nextVol = cur.masterVolume === 0 ? 0.85 : 0;
@@ -741,7 +821,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
       showToast(nextVol === 0 ? 'All Audio Muted' : 'Audio Unmuted');
       draw();
     });
-    root.querySelectorAll('#g-cam-mode,#g-gfx,#g-fps,#g-tex,#g-shd,#g-fx,#g-cam,#g-orient,#g-ctrl-preset,#g-hudl,#g-xh,#g-cb,#g-vc,#g-lang,#g-res,#g-btnsz,#g-fire-y,#g-ads-y,#g-csens,#g-asens,#g-adssens,#g-hud,#g-vol,#g-sfx,#g-wvol,#g-amb,#g-mus,#g-vvol,#g-autopick,#g-autorel,#g-invy,#g-gyro,#g-dynres,#g-vib,#g-rot,#g-lh,#g-batt').forEach((el) =>
+    root.querySelectorAll('#g-cam-mode,#g-gfx,#g-fps,#g-tex,#g-shd,#g-fx,#g-cam,#g-orient,#g-ctrl-preset,#g-hudl,#g-xh,#g-cb,#g-vc,#g-lang,#g-res,#g-btnsz,#g-fire-y,#g-ads-y,#g-csens,#g-asens,#g-adssens,#g-hud,#g-vol,#g-sfx,#g-wvol,#g-amb,#g-mus,#g-vvol,#g-autopick,#g-autorel,#g-invy,#g-gyro,#g-dynres,#g-vib,#g-vib-int,#g-rot,#g-lh,#g-batt').forEach((el) =>
       el.addEventListener('change', () => {
         const next = backend.updateSettings({
           cameraMode: (root.querySelector('#g-cam-mode') as HTMLSelectElement).value as CameraMode,
@@ -778,6 +858,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           gyroEnabled: (root.querySelector('#g-gyro') as HTMLInputElement).checked,
           dynamicResolution: (root.querySelector('#g-dynres') as HTMLInputElement).checked,
           hapticsEnabled: (root.querySelector('#g-vib') as HTMLInputElement).checked,
+          hapticsIntensity: ((root.querySelector('#g-vib-int') as HTMLSelectElement)?.value || 'medium') as 'low' | 'medium' | 'strong',
           autoRotation: (root.querySelector('#g-rot') as HTMLInputElement).checked,
           leftHanded: (root.querySelector('#g-lh') as HTMLInputElement).checked,
           batterySaver: (root.querySelector('#g-batt') as HTMLInputElement).checked,

@@ -481,8 +481,32 @@ class MainActivity : AppCompatActivity() {
         runOnUiThread { sensorTracker.stop() }
     }
 
-    fun triggerNativeHaptic(pattern: String) {
+    private var lastHapticMs: Long = 0L
+
+    fun hasHapticsHardware(): Boolean {
+        return try {
+            val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+                vm.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            }
+            vibrator.hasVibrator()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun triggerNativeHaptic(pattern: String, intensity: Float = 0.72f) {
         try {
+            val clampedIntensity = intensity.coerceIn(0.15f, 1.0f)
+            val now = System.currentTimeMillis()
+            val isPriorityEvent = pattern == "death" || pattern == "explosion" || pattern == "heavy_damage"
+            // Prevent continuous unnecessary buzzing on rapid fire while never dropping priority impacts
+            if (!isPriorityEvent && now - lastHapticMs < 48L) return
+            lastHapticMs = now
+
             val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
                 vm.defaultVibrator
@@ -492,13 +516,32 @@ class MainActivity : AppCompatActivity() {
             }
             if (!vibrator.hasVibrator()) return
 
+            val supportsAmp = vibrator.hasAmplitudeControl()
+            fun amp(base: Int): Int {
+                if (!supportsAmp) return VibrationEffect.DEFAULT_AMPLITUDE
+                return (base * clampedIntensity).toInt().coerceIn(18, 255)
+            }
+            fun wave(timings: LongArray, amps: IntArray): VibrationEffect {
+                return if (supportsAmp) {
+                    val scaled = IntArray(amps.size) { i ->
+                        if (amps[i] == 0) 0 else (amps[i] * clampedIntensity).toInt().coerceIn(20, 255)
+                    }
+                    VibrationEffect.createWaveform(timings, scaled, -1)
+                } else {
+                    VibrationEffect.createWaveform(timings, -1)
+                }
+            }
+
             val effect = when (pattern) {
-                "fire" -> VibrationEffect.createOneShot(18, 95)
-                "heavy_fire" -> VibrationEffect.createOneShot(38, 180)
-                "hit" -> VibrationEffect.createOneShot(25, 140)
-                "damage" -> VibrationEffect.createWaveform(longArrayOf(0, 45, 30, 60), -1)
-                "kill" -> VibrationEffect.createWaveform(longArrayOf(0, 25, 25, 45), -1)
-                else -> VibrationEffect.createOneShot(15, 70)
+                "fire" -> VibrationEffect.createOneShot(16, amp(105))
+                "heavy_fire" -> VibrationEffect.createOneShot(36, amp(195))
+                "hit" -> VibrationEffect.createOneShot(22, amp(145))
+                "bullet_hit", "damage" -> wave(longArrayOf(0, 42, 28, 56), intArrayOf(0, 175, 0, 200))
+                "heavy_damage" -> wave(longArrayOf(0, 68, 30, 92), intArrayOf(0, 235, 0, 255))
+                "explosion" -> wave(longArrayOf(0, 95, 35, 72, 28, 45), intArrayOf(0, 255, 0, 215, 0, 145))
+                "death" -> wave(longArrayOf(0, 115, 45, 85, 40, 55), intArrayOf(0, 255, 0, 195, 0, 120))
+                "kill" -> wave(longArrayOf(0, 24, 24, 46), intArrayOf(0, 140, 0, 190))
+                else -> VibrationEffect.createOneShot(12, amp(72))
             }
             vibrator.vibrate(effect)
         } catch (_: Exception) {

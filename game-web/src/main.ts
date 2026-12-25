@@ -69,6 +69,8 @@ const actions: AppActions = {
       activeEngine = null;
       lastSummary = summary;
       lastSaved = await backend.submitMatchResult({
+        match_id: summary.match_id,
+        cancelled: summary.cancelled,
         room_id: summary.config.room?.id || null,
         game_mode: summary.config.mode,
         is_multiplayer: Boolean(summary.config.room),

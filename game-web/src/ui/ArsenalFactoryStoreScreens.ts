@@ -1646,6 +1646,19 @@ export function mountBattleScreen3D(
         <div id="hud-scope-label" style="position:absolute;left:50%;bottom:24%;transform:translateX(-50%);font-size:11px;font-weight:900;color:#38bdf8;letter-spacing:1.4px;text-shadow:0 1px 6px #000;">4x ACOG</div>
       </div>
 
+      <!-- Solo Military Recon UAV Onboard Camera Overlay (Edge-only optical telemetry, center stays crystal clear) -->
+      <div id="hud-drone-overlay" style="display:none;position:absolute;inset:0;pointer-events:none;z-index:4;box-shadow:inset 0 0 0 2px rgba(16,185,129,0.55);">
+        <div style="position:absolute;top:46px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:999px;background:rgba(4,12,18,0.82);border:1px solid rgba(16,185,129,0.65);pointer-events:auto;">
+          <span style="font-size:10px;font-weight:900;color:#34d399;letter-spacing:1.1px;">🛸 MILITARY UAV RECON CAM &bull; ALT <b id="hud-drone-alt">3.5m</b> &bull; +25% TAG</span>
+          <button type="button" id="btn-drone-zoom" class="btn btn-sm btn-ghost" style="min-height:22px;padding:1px 7px;font-size:10px;">🔍 1x</button>
+          <button type="button" id="btn-drone-exit" class="btn btn-sm btn-danger" style="min-height:22px;padding:1px 7px;font-size:10px;">↩ OPERATOR</button>
+        </div>
+        <div style="position:absolute;top:16%;left:16%;width:22px;height:22px;border-top:2px solid #34d399;border-left:2px solid #34d399;opacity:0.75;"></div>
+        <div style="position:absolute;top:16%;right:16%;width:22px;height:22px;border-top:2px solid #34d399;border-right:2px solid #34d399;opacity:0.75;"></div>
+        <div style="position:absolute;bottom:22%;left:16%;width:22px;height:22px;border-bottom:2px solid #34d399;border-left:2px solid #34d399;opacity:0.75;"></div>
+        <div style="position:absolute;bottom:22%;right:16%;width:22px;height:22px;border-bottom:2px solid #34d399;border-right:2px solid #34d399;opacity:0.75;"></div>
+      </div>
+
       <!-- Screen Damage / Flashbang Overlay -->
       <div id="hud-vignette" style="position:absolute;inset:0;pointer-events:none;z-index:3;transition:box-shadow 0.12s,background 0.12s;"></div>
 
@@ -1665,6 +1678,7 @@ export function mountBattleScreen3D(
             <div style="font-size:11px;font-weight:900;color:#00f0ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" id="hud-obj">${esc(config.title)}</div>
             <div class="row" style="gap:4px;flex-shrink:0;">
               <button class="btn btn-sm btn-emerald hud-interactive" id="hud-ar-surface" style="display:none;min-height:26px;padding:2px 7px;font-size:10px;" title="Place AR Surface Anchor">📍 AR Surface</button>
+              <button class="btn btn-sm btn-emerald hud-interactive" id="hud-drone-cam" style="display:none;min-height:26px;padding:2px 7px;font-size:10px;" title="Switch to Solo Military Recon Drone Camera">🛸 DRONE CAM</button>
               <button class="btn btn-sm btn-ghost hud-interactive" id="hud-cam-toggle" style="min-height:26px;padding:2px 7px;font-size:10px;" title="Toggle First-Person / Third-Person (V)">👁️ ${(settings.cameraMode || 'fp').toUpperCase()}</button>
               <button class="btn btn-sm btn-ghost hud-interactive" id="hud-voice-btn" style="min-height:26px;padding:2px 7px;font-size:10px;" title="WebRTC Voice Chat (Muted / PTT / Open)">🎤 OFF</button>
               <button class="btn btn-sm btn-ghost hud-interactive" id="hud-weather-btn" style="display:none;min-height:26px;padding:2px 7px;font-size:10px;" title="Cycle Open World Weather">🌦️ DAY</button>
@@ -1732,15 +1746,19 @@ export function mountBattleScreen3D(
             <button id="btn-spec-next" class="btn btn-sm btn-ghost" style="min-height:28px;">Next ▶</button>
           </div>
 
-          <!-- Open World Contextual Action Prompts + Phase 18 Quick Tactical Radio Callout Strip -->
+          <!-- Open World Contextual Action Prompts + Multiplayer Team Radio Callout Strip -->
           <div class="row wrap hud-interactive" style="justify-content:center;gap:6px;margin-bottom:5px;">
             <button id="hud-vehicle-btn" class="btn btn-sm btn-gold" style="display:none;min-height:36px;padding:4px 12px;font-weight:900;">🚗 DRIVE VEHICLE</button>
             <button id="hud-interact-btn" class="btn btn-sm btn-emerald" style="display:none;min-height:36px;padding:4px 12px;font-weight:900;">🚪 INTERACT</button>
             <button id="hud-ptt-btn" class="btn btn-sm btn-primary" style="display:none;min-height:36px;padding:4px 12px;font-weight:900;">🎙️ HOLD TO TALK (TEAM)</button>
-            <button class="btn btn-sm btn-ghost" data-radio="voice_cover_me" style="min-height:24px;padding:2px 7px;font-size:9px;">📻 Cover</button>
+            ${
+              config.room
+                ? `<button class="btn btn-sm btn-ghost" data-radio="voice_cover_me" style="min-height:24px;padding:2px 7px;font-size:9px;">📻 Cover</button>
             <button class="btn btn-sm btn-ghost" data-radio="voice_need_backup" style="min-height:24px;padding:2px 7px;font-size:9px;">📻 Backup</button>
             <button class="btn btn-sm btn-ghost" data-radio="voice_moving" style="min-height:24px;padding:2px 7px;font-size:9px;">📻 Moving</button>
-            <button class="btn btn-sm btn-ghost" data-radio="voice_team_move" style="min-height:24px;padding:2px 7px;font-size:9px;">📻 Move Up</button>
+            <button class="btn btn-sm btn-ghost" data-radio="voice_team_move" style="min-height:24px;padding:2px 7px;font-size:9px;">📻 Move Up</button>`
+                : ''
+            }
           </div>
 
           <div id="hud-effects" class="row wrap" style="justify-content:flex-start;padding-left:2px;"></div>
@@ -1863,7 +1881,7 @@ export function mountBattleScreen3D(
             <button id="btn-pause-quit-ask" class="btn btn-danger btn-block btn-sm">🚪 End &amp; Quit Match</button>
           </div>
           <div id="pause-quit-confirm" style="display:none;flex-direction:column;gap:8px;">
-            <div style="font-size:12px;color:#fca5a5;margin-bottom:4px;">Confirm ending this match now? Progress &amp; stats earned so far will be recorded.</div>
+            <div style="font-size:12px;color:#fca5a5;margin-bottom:4px;">Quit this match now? Cancelled matches are not counted as wins or losses.</div>
             <div class="row">
               <button id="btn-quit-cancel" class="btn btn-ghost btn-sm" style="flex:1;">Cancel</button>
               <button id="btn-quit-confirm" class="btn btn-danger btn-sm" style="flex:1;">Confirm Quit</button>
@@ -1886,8 +1904,16 @@ export function mountBattleScreen3D(
       const set = (id: string, txt: string) => { const el = root.querySelector(`#${id}`); if (el) el.textContent = txt; };
       set('hud-obj', h.objectiveBanner);
       set('hud-timer', `${m}:${s}`);
-      set('hud-ar-mode', h.arTrackingState ? `${h.arModeLabel} • ${h.arTrackingState}` : h.arModeLabel);
-      set('hud-cover', h.coverStatus);
+      const arPill = root.querySelector('#hud-ar-mode') as HTMLElement | null;
+      const covPill = root.querySelector('#hud-cover') as HTMLElement | null;
+      if (arPill) {
+        arPill.style.display = h.isRoomScaleAr ? 'inline-flex' : 'none';
+        if (h.isRoomScaleAr) arPill.textContent = h.arTrackingState ? `${h.arModeLabel} • ${h.arTrackingState}` : h.arModeLabel;
+      }
+      if (covPill) {
+        covPill.style.display = h.isRoomScaleAr ? 'inline-flex' : 'none';
+        if (h.isRoomScaleAr) covPill.textContent = h.coverStatus;
+      }
       set('hud-net', `${h.fps} FPS${h.pingMs > 0 ? ` • ${h.pingMs}ms` : ''}`);
       set('hud-cam-toggle', `👁️ ${h.cameraMode.toUpperCase()}`);
       const hpPct = Math.max(0, Math.min(100, Math.round((h.hp / Math.max(1, h.maxHp)) * 100)));
@@ -1906,10 +1932,29 @@ export function mountBattleScreen3D(
         arSurfBtn.textContent = h.arSurfaceLocked ? '📍 AR Locked' : '📍 Set AR Surface';
       }
 
+      // v7.1.1: Playable Solo Military Recon Drone Camera (Strictly Solo — never shown in human-only multiplayer)
+      const droneCamBtn = root.querySelector('#hud-drone-cam') as HTMLElement | null;
+      if (droneCamBtn) {
+        droneCamBtn.style.display = h.canUseDroneCamera ? 'inline-flex' : 'none';
+        droneCamBtn.textContent = h.droneCameraActive ? '↩ EXIT DRONE' : '🛸 DRONE CAM';
+      }
+      const droneOv = root.querySelector('#hud-drone-overlay') as HTMLElement | null;
+      if (droneOv) {
+        droneOv.style.display = h.droneCameraActive ? 'block' : 'none';
+        if (h.droneCameraActive) {
+          set('hud-drone-alt', `${h.droneAltitudeM.toFixed(1)}m`);
+          set('btn-drone-zoom', h.droneCameraZoom2x ? '🔍 2x ZOOM' : '🔍 1x');
+        }
+      }
+      const compassEl = root.querySelector('#hud-compass') as HTMLElement | null;
+      if (compassEl) {
+        compassEl.style.display = h.droneCameraActive ? 'none' : 'inline-flex';
+      }
+
       // Phase 6: Show magnified scope reticle overlay when aiming down 2x..8x optics
       const scopeEl = root.querySelector('#hud-scope-overlay') as HTMLElement | null;
       if (scopeEl) {
-        const showScope = h.ads && h.activeOpticZoomFov <= 38 && !h.reloading && !h.spectator;
+        const showScope = h.ads && h.activeOpticZoomFov <= 38 && !h.reloading && !h.spectator && !h.droneCameraActive;
         scopeEl.style.display = showScope ? 'block' : 'none';
         if (showScope) set('hud-scope-label', h.activeOpticName.toUpperCase());
       }
@@ -2197,7 +2242,16 @@ export function mountBattleScreen3D(
   pttEl?.addEventListener('pointercancel', () => voiceChat.setPushToTalk(false));
   pttEl?.addEventListener('pointerleave', () => voiceChat.setPushToTalk(false));
 
-  // FP/TP Camera Toggle + Open World Vehicle / Interact / Weather controls
+  // FP/TP Camera Toggle + Solo Military UAV Drone Camera + Open World Vehicle / Interact / Weather controls
+  const toggleDroneCamUi = () => {
+    const active = engine.toggleDroneCamera();
+    showToast(active ? '🛸 Military UAV Recon Drone Camera Active (WASD/Joystick to fly • 1x/2x Zoom)' : '↩ Returned to Operator View');
+  };
+  root.querySelector('#hud-drone-cam')?.addEventListener('click', toggleDroneCamUi);
+  root.querySelector('#btn-drone-exit')?.addEventListener('click', toggleDroneCamUi);
+  root.querySelector('#btn-drone-zoom')?.addEventListener('click', () => {
+    engine.toggleDroneCameraZoom();
+  });
   root.querySelector('#hud-cam-toggle')?.addEventListener('click', () => {
     const m = engine.toggleCameraMode();
     showToast(m === 'tp' ? 'Third-Person Full-Body Operator View (TP)' : 'First-Person Tactical View (FP)');

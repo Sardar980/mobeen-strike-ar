@@ -545,12 +545,89 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     gb.clearOAuthError();
     expect(gb.oauthError).toBeNull();
 
-    // Verify v7.1.0 asset_inventory.json total size in optimized 150-185 MiB target & 0 unused files
+    // Verify v7.1.1 asset_inventory.json total size in optimized 150-185 MiB target & 0 unused files
     const inv = JSON.parse(fs.readFileSync(path.join(publicDir, 'asset_inventory.json'), 'utf8'));
-    expect(inv.version).toBe('7.1.0');
+    expect(inv.version).toBe('7.1.1');
     expect(inv.unusedFilesCount).toBe(0);
     expect(inv.totalFiles).toBe(281);
     expect(inv.totalBytes).toBeGreaterThan(150 * 1024 * 1024);
+  });
+
+  it('v7.1.1: excludes cancelled matches from stats, prevents duplicate match_id submissions, and persists haptic intensity', async () => {
+    const gb = new GameBackend();
+    await gb.signInGuest('StatsGuardV711');
+    const before = { ...gb.getProfile()! };
+
+    // 1. Cancelled match must NEVER increment matches_played, wins, losses, kills, deaths, or coins
+    const cancelledRec = await gb.submitMatchResult({
+      match_id: 'match_cancel_001',
+      cancelled: true,
+      game_mode: 'solo',
+      is_multiplayer: false,
+      ar_mode: 'practice_fallback',
+      duration_seconds: 12,
+      outcome: 'loss',
+      kills: 4,
+      deaths: 2,
+      shots_fired: 20,
+      shots_hit: 10,
+      precision_hits: 1,
+      damage_dealt: 200,
+    });
+    expect(cancelledRec.id).toContain('cancelled_');
+    expect(cancelledRec.coins_earned).toBe(0);
+    expect(gb.getProfile()!.matches_played).toBe(before.matches_played);
+    expect(gb.getProfile()!.wins).toBe(before.wins);
+    expect(gb.getProfile()!.losses).toBe(before.losses);
+    expect(gb.getProfile()!.kills).toBe(before.kills);
+    expect(gb.getProfile()!.deaths).toBe(before.deaths);
+    expect(gb.getProfile()!.coins).toBe(before.coins);
+    expect(gb.getState().matches.length).toBe(0);
+
+    // 2. Completed match with explicit match_id records once; duplicate submission returns existing record without double-counting
+    const first = await gb.submitMatchResult({
+      match_id: 'match_dedup_999',
+      game_mode: 'ffa',
+      is_multiplayer: true,
+      ar_mode: 'practice_fallback',
+      duration_seconds: 125,
+      outcome: 'win',
+      kills: 9,
+      deaths: 2,
+      shots_fired: 30,
+      shots_hit: 21,
+      precision_hits: 3,
+      damage_dealt: 890,
+      opponents: [{ id: 'opp-1', username: 'Zain', kills: 5, deaths: 4, team: 'ffa' }],
+    });
+    const afterFirstWins = gb.getProfile()!.wins;
+    const afterFirstCoins = gb.getProfile()!.coins;
+    const afterFirstMatches = gb.getProfile()!.matches_played;
+
+    const duplicate = await gb.submitMatchResult({
+      match_id: 'match_dedup_999',
+      game_mode: 'ffa',
+      is_multiplayer: true,
+      ar_mode: 'practice_fallback',
+      duration_seconds: 125,
+      outcome: 'win',
+      kills: 9,
+      deaths: 2,
+      shots_fired: 30,
+      shots_hit: 21,
+      precision_hits: 3,
+      damage_dealt: 890,
+    });
+    expect(duplicate.id).toBe(first.id);
+    expect(gb.getProfile()!.wins).toBe(afterFirstWins);
+    expect(gb.getProfile()!.coins).toBe(afterFirstCoins);
+    expect(gb.getProfile()!.matches_played).toBe(afterFirstMatches);
+    expect(gb.getState().matches.length).toBe(1);
+
+    // 3. Haptic intensity setting persists cleanly across low/medium/strong
+    expect(gb.getSettings().hapticsIntensity).toBe('medium');
+    expect(gb.updateSettings({ hapticsEnabled: true, hapticsIntensity: 'strong' }).hapticsIntensity).toBe('strong');
+    expect(gb.updateSettings({ hapticsIntensity: 'low' }).hapticsIntensity).toBe('low');
   });
 });
 
