@@ -169,4 +169,9 @@ class AndroidBridge(
     fun recenterAr() {
         activity.recenterNativeAr()
     }
+
+    @JavascriptInterface
+    fun getMaxRefreshRateHz(): Int {
+        return activity.getMaxRefreshRateHz()
+    }
 }

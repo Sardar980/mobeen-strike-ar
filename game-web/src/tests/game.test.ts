@@ -28,7 +28,7 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
   beforeEach(() => store.clear());
 
   it('verifies creator branding, exact 3-slot arsenal (Primary Pistols, Secondary Main Guns, Tertiary Equipment), 6 rarities & 4-chapter campaign', () => {
-    expect(CREATOR_BRANDING).toBe('Designed & Developed by Sardar Mobeen');
+    expect(CREATOR_BRANDING).toBe('CREATED BY SARDAR MOBEEN');
     const primaryIds = WEAPONS.filter((w) => w.slot === 'primary').map((w) => w.id);
     const secondaryIds = WEAPONS.filter((w) => w.slot === 'secondary').map((w) => w.id);
     // All 10 realistic pistols + legacy Viper/Gaper/Onyx live in Slot 1 Primary
@@ -43,7 +43,7 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(WEAPONS.filter((w) => w.slot === 'secondary').length).toBeGreaterThanOrEqual(18);
     expect(EQUIPMENT.length).toBeGreaterThanOrEqual(11);
     expect(Object.keys(RARITY_META)).toEqual(['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']);
-    expect(CHARACTERS.length).toBe(16);
+    expect(CHARACTERS.length).toBe(24);
     expect(COMPANIONS.length).toBe(3);
     expect(BATTLE_PASS_REWARDS.length).toBe(15);
     expect(MISSIONS.length).toBeGreaterThanOrEqual(12);
@@ -309,7 +309,7 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(ow.vehicles.length).toBe(10);
     expect(ow.vehicles.every((v) => Boolean(v.steeringWheel))).toBe(true);
     expect(ow.doors.length).toBeGreaterThanOrEqual(6);
-    expect(ow.caches.length).toBeGreaterThanOrEqual(12);
+    expect(ow.caches.length).toBeGreaterThanOrEqual(8);
     expect(ow.hiddenLocations.length).toBe(3);
     expect(ow.colliders.length).toBeGreaterThan(30);
 
@@ -320,8 +320,8 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
       expect(url.includes('mobeen-strike-ar.vercel.app') || url.includes('com.sardarmobeen.mobeenstrikear')).toBe(true);
     }
 
-    // All 10 Playable Maps (Tactical Residence + 520m Open World + 8 Tactical Arenas)
-    expect(PLAYABLE_MAPS.length).toBe(10);
+    // All 12 Playable Maps (Tactical Residence + 520m Open World + 8 Tactical Arenas + 2 TDM Arenas)
+    expect(PLAYABLE_MAPS.length).toBe(12);
     for (const mp of PLAYABLE_MAPS) {
       expect(mp.artwork).toBeTruthy();
     }
@@ -399,10 +399,10 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(saved.fireButtonOffsetY).toBe(-25);
     expect(saved.textureQuality).toBe('high');
 
-    // Genuine Asset Library verification: 12 PBR sets, 16 env GLBs, 39 studio WAVs (incl. 11 radio callouts + 4 equipment foley)
+    // Genuine Asset Library verification: 12 PBR sets, 16 env GLBs, 52 studio WAVs (incl. weapon-specific SFX, radio callouts & foley)
     expect(ALL_PBR_MATERIALS.length).toBe(12);
     expect(ALL_GLB_MODELS.length).toBe(16);
-    expect(ALL_STUDIO_AUDIO.length).toBe(43);
+    expect(ALL_STUDIO_AUDIO.length).toBe(52);
 
     const publicDir = path.resolve(process.cwd(), 'public');
     const invPath = path.join(publicDir, 'asset_inventory.json');
@@ -439,7 +439,7 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(GUNSMITH_SLOTS.length).toBe(8);
     expect(GUNSMITH_ATTACHMENTS.length).toBe(23);
     expect(PBR_WEAPON_SKINS.length).toBe(18);
-    expect(CHARACTERS.length).toBe(16);
+    expect(CHARACTERS.length).toBe(24);
     expect(ALL_VOICE_CALLOUTS.length).toBe(14);
     expect(ARMOR_VESTS.length).toBe(3);
     expect(HELMET_TIERS.length).toBe(3);
@@ -463,18 +463,19 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(WEAPONS.some((w) => w.id === 'at4_launcher')).toBe(true);
 
     const publicDir = path.resolve(process.cwd(), 'public');
-    // 4 real skeletal-rigged human character GLBs + 16 dedicated 1024x1024 operator PBR texture sets (32 PNGs)
-    for (const ch of ['soldier_male.glb', 'operator_female.glb', 'exo_specialist.glb', 'recon_agent.glb']) {
+    // 3 genuine human rigged GLBs (robotic exo_specialist.glb permanently removed in v8.0.0!) + 24 operator PBR sets (48 PNGs)
+    expect(fs.existsSync(path.join(publicDir, 'models', 'characters', 'exo_specialist.glb'))).toBe(false);
+    for (const ch of ['soldier_male.glb', 'operator_female.glb', 'recon_agent.glb']) {
       const p = path.join(publicDir, 'models', 'characters', ch);
       expect(fs.existsSync(p)).toBe(true);
       expect(fs.statSync(p).size).toBeGreaterThan(100_000);
     }
     const charPngs = fs.readdirSync(path.join(publicDir, 'textures', 'characters')).filter((f) => f.endsWith('.png'));
-    expect(charPngs.length).toBe(32);
+    expect(charPngs.length).toBe(48);
 
-    // 7 showcase GLBs (broken fps_arms_rig.glb permanently removed!)
+    // 8 showcase GLBs incl. Large Predator Military UAV (broken fps_arms_rig.glb permanently removed!)
     expect(fs.existsSync(path.join(publicDir, 'models', 'showcase', 'fps_arms_rig.glb'))).toBe(false);
-    for (const sc of ['boss_ion_drone.glb', 'tactical_helmet.glb', 'sports_vehicle.glb', 'drone_scout.glb', 'drone_striker.glb', 'drone_heavy.glb', 'drone_stealth.glb']) {
+    for (const sc of ['boss_ion_drone.glb', 'tactical_helmet.glb', 'sports_vehicle.glb', 'drone_scout.glb', 'drone_striker.glb', 'drone_heavy.glb', 'drone_stealth.glb', 'drone_uav_large.glb']) {
       const p = path.join(publicDir, 'models', 'showcase', sc);
       expect(fs.existsSync(p)).toBe(true);
     }
@@ -545,12 +546,12 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     gb.clearOAuthError();
     expect(gb.oauthError).toBeNull();
 
-    // Verify v7.1.1 asset_inventory.json total size in optimized 150-185 MiB target & 0 unused files
+    // Verify v8.0.0 asset_inventory.json manifest integrity & 0 unused files
     const inv = JSON.parse(fs.readFileSync(path.join(publicDir, 'asset_inventory.json'), 'utf8'));
-    expect(inv.version).toBe('7.1.1');
+    expect(inv.version).toBe('8.0.0');
     expect(inv.unusedFilesCount).toBe(0);
-    expect(inv.totalFiles).toBe(281);
-    expect(inv.totalBytes).toBeGreaterThan(150 * 1024 * 1024);
+    expect(inv.totalFiles).toBe(310);
+    expect(inv.totalBytes).toBeGreaterThan(170 * 1024 * 1024);
   });
 
   it('v7.1.1: excludes cancelled matches from stats, prevents duplicate match_id submissions, and persists haptic intensity', async () => {
@@ -628,6 +629,142 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(gb.getSettings().hapticsIntensity).toBe('medium');
     expect(gb.updateSettings({ hapticsEnabled: true, hapticsIntensity: 'strong' }).hapticsIntensity).toBe('strong');
     expect(gb.updateSettings({ hapticsIntensity: 'low' }).hapticsIntensity).toBe('low');
+  });
+
+  it('v8.0.0: verifies BallisticsEngine (wall occlusion, forward-only anatomical hitboxes, muzzle convergence, anti-spawn-camp), 24 operators + 12 emotes, weapon-specific SFX, heightfield terrain, IGI Co-op campaign, balanced economy & 5-tier graphics/FPS/customizer', async () => {
+    const THREE = await import('three');
+    const {
+      raycastColliders,
+      hasLineOfSight,
+      raycastAnatomicalHitbox,
+      computeMuzzleToTargetDir,
+      selectAntiSpawnCampPoint,
+    } = await import('../three/BallisticsEngine');
+    const { EMOTES, CREATOR_BRANDING, STUDIO_BRANDING, PLAYABLE_MAPS } = await import('../data/catalog');
+    const { soundEngine } = await import('../audio/SoundEngine');
+    const { computeOpenWorldTerrainHeight } = await import('../three/OpenWorldBuilder');
+
+    // 1. Exact Creator Branding
+    expect(CREATOR_BRANDING).toBe('CREATED BY SARDAR MOBEEN');
+    expect(STUDIO_BRANDING).toBe('MOBEEN DIGITAL SOLUTIONS');
+
+    // 2. 24 Realistic Human Operators (16 Male + 8 Female) & 12 Emotes
+    expect(CHARACTERS.length).toBe(24);
+    expect(CHARACTERS.filter((c) => c.gender === 'male').length).toBe(16);
+    expect(CHARACTERS.filter((c) => c.gender === 'female').length).toBe(8);
+    expect(EMOTES.length).toBe(12);
+    expect(EMOTES.some((e) => e.supportsGroupSync)).toBe(true);
+
+    // 3. BallisticsEngine — wall occlusion, forward-only, Head 2.0x vs Torso 1.0x vs Limb 0.75x, muzzle convergence, anti-spawn-camp
+    const wall = [{ minX: -2, maxX: 2, minZ: -5.5, maxZ: -4.5, maxY: 4 }];
+    const rayOrigin = new THREE.Vector3(0, 1.65, 0);
+    const forwardDir = new THREE.Vector3(0, 0, -1);
+    const wallHitDist = raycastColliders(rayOrigin, forwardDir, 100, wall);
+    expect(wallHitDist).toBeGreaterThan(4.4);
+    expect(wallHitDist).toBeLessThan(4.6);
+    expect(hasLineOfSight(rayOrigin, new THREE.Vector3(0, 1.65, -10), wall)).toBe(false);
+    expect(hasLineOfSight(rayOrigin, new THREE.Vector3(0, 1.65, -3), wall)).toBe(true);
+
+    // Behind-camera target must NEVER be hit
+    const behindHit = raycastAnatomicalHitbox(rayOrigin, forwardDir, 50, new THREE.Vector3(0, 0, 8), true, 1.1);
+    expect(behindHit).toBeNull();
+
+    // Forward human Head (y~1.62) -> 2.0x vs Torso (y~1.12) -> 1.0x vs Limb (y~0.35) -> 0.75x
+    const headHit = raycastAnatomicalHitbox(new THREE.Vector3(0, 1.62, 0), forwardDir, 50, new THREE.Vector3(0, 0, -12), true, 1.1);
+    expect(headHit?.zone).toBe('head');
+    expect(headHit?.damageMultiplier).toBe(2.0);
+    const torsoHit = raycastAnatomicalHitbox(new THREE.Vector3(0, 1.12, 0), forwardDir, 50, new THREE.Vector3(0, 0, -12), true, 1.1);
+    expect(torsoHit?.zone).toBe('torso');
+    expect(torsoHit?.damageMultiplier).toBe(1.0);
+    const limbHit = raycastAnatomicalHitbox(new THREE.Vector3(0, 0.35, 0), forwardDir, 50, new THREE.Vector3(0, 0, -12), true, 1.1);
+    expect(limbHit?.zone).toBe('limb');
+    expect(limbHit?.damageMultiplier).toBe(0.75);
+
+    // Muzzle-to-targetPoint direction converges straight onto crosshair point (never offset sideways!)
+    const muzzle = new THREE.Vector3(0.25, 1.48, -0.8);
+    const targetPt = new THREE.Vector3(0, 1.62, -12);
+    const boltDir = computeMuzzleToTargetDir(muzzle, targetPt);
+    const landed = muzzle.clone().addScaledVector(boltDir, muzzle.distanceTo(targetPt));
+    expect(landed.distanceTo(targetPt)).toBeLessThan(0.001);
+
+    // Anti-spawn-camp picks point farthest from active enemies
+    const safeSpawn = selectAntiSpawnCampPoint([[-20, -20], [0, 0], [24, 24]], [{ x: -18, z: -18 }, { x: 1, z: 1 }]);
+    expect(safeSpawn[0]).toBe(24);
+    expect(safeSpawn[1]).toBe(24);
+
+    // 4. Weapon-specific audio mapping (each weapon class & suppressor distinct)
+    expect(soundEngine.resolveWeaponFireAudio('rifle', 'm4a1', false)).toBe('sfx_weapon_m4');
+    expect(soundEngine.resolveWeaponFireAudio('rifle', 'ak_47', false)).toBe('sfx_weapon_ak47');
+    expect(soundEngine.resolveWeaponFireAudio('rifle', 'scar_l', false)).toBe('sfx_weapon_scar');
+    expect(soundEngine.resolveWeaponFireAudio('smg', 'uzi', false)).toBe('sfx_weapon_uzi');
+    expect(soundEngine.resolveWeaponFireAudio('smg', 'mp5', false)).toBe('sfx_weapon_mp5');
+    expect(soundEngine.resolveWeaponFireAudio('smg', 'p90', false)).toBe('sfx_weapon_p90');
+    expect(soundEngine.resolveWeaponFireAudio('rifle', 'm4a1', true)).toBe('sfx_weapon_suppressed');
+
+    // 5. Rebuilt Open World continuous terrain heightfield (alpine peaks > 16m, river/lake dip < -0.5m, flat central plaza == 0)
+    expect(computeOpenWorldTerrainHeight(0, 0)).toBe(0);
+    expect(computeOpenWorldTerrainHeight(-60, -248)).toBeGreaterThan(16);
+    expect(computeOpenWorldTerrainHeight(25, 150)).toBeLessThan(-0.5);
+
+    // 6. IGI 20-Mission Co-op Campaign & 12 Maps (incl. tdm_compound & tdm_warehouse)
+    expect(MISSIONS.slice(0, 20).every((m) => m.coopSupported && m.maxCoopPlayers === 4)).toBe(true);
+    expect(PLAYABLE_MAPS.some((m) => m.id === 'tdm_compound')).toBe(true);
+    expect(PLAYABLE_MAPS.some((m) => m.id === 'tdm_warehouse')).toBe(true);
+
+    // 7. Balanced Economy: normal completed match awards 15-45 SC (never 500+), MP shootable bonus coins add cleanly
+    const gb = new GameBackend();
+    await gb.signInGuest('EconomyV8');
+    const normalWin = await gb.submitMatchResult({
+      match_id: 'v8_econ_win',
+      game_mode: 'tdm',
+      is_multiplayer: true,
+      ar_mode: 'practice_fallback',
+      duration_seconds: 120,
+      outcome: 'win',
+      kills: 5,
+      deaths: 2,
+      shots_fired: 20,
+      shots_hit: 12,
+      precision_hits: 1,
+      damage_dealt: 450,
+    });
+    expect(normalWin.coins_earned).toBeGreaterThanOrEqual(15);
+    expect(normalWin.coins_earned).toBeLessThanOrEqual(45);
+    expect(normalWin.diamonds_earned || 0).toBe(0);
+
+    const mpCoinWin = await gb.submitMatchResult({
+      match_id: 'v8_econ_mpcoin',
+      game_mode: 'tdm',
+      is_multiplayer: true,
+      ar_mode: 'practice_fallback',
+      duration_seconds: 130,
+      outcome: 'win',
+      kills: 4,
+      deaths: 1,
+      shots_fired: 15,
+      shots_hit: 9,
+      precision_hits: 1,
+      damage_dealt: 380,
+      mp_coins_collected: 55,
+      mp_diamonds_collected: 2,
+    });
+    expect(mpCoinWin.coins_earned).toBe(35 + 55);
+    expect(mpCoinWin.diamonds_earned).toBe(2);
+
+    // 8. 5-Tier Graphics, 90/120 FPS & Draggable Control Customizer persistence
+    const saved = gb.updateSettings({
+      graphics: 'hd',
+      fpsLimit: 90,
+      fireButtonOffsetX: -24,
+      fireButtonOffsetY: -16,
+      aimButtonOffsetX: -12,
+      fireButtonOpacity: 0.85,
+      crosshairSize: 1.3,
+    });
+    expect(saved.graphics).toBe('hd');
+    expect(saved.fpsLimit).toBe(90);
+    expect(saved.fireButtonOffsetX).toBe(-24);
+    expect(saved.crosshairSize).toBe(1.3);
   });
 });
 

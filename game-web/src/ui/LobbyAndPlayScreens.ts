@@ -7,6 +7,7 @@ import { multiplayerSync } from '../backend/MultiplayerSync';
 import {
   ARMOR_SKINS,
   BOSS_DEFINITIONS,
+  EMOTES,
   GAME_NEWS,
   JACKET_SKINS,
   MISSIONS,
@@ -17,7 +18,7 @@ import { nativeBridge } from '../native/NativeBridge';
 import { assetManager } from '../three/AssetManager';
 import type { MatchSummaryPayload3D } from '../three/ThreeAREngine';
 import { ThreeLobbyScene } from '../three/ThreeLobbyScene';
-import type { BotDifficulty, GameModeId, MapId, MatchLaunchConfig, MatchRecord, MissionDefinition, MissionDifficultyTier, RoomCodeLength, TeamId } from '../types/game';
+import type { BotDifficulty, EmoteId, GameModeId, MapId, MatchLaunchConfig, MatchRecord, MissionDefinition, MissionDifficultyTier, RoomCodeLength, TeamId } from '../types/game';
 import {
   bindCommonNav,
   esc,
@@ -37,7 +38,7 @@ export interface AppActions {
 }
 
 // ============================================================================
-// 0. AAA CINEMATIC 3D SOLDIER STARTUP & REAL 8-STAGE ASSET LOADING SCREEN (v7.0)
+// 0. PUBG-STYLE CINEMATIC MILITARY LOADING SCREEN WITH REAL PROGRESS (v8.0.0)
 // ============================================================================
 export function renderSplashScreen(root: HTMLElement, onEnter: () => void): () => void {
   const prof = backend.getProfile();
@@ -47,31 +48,31 @@ export function renderSplashScreen(root: HTMLElement, onEnter: () => void): () =
   const wSkin = backend.getWeaponCustomization(wId).skinId || 'matte_black';
 
   root.innerHTML = `
-    <div class="aaa-splash-root" style="background:linear-gradient(180deg,rgba(4,8,18,0.34) 0%,rgba(4,8,18,0.88) 88%), url('art/v7_startup_soldier_bg.jpg') center/cover no-repeat;overflow:hidden;">
-      <!-- Live 3D Rigged Soldier Holding Weapon Behind Startup UI -->
+    <div class="aaa-splash-root" style="background:linear-gradient(180deg,rgba(6,10,16,0.38) 0%,rgba(6,10,16,0.92) 88%), url('art/v8_loading_command_bg.jpg') center/cover no-repeat;overflow:hidden;">
+      <!-- Live 3D Rigged Human Operator Standing Ready in Tactical Airbase -->
       <canvas id="splash-3d-soldier" style="position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;"></canvas>
-      <!-- Atmospheric Fog & Tactical Vignette -->
-      <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 35%, rgba(250,204,21,0.08) 0%, rgba(4,8,18,0.72) 76%);z-index:2;pointer-events:none;"></div>
+      <!-- Atmospheric Military Dawn Vignette -->
+      <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 35%, rgba(212,166,74,0.08) 0%, rgba(5,9,16,0.74) 78%);z-index:2;pointer-events:none;"></div>
 
-      <div style="position:relative;z-index:3;width:100%;max-width:680px;height:100%;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:18px 16px;">
-        <!-- Top Brand Title Header -->
+      <div style="position:relative;z-index:3;width:100%;max-width:720px;height:100%;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:18px 16px;">
+        <!-- Top Military Emblem & Version -->
         <div style="text-align:center;margin-top:4px;">
-          <div class="aaa-subtitle" style="opacity:0.96;letter-spacing:2.4px;">AAA 3D TACTICAL SHOOTER &bull; ROOM-SCALE AR &bull; v7.1.1</div>
-          <h1 class="aaa-title" style="margin:4px 0 2px;font-size:clamp(26px,4.5vw,42px);text-shadow:0 4px 28px rgba(0,0,0,0.9);">MOBEEN STRIKE AR</h1>
-          <div class="aaa-tagline" style="font-size:12px;">27 Weapons + RPGs &bull; 18 Vibrant Skins &bull; Drone Cam &bull; 16P Human-Only MP</div>
+          <div class="aaa-subtitle" style="opacity:0.96;letter-spacing:2.4px;">MODERN MILITARY FPS &bull; ROOM-SCALE AR &bull; v8.0.0</div>
+          <h1 class="aaa-title" style="margin:4px 0 2px;font-size:clamp(26px,4.6vw,44px);text-shadow:0 4px 28px rgba(0,0,0,0.92);">MOBEEN STRIKE AR</h1>
+          <div class="aaa-tagline" style="font-size:12px;">24 Realistic Operators &bull; IGI 20-Mission Co-op &bull; Realistic Open World &bull; TDM 1v1–4v4</div>
         </div>
 
-        <!-- Center Clear Framing Window for 3D Soldier -->
+        <!-- Center Framing Window -->
         <div style="flex:1;"></div>
 
-        <!-- Bottom Real Multi-Stage Progress Bar & Enter Controls -->
-        <div style="width:100%;max-width:560px;padding:14px 16px;border-radius:14px;border:1px solid rgba(212,166,74,0.42);background:linear-gradient(160deg,rgba(6,11,22,0.86),rgba(4,8,16,0.95));backdrop-filter:blur(8px);box-shadow:0 14px 40px rgba(0,0,0,0.72);">
+        <!-- PUBG-Style Bottom Real-Progress Loading Dock -->
+        <div style="width:100%;max-width:580px;padding:14px 16px;border-radius:14px;border:1px solid rgba(212,166,74,0.48);background:linear-gradient(160deg,rgba(8,12,20,0.9),rgba(5,8,14,0.96));backdrop-filter:blur(8px);box-shadow:0 16px 42px rgba(0,0,0,0.78);">
           <div class="row-between" style="font-size:11px;color:#facc15;font-weight:800;margin-bottom:6px;letter-spacing:0.8px;">
-            <span id="splash-status">INITIALIZING GAME ENGINE...</span>
+            <span id="splash-status">INITIALIZING TACTICAL ENGINE...</span>
             <span id="splash-pct">0%</span>
           </div>
-          <div class="bar-track" style="height:8px;background:rgba(15,23,42,0.92);border:1px solid rgba(212,166,74,0.38);margin-bottom:10px;">
-            <div id="splash-progress" class="bar-fill bar-fill-gold" style="width:2%;transition:width 0.25s ease;"></div>
+          <div class="bar-track" style="height:9px;background:rgba(15,23,42,0.94);border:1px solid rgba(212,166,74,0.42);margin-bottom:10px;">
+            <div id="splash-progress" class="bar-fill bar-fill-gold" style="width:2%;transition:width 0.22s ease;"></div>
           </div>
 
           <div id="splash-retry-box" style="display:none;margin-bottom:8px;padding:6px 10px;border-radius:8px;border:1px solid #f97316;background:rgba(249,115,22,0.12);font-size:11px;color:#fed7aa;">
@@ -81,13 +82,13 @@ export function renderSplashScreen(root: HTMLElement, onEnter: () => void): () =
             </div>
           </div>
 
-          <button id="btn-enter-battlefield" class="btn btn-gold btn-block" style="min-height:46px;font-size:14px;letter-spacing:2.2px;box-shadow:0 0 28px rgba(212,166,74,0.4);">
-            ENTER THE BATTLEFIELD
+          <button id="btn-enter-battlefield" class="btn btn-gold btn-block" style="min-height:46px;font-size:14px;letter-spacing:2.2px;box-shadow:0 0 26px rgba(212,166,74,0.42);">
+            ENTER COMMAND CENTER
           </button>
 
-          <div style="margin-top:8px;display:flex;flex-direction:column;align-items:center;gap:2px;">
-            <div class="aaa-credit-gold" style="font-size:11px;letter-spacing:2px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
-            <div class="aaa-studio-sub" style="font-size:9px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
+          <div style="margin-top:9px;display:flex;flex-direction:column;align-items:center;gap:2px;">
+            <div class="aaa-credit-gold" style="font-size:11px;letter-spacing:2px;">CREATED BY SARDAR MOBEEN</div>
+            <div class="aaa-studio-sub" style="font-size:9px;letter-spacing:1.8px;">MOBEEN DIGITAL SOLUTIONS</div>
           </div>
         </div>
       </div>
@@ -109,7 +110,7 @@ export function renderSplashScreen(root: HTMLElement, onEnter: () => void): () =
         startupMode: true,
       });
     } catch {
-      // WebGL fallback gracefully keeps v7_startup_soldier_bg.jpg
+      // WebGL fallback gracefully keeps v8_loading_command_bg.jpg
     }
   }
 
@@ -144,7 +145,7 @@ export function renderSplashScreen(root: HTMLElement, onEnter: () => void): () =
           retryBox.style.display = 'block';
           warnTxt.textContent = `${res.failed.length} asset(s) used fallback cache (${res.loadedCount} loaded).`;
         }
-        if (stat) stat.textContent = `ALL SYSTEMS ONLINE (${res.loadedCount} CORE ASSETS READY)`;
+        if (stat) stat.textContent = `READY FOR DEPLOYMENT (${res.loadedCount} CORE ASSETS LOADED)`;
       })
       .catch(() => {
         if (disposed) return;
@@ -177,20 +178,20 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
     const rememberChecked = backend.getSettings().rememberMe !== false;
     const oauthErr = backend.oauthError;
     root.innerHTML = `
-      <div class="screen" style="background:linear-gradient(180deg,rgba(6,10,18,0.78),rgba(4,8,16,0.96)), url('art/startup_hero_bg.jpg') center/cover no-repeat;">
+      <div class="screen" style="background:linear-gradient(180deg,rgba(6,10,18,0.74),rgba(4,8,14,0.96)), url('art/v8_loading_command_bg.jpg') center/cover no-repeat;">
         <div class="scroll-body" style="padding-bottom:24px;">
           <div class="aaa-auth-grid">
             <div>
-              <div class="hero-card" style="text-align:center;border-color:rgba(212,166,74,0.45);">
-                <div class="aaa-subtitle" style="font-size:10px;margin-bottom:4px;">AAA TACTICAL FPS &bull; ROOM-SCALE AR &bull; v7.1.1</div>
+              <div class="hero-card" style="text-align:center;border-color:rgba(212,166,74,0.48);">
+                <div class="aaa-subtitle" style="font-size:10px;margin-bottom:4px;">MODERN MILITARY FPS &bull; ROOM-SCALE AR &bull; v8.0.0</div>
                 <h1 class="aaa-title" style="margin:0;font-size:26px;">MOBEEN STRIKE AR</h1>
-                <div class="aaa-tagline" style="margin-top:4px;font-size:11px;">27 CAD Weapons + RPGs. 18 Vibrant Skins. 16 Operators. Solo UAV Drone Cam. Human-Only MP.</div>
+                <div class="aaa-tagline" style="margin-top:4px;font-size:11px;">24 Human Operators &bull; IGI 20-Mission Co-op &bull; Rebuilt Open World &bull; TDM 1v1–4v4</div>
                 <div style="margin-top:8px;">
                   <span class="pill pill-emerald">☁️ Dedicated Mobeen Strike AR Auth</span>
                 </div>
                 <div style="margin-top:8px;">
-                  <div class="aaa-credit-gold" style="font-size:10px;letter-spacing:1.8px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
-                  <div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
+                  <div class="aaa-credit-gold" style="font-size:10px;letter-spacing:1.8px;">CREATED BY SARDAR MOBEEN</div>
+                  <div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">MOBEEN DIGITAL SOLUTIONS</div>
                 </div>
               </div>
 
@@ -218,7 +219,7 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
                       </div>
                       <div class="grid-2">
                         <a href="com.sardarmobeen.mobeenstrikear://room/${esc(cleanCode)}" class="btn btn-emerald btn-sm" style="text-decoration:none;">🎮 Open Mobeen Strike AR</a>
-                        <a href="https://github.com/Sardar980/mobeen-strike-ar/releases/tag/v7.1.1" class="btn btn-ghost btn-sm" style="text-decoration:none;">⬇ Get Android APK (v7.1.1)</a>
+                        <a href="https://github.com/Sardar980/mobeen-strike-ar/releases/tag/v8.0.0" class="btn btn-ghost btn-sm" style="text-decoration:none;">⬇ Get Android APK (v8.0.0)</a>
                       </div>
                     </div>`
                   : ''
@@ -585,31 +586,33 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
               <b style="color:#facc15;font-size:14px;">🎬 OFFICIAL GAME CREDITS &amp; ASSET LIBRARY</b>
               <button id="btn-close-overlay" class="btn btn-sm btn-ghost">✕</button>
             </div>
-            <div style="padding:12px;border-radius:12px;border:1px solid rgba(212,166,74,0.4);background:rgba(6,11,24,0.88);margin-bottom:10px;">
+            <div style="padding:12px;border-radius:12px;border:1px solid rgba(212,166,74,0.42);background:rgba(8,12,20,0.92);margin-bottom:10px;">
               <div class="aaa-title" style="font-size:20px;margin:0;">MOBEEN STRIKE AR</div>
-              <div style="font-size:11px;color:#38bdf8;margin:4px 0;">Version 7.1.1 &bull; Ultimate AAA Production Release</div>
-              <div class="aaa-credit-gold" style="font-size:12px;margin-top:8px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
-              <div class="aaa-studio-sub" style="font-size:10px;margin-top:3px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
+              <div style="font-size:11px;color:#38bdf8;margin:4px 0;">Version 8.0.0 &bull; Final Definitive Master Build</div>
+              <div class="aaa-credit-gold" style="font-size:12px;margin-top:8px;">CREATED BY SARDAR MOBEEN</div>
+              <div class="aaa-studio-sub" style="font-size:10px;margin-top:3px;">MOBEEN DIGITAL SOLUTIONS</div>
             </div>
             <div style="text-align:left;font-size:11px;color:#cbd5e1;line-height:1.65;margin-bottom:10px;">
-              <div><b>3D Characters &amp; Arsenal:</b> 16 Distinct Selectable Operators &bull; 27 CAD-Beveled 3D Weapons (Pistols, Rifles, SMGs, Shotguns, Snipers, LMGs, DMRs, RPGs &amp; Launchers) &bull; 23 Modular 8-Slot Gunsmith Attachments &bull; 18 Vibrant Full-HD PBR Weapon Skins &bull; 10 3D Throwables &bull; 6 Functional Armor/Helmet Models</div>
-              <div><b>Worlds &amp; Modes:</b> Real Home Room-Scale AR + Surface Anchor &bull; Custom 3D Private Rooms &bull; Playable Solo UAV Drone Camera &bull; 10 Playable Maps &bull; 30 Story Missions &bull; 520m Open World &bull; Up to 16P FFA &amp; 2–6 Team Human-Only Rooms (autoBots=false, autoDrones=false)</div>
-              <div><b>Verified Full-HD Asset Bundle (178.4 MiB Raw):</b> 20 AAA Artworks &bull; 46 Multi-Channel 1024&times;1024 PBR Sets &bull; 94 Binary GLTF 2.0 (.glb) 3D Models &bull; 43 Studio WAV Soundtracks, RPG/Equipment Foley &amp; 14 Spoken Voice Alerts/Callouts</div>
+              <div><b>24 Realistic Human Operators &amp; 12 Emotes:</b> 16 Male + 8 Female Distinct Military Operators (beards, headgear, HD PBR uniforms, zero robot placeholders) &bull; 12 Live Blended Lobby &amp; Gameplay Emotes with Squad Sync</div>
+              <div><b>Combat &amp; Arsenal:</b> Accurate Camera-Ray Ballistics (Wall Occlusion + Anatomical Head/Torso/Limb Hitboxes + Muzzle Convergence) &bull; 27 CAD 3D Weapons &bull; Weapon-Specific &amp; Suppressor Audio &bull; 23 Gunsmith Attachments &bull; 18 PBR Skins</div>
+              <div><b>Campaign, Open World &amp; MP:</b> 20 IGI-Style Co-op Military Missions (1–4P + Teammate Revive) &bull; Rebuilt Open World (Heightfield Mountains, Valley River &amp; Bridge, Predator Military UAVs) &bull; TDM 1v1–4v4 (7 Maps, 3s Respawn + Protection) &bull; Shootable MP Bonus Coins</div>
             </div>
             <button id="btn-close-overlay-btm" class="btn btn-gold btn-sm btn-block">Close Credits</button>
           </div>
         </div>`
       : '';
 
+  const lobbyEmotes = EMOTES.slice(0, 6);
+
   root.innerHTML = `
-    <div class="screen" style="position:relative;background:linear-gradient(180deg,rgba(4,8,18,0.22),rgba(4,8,18,0.72)), url('art/operator_hangar_bg.jpg') center/cover no-repeat;">
-      <!-- Fullscreen Transparent Three.js Skeletal-Rigged Human Operator over AAA Hangar Artwork -->
+    <div class="screen" style="position:relative;background:linear-gradient(180deg,rgba(6,10,16,0.28),rgba(6,10,16,0.78)), url('art/v8_lobby_command_bg.jpg') center/cover no-repeat;">
+      <!-- Fullscreen Transparent Three.js Skeletal-Rigged Human Operator over Military Command Hangar -->
       <canvas id="lobby-3d-canvas" style="position:absolute;inset:0;width:100%;height:100%;z-index:1;"></canvas>
       <div id="lobby-news-slot"></div>
 
       <div style="position:relative;z-index:2;display:flex;flex-direction:column;height:100%;pointer-events:none;">
         <!-- Top Military Command HUD Bar -->
-        <div class="top-bar" style="pointer-events:auto;background:rgba(5,10,22,0.82);backdrop-filter:blur(8px);">
+        <div class="top-bar" style="pointer-events:auto;background:rgba(8,12,20,0.86);backdrop-filter:blur(8px);border-bottom:1px solid rgba(212,166,74,0.28);">
           <div class="row" data-nav="profile" style="cursor:pointer;">
             <div style="width:40px;height:40px;border-radius:10px;border:1.5px solid #d4a64a;background:rgba(212,166,74,0.14);display:flex;align-items:center;justify-content:center;font-size:20px;">
               ${getAvatarEmoji(prof.avatar_id)}
@@ -631,27 +634,27 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
           </div>
         </div>
 
-        <!-- XP & AAA Studio Branding Strip -->
-        <div style="padding:5px 12px;pointer-events:auto;background:linear-gradient(180deg,rgba(5,10,22,0.82),transparent);">
+        <!-- XP & Creator Branding Strip -->
+        <div style="padding:5px 12px;pointer-events:auto;background:linear-gradient(180deg,rgba(8,12,20,0.82),transparent);">
           <div class="bar-track" style="height:5px;margin-bottom:3px;"><div class="bar-fill bar-fill-gold" style="width:${xpPct}%"></div></div>
           <div class="row-between" style="font-size:10px;color:#cbd5e1;">
             <span>XP ${prof.xp}/${nextLevelXp} &bull; Pass T${prof.battle_pass_tier}/15</span>
-            <span class="aaa-credit-gold" style="font-size:9px;letter-spacing:1.2px;">MOBEEN STRIKE AR v7.1.1 &bull; DESIGNED BY SARDAR MOBEEN</span>
+            <span class="aaa-credit-gold" style="font-size:9px;letter-spacing:1.2px;">MOBEEN STRIKE AR v8.0.0 &bull; CREATED BY SARDAR MOBEEN &bull; MOBEEN DIGITAL SOLUTIONS</span>
           </div>
         </div>
 
-        <!-- Center Interactive 3D Character Viewport (drag to spin + zoom real rigged human operator!) -->
+        <!-- Center Interactive 3D Character Viewport (drag 360° + zoom + live emotes!) -->
         <div style="flex:1;display:flex;justify-content:space-between;align-items:flex-start;padding:8px 12px;">
-          <!-- Left Quick Action Rail -->
-          <div style="display:flex;flex-direction:column;gap:5px;pointer-events:auto;">
+          <!-- Left Military Command Rail (Uniform Height & Spacing) -->
+          <div style="display:flex;flex-direction:column;gap:5px;pointer-events:auto;width:136px;">
             <button id="btn-open-news" class="btn btn-sm btn-gold" style="justify-content:flex-start;min-height:32px;">
-              📰 News &amp; Events
+              📰 Ops Briefing
             </button>
             <button class="btn btn-sm btn-ghost" data-nav="battlepass" style="justify-content:flex-start;min-height:32px;">
               🎖️ Pass T${prof.battle_pass_tier}
             </button>
             <button class="btn btn-sm btn-ghost" data-nav="standing" style="justify-content:flex-start;min-height:32px;">
-              🏆 Standing
+              🏆 Leaderboard
             </button>
             <button class="btn btn-sm btn-ghost" data-nav="squads" style="justify-content:flex-start;min-height:32px;">
               🛡️ Squads
@@ -660,14 +663,14 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
               👥 Friends (${onlineFriends})
             </button>
             <button class="btn btn-sm btn-ghost" data-nav="compatibility" style="justify-content:flex-start;min-height:32px;">
-              📱 AR Check
+              📱 Device &amp; AR
             </button>
             <button id="btn-open-credits" class="btn btn-sm btn-ghost" style="justify-content:flex-start;min-height:32px;">
               🎬 Credits
             </button>
           </div>
 
-          <!-- Right Status, Camera Zoom & Operator Quick-Switch -->
+          <!-- Right Status, 360° Zoom, Quick Human Operators & Live Lobby Emote Bar -->
           <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end;pointer-events:auto;">
             <span class="pill ${prof.is_guest ? 'pill-gold' : 'pill-emerald'}">${prof.is_guest ? '🕶️ Offline Guest' : '☁️ Cloud Linked'}</span>
             <div class="row" style="gap:4px;">
@@ -675,28 +678,53 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
               <button id="btn-lobby-zoom-out" class="aaa-zoom-btn" title="Zoom Out">−</button>
               <span class="pill" style="font-size:10px;">↔ 360° Operator</span>
             </div>
-            <div class="row" style="gap:4px;">
-              <button class="btn btn-sm btn-ghost" data-quick-op="soldier_male" style="min-height:26px;padding:2px 7px;font-size:10px;">Soldier</button>
-              <button class="btn btn-sm btn-ghost" data-quick-op="operator_female" style="min-height:26px;padding:2px 7px;font-size:10px;">Valkyrie</button>
-              <button class="btn btn-sm btn-ghost" data-quick-op="exo_specialist" style="min-height:26px;padding:2px 7px;font-size:10px;">Exo</button>
-              <button class="btn btn-sm btn-ghost" data-quick-op="recon_agent" style="min-height:26px;padding:2px 7px;font-size:10px;">Recon</button>
+            <div class="row wrap" style="gap:4px;justify-content:flex-end;max-width:210px;">
+              <button class="btn btn-sm btn-ghost" data-quick-char="vanguard_ops" style="min-height:26px;padding:2px 7px;font-size:10px;">Col. Tariq</button>
+              <button class="btn btn-sm btn-ghost" data-quick-char="valkyrie_prime" style="min-height:26px;padding:2px 7px;font-size:10px;">Capt. Elena</button>
+              <button class="btn btn-sm btn-ghost" data-quick-char="captain_farooq" style="min-height:26px;padding:2px 7px;font-size:10px;">Capt. Farooq</button>
+              <button class="btn btn-sm btn-ghost" data-quick-char="capt_amara" style="min-height:26px;padding:2px 7px;font-size:10px;">Capt. Amara</button>
+            </div>
+            <div style="background:rgba(8,12,20,0.78);border:1px solid rgba(212,166,74,0.34);border-radius:10px;padding:5px 7px;max-width:210px;">
+              <div style="font-size:9px;color:#facc15;font-weight:800;margin-bottom:4px;text-align:right;letter-spacing:0.8px;">OPERATOR EMOTES (12)</div>
+              <div class="row wrap" style="gap:4px;justify-content:flex-end;">
+                ${lobbyEmotes
+                  .map((em) => {
+                    const shortMap: Record<string, string> = {
+                      salute: 'Salute',
+                      wave: 'Wave',
+                      celebrate: 'Celebrate',
+                      laugh: 'Laugh',
+                      tactical_point: 'Point',
+                      sit_rest: 'Rest',
+                      victory_dance: 'Victory',
+                      squad_rally: 'Rally',
+                      weapon_check: 'Inspect',
+                      thumbs_up: 'All Clear',
+                      battle_cry: 'Charge',
+                      group_salute: 'Squad',
+                    };
+                    const shortLbl = shortMap[em.id] || em.name;
+                    return `<button class="btn btn-sm btn-ghost" data-lobby-emote="${em.id}" style="min-height:26px;padding:2px 6px;font-size:10px;" title="${esc(em.name)}">${em.icon} ${esc(shortLbl)}</button>`;
+                  })
+                  .join('')}
+              </div>
             </div>
             ${dailyReady ? `<button id="btn-lobby-daily" class="btn btn-primary btn-sm">🎁 Daily Bonus</button>` : ''}
           </div>
         </div>
 
-        <!-- Bottom Action Dock above Nav -->
+        <!-- Bottom Military Command Action Dock above Nav -->
         <div style="padding:0 12px 66px;pointer-events:auto;">
           <div class="row" style="gap:8px;margin-bottom:6px;">
-            <button id="btn-instant-solo-fps" class="btn btn-gold" style="flex:1.1;min-height:44px;font-size:12px;">🏠 SOLO 3D HOUSE</button>
-            <button id="btn-instant-solo" class="btn btn-emerald" style="flex:1.0;min-height:44px;font-size:12px;">📷 REAL HOME AR</button>
-            <button class="btn btn-primary" data-nav="play" style="flex:1.2;min-height:44px;font-size:13px;">⚔️ PLAY &amp; 12P ROOMS</button>
+            <button id="btn-instant-openworld" class="btn btn-gold" style="flex:1.05;min-height:44px;font-size:12px;">🌍 OPEN WORLD</button>
+            <button id="btn-instant-tdm" class="btn btn-emerald" style="flex:1.05;min-height:44px;font-size:12px;">⚔️ TDM 1v1–4v4</button>
+            <button class="btn btn-primary" data-nav="play" style="flex:1.25;min-height:44px;font-size:13px;">🎖️ IGI CO-OP &amp; PLAY</button>
           </div>
           <div class="grid-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
-            <button class="btn btn-sm btn-ghost" data-nav="army">🔫 Armory (24)</button>
-            <button class="btn btn-sm btn-ghost" data-nav="factory">🔧 Gunsmith (8)</button>
-            <button id="btn-instant-openworld" class="btn btn-sm btn-ghost">🌍 520M World</button>
-            <button class="btn btn-sm btn-primary" data-nav="store">🛒 Store</button>
+            <button class="btn btn-sm btn-ghost" data-nav="army">🪖 24 Operators</button>
+            <button class="btn btn-sm btn-ghost" data-nav="factory">🔧 Gunsmith</button>
+            <button id="btn-instant-solo" class="btn btn-sm btn-ghost">📷 Home AR</button>
+            <button class="btn btn-sm btn-gold" data-nav="store" style="color:#0b1220;font-weight:900;">🛒 Store</button>
           </div>
         </div>
       </div>
@@ -739,7 +767,7 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
       armorColor: armorSkin.color,
       weaponId: activeWeapon,
       skinId: activeSkinId,
-      graphics: settings.graphics === 'ultra' ? 'high' : settings.graphics,
+      graphics: settings.graphics,
       outfit: {
         gender: prof.operator_gender || 'male',
         skinTone: prof.skin_tone || 'tan',
@@ -755,20 +783,22 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
 
   root.querySelector('#btn-lobby-zoom-in')?.addEventListener('click', () => scene?.setZoomDelta(-0.45));
   root.querySelector('#btn-lobby-zoom-out')?.addEventListener('click', () => scene?.setZoomDelta(0.45));
-  root.querySelectorAll<HTMLElement>('[data-quick-op]').forEach((b) =>
+  root.querySelectorAll<HTMLElement>('[data-quick-char]').forEach((b) =>
     b.addEventListener('click', async () => {
-      const modelId = b.getAttribute('data-quick-op') as 'soldier_male' | 'operator_female' | 'exo_specialist' | 'recon_agent';
-      const gender = modelId === 'operator_female' ? 'female' : 'male';
-      const charMap: Record<typeof modelId, typeof prof.character_id> = {
-        soldier_male: 'vanguard_ops',
-        operator_female: 'valkyrie_prime',
-        exo_specialist: 'aegis_titan',
-        recon_agent: 'ghost_recon',
-      };
-      const cid = charMap[modelId];
+      const cid = b.getAttribute('data-quick-char') as typeof prof.character_id;
+      const gender = cid === 'valkyrie_prime' || cid === 'capt_amara' ? 'female' : 'male';
       scene?.setCharacter(cid, activeWeapon, activeSkinId, gender);
       await backend.updateProfile({ operator_gender: gender, character_id: cid });
-      showToast(`Operator switched: ${b.textContent}`);
+      showToast(`Operator deployed: ${b.textContent}`);
+    })
+  );
+  root.querySelectorAll<HTMLElement>('[data-lobby-emote]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const emId = b.getAttribute('data-lobby-emote') as EmoteId;
+      const em = EMOTES.find((x) => x.id === emId);
+      scene?.playEmote(emId);
+      soundEngine.playUiClick();
+      if (em) showToast(`${em.icon} ${em.name}`);
     })
   );
 
@@ -776,8 +806,8 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
     actions.launchMatch({ mode: 'open_world', mapId: 'open_world', title: 'OPEN WORLD FRONTIER (520M)', forceNonAr: true });
   });
 
-  root.querySelector('#btn-instant-solo-fps')?.addEventListener('click', () => {
-    actions.launchMatch({ mode: 'solo', mapId: 'tactical_residence', title: 'SOLO 3D — TACTICAL RESIDENCE', forceNonAr: true });
+  root.querySelector('#btn-instant-tdm')?.addEventListener('click', () => {
+    actions.launchMatch({ mode: 'tdm', mapId: 'tdm_compound', title: 'TDM • MILITARY TRAINING COMPOUND', forceNonAr: true });
   });
 
   root.querySelector('#btn-instant-solo')?.addEventListener('click', () => {
@@ -1225,9 +1255,10 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
               <span>Rewards: <b>+${Math.round(m.xpReward * mult)} XP</b> &bull; <b>+${Math.round(m.coinReward * mult)} SC</b>${m.diamondReward ? ` &bull; <b>+${m.diamondReward} 💎</b>` : ''}</span>
               <span>Time: ${Math.round(m.timeLimitSec / 60)}m</span>
             </div>
-            <div class="row" style="gap:8px;">
-              <button id="btn-brief-cancel" class="btn btn-ghost btn-sm" style="flex:0.6;">Back</button>
-              <button id="btn-brief-deploy" class="btn btn-gold" style="flex:1.4;">🚀 DEPLOY MISSION</button>
+            <div class="row wrap" style="gap:8px;">
+              <button id="btn-brief-cancel" class="btn btn-ghost btn-sm" style="flex:0.5;">Back</button>
+              <button id="btn-brief-coop" class="btn btn-emerald btn-sm" style="flex:1;">🤝 2–4P CO-OP ROOM</button>
+              <button id="btn-brief-deploy" class="btn btn-gold" style="flex:1.1;">🚀 DEPLOY SOLO</button>
             </div>
           </div>
         </div>
@@ -1242,6 +1273,35 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
         briefingMission = null;
         drawBriefingOverlay();
       });
+      slot.querySelector('#btn-brief-coop')?.addEventListener('click', async () => {
+        const launch = briefingMission;
+        if (!launch) return;
+        const res = await multiplayerSync.createRoom({
+          roomName: `IGI Co-op: ${launch.title.slice(0, 22)}`,
+          gameMode: 'coop_missions',
+          maxPlayers: launch.maxCoopPlayers || 4,
+          isPrivate: true,
+          transport: 'supabase_realtime',
+          mapId: launch.mapId || selectedMap,
+          requireHostApproval: true,
+          botsEnabled: false,
+          allowSpectators: false,
+          customRules: {
+            scoreLimit: launch.targetKills || 15,
+            timeLimitSec: launch.timeLimitSec || 240,
+            friendlyFire: false,
+            abilitiesEnabled: true,
+            mapId: launch.mapId || selectedMap,
+          },
+        });
+        if (res.ok) {
+          briefingMission = null;
+          showToast(`Co-op Room ${res.room?.room_code} created! Share code/WhatsApp link for up to 4 players.`);
+          draw();
+        } else {
+          showToast(res.error || 'Could not create Co-op Room');
+        }
+      });
       slot.querySelector('#btn-brief-deploy')?.addEventListener('click', () => {
         const launch = briefingMission;
         if (!launch) return;
@@ -1254,21 +1314,22 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
           missionDifficulty: selectedMissionDiff,
           bossId: launch.bossId,
           mapId: launch.mapId || selectedMap,
+          forceNonAr: true,
           botDifficulty: selectedMissionDiff === 'recruit' ? 'easy' : selectedMissionDiff === 'elite' ? 'hard' : 'normal',
         });
       });
     };
 
     root.innerHTML = `
-      <div class="screen" style="background:linear-gradient(180deg,rgba(6,10,20,0.82),rgba(4,8,16,0.96)), url('art/mode_select_bg.jpg') center/cover no-repeat;">
-        ${renderTopBar('Play & Free Private Rooms')}
+      <div class="screen" style="background:linear-gradient(180deg,rgba(6,10,20,0.82),rgba(4,8,16,0.96)), url('art/v8_campaign_igi_bg.jpg') center/cover no-repeat;">
+        ${renderTopBar('Play • TDM • IGI Co-op • Private Rooms')}
         <div id="mission-briefing-slot"></div>
         <div class="scroll-body">
           <div class="tabs">
-            <button class="tab ${tab === 'solo' ? 'active' : ''}" data-pt="solo">SOLO &amp; OPS</button>
+            <button class="tab ${tab === 'solo' ? 'active' : ''}" data-pt="solo">SOLO &amp; OPEN WORLD</button>
             <button class="tab ${tab === 'ffa' ? 'active' : ''}" data-pt="ffa">FREE ROOMS / FFA</button>
-            <button class="tab ${tab === 'teams' ? 'active' : ''}" data-pt="teams">TEAMS (2–6 TEAMS)</button>
-            <button class="tab ${tab === 'missions' ? 'active' : ''}" data-pt="missions">30 MISSIONS</button>
+            <button class="tab ${tab === 'teams' ? 'active' : ''}" data-pt="teams">TDM (1v1–4v4)</button>
+            <button class="tab ${tab === 'missions' ? 'active' : ''}" data-pt="missions">IGI CO-OP (20+10)</button>
           </div>
 
           ${

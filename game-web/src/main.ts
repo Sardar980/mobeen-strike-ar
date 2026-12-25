@@ -88,6 +88,8 @@ const actions: AppActions = {
         mission_stars: summary.mission_stars,
         waves_cleared: summary.waves_cleared,
         boss_defeated: summary.boss_defeated,
+        mp_coins_collected: summary.mp_coins_collected,
+        mp_diamonds_collected: summary.mp_diamonds_collected,
         opponents: summary.opponents,
       });
       currentScreen = 'results';

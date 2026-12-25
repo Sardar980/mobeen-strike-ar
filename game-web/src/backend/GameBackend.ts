@@ -76,8 +76,8 @@ export interface LocalGameState {
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
-  graphics: 'medium',
-  fpsLimit: 60,
+  graphics: 'auto',
+  fpsLimit: 'auto',
   textureQuality: 'medium',
   shadowQuality: 'low',
   effectsQuality: 'medium',
@@ -97,7 +97,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   hapticsIntensity: 'medium',
   crosshairStyle: 'tactical_cross',
   crosshairColor: '#00f0ff',
-  crosshairSize: 1.0,
+  crosshairSize: 1.15,
   cameraSensitivity: 1.0,
   aimSensitivity: 1.0,
   adsSensitivity: 0.72,
@@ -108,8 +108,15 @@ export const DEFAULT_SETTINGS: GameSettings = {
   hudLayout: 'standard',
   controlPreset: 'two_finger',
   savedHudPresetName: 'Default Tactical',
+  fireButtonOffsetX: 0,
   fireButtonOffsetY: 0,
+  fireButtonOpacity: 0.94,
+  aimButtonOffsetX: 0,
   adsButtonOffsetY: 0,
+  aimButtonOpacity: 0.94,
+  joystickOffsetX: 0,
+  joystickOffsetY: 0,
+  reloadButtonOffsetY: 0,
   buttonSize: 1.0,
   leftHanded: false,
   autoRotation: true,
@@ -121,6 +128,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   showCoverOverlay: true,
   minimapNorthUp: false,
   safePlayAcknowledged: false,
+  displayRefreshRateHz: 60,
+  equippedEmotes: ['salute', 'wave', 'tactical_point', 'celebrate', 'weapon_check', 'group_salute'],
 };
 
 function randomCode(prefix: string, len: number): string {
@@ -1403,13 +1412,15 @@ export class GameBackend {
     mission_stars?: number;
     waves_cleared?: number;
     boss_defeated?: boolean;
+    mp_coins_collected?: number;
+    mp_diamonds_collected?: number;
     opponents?: Array<{ id: string; username: string; kills: number; deaths: number; team: string }>;
   }): Promise<MatchRecord> {
     const p = this.state.profile;
     const accuracy = payload.shots_fired > 0 ? Number(((payload.shots_hit / payload.shots_fired) * 100).toFixed(1)) : 0;
     const nonce = payload.match_id?.trim() || `msar_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
-    // v7.1.1 Rule: Never count cancelled/aborted matches as wins, losses, or kills!
+    // v7.1.1/v8.0.0 Rule: Never count cancelled/aborted matches as wins, losses, kills, or MP coin rewards!
     if (payload.cancelled) {
       return {
         id: `cancelled_${nonce}`,
@@ -1428,6 +1439,7 @@ export class GameBackend {
         damage_dealt: 0,
         xp_earned: 0,
         coins_earned: 0,
+        diamonds_earned: 0,
         rank_delta: 0,
         server_validated: false,
         opponents: [],
@@ -1435,29 +1447,44 @@ export class GameBackend {
       };
     }
 
-    // v7.1.1 Rule: Prevent duplicate match-result submissions for the same match_id
+    // Prevent duplicate match-result submissions for the same match_id
     if (payload.match_id) {
       const existing = this.state.matches.find((m) => m.id === payload.match_id);
       if (existing) return existing;
     }
 
     let serverValidated = false;
-    // Authentic completed-match reward tiers: 20 / 30 / 50 / 100 Tactical Points based on performance & completion
-    const perfScore = payload.kills * 12 + payload.precision_hits * 8 + (payload.waves_cleared || 0) * 15 + (payload.boss_defeated ? 60 : 0);
-    const tierPoints =
+    // v8.0.0 Balanced Economy: Normal completed matches award 15-45 Strike Coins (never 500-700!)
+    // Elite Diamonds are rare (0 on ordinary matches; 1-3 on boss/campaign/high-performance milestones)
+    const perfScore = payload.kills * 10 + payload.precision_hits * 6 + (payload.waves_cleared || 0) * 12 + (payload.boss_defeated ? 45 : 0);
+    const baseMatchCoins =
       payload.duration_seconds < 5 && payload.kills === 0
         ? 0
         : payload.boss_defeated || (payload.outcome === 'win' && perfScore >= 85)
-        ? 100
-        : payload.outcome === 'win' || perfScore >= 55
-        ? 50
-        : payload.outcome === 'draw' || perfScore >= 25
-        ? 30
-        : 20;
-    let xpEarned = (payload.outcome === 'win' ? 180 : payload.outcome === 'draw' ? 95 : 55) + payload.kills * 24 + payload.precision_hits * 12 + (payload.waves_cleared || 0) * 40 + (payload.boss_defeated ? 180 : 0);
-    let coinsEarned = tierPoints;
-    const diamondsEarned = tierPoints >= 100 ? 15 : tierPoints >= 50 ? 8 : tierPoints >= 30 ? 4 : tierPoints > 0 ? 2 : 0;
-    const platinumEarned = payload.boss_defeated ? 10 : payload.outcome === 'win' && (payload.is_ranked || payload.is_multiplayer) ? 6 : payload.outcome === 'win' ? 3 : 0;
+        ? 45
+        : payload.outcome === 'win'
+        ? 35
+        : payload.outcome === 'draw' || perfScore >= 30
+        ? 25
+        : 15;
+    const mpBonusCoins = payload.is_multiplayer
+      ? Math.min(250, Math.max(0, Math.round(payload.mp_coins_collected || 0)))
+      : 0;
+    const mpBonusDiamonds = payload.is_multiplayer
+      ? Math.min(4, Math.max(0, Math.round(payload.mp_diamonds_collected || 0)))
+      : 0;
+    const milestoneDiamonds = payload.boss_defeated
+      ? 3
+      : payload.mission_id && payload.outcome === 'win' && (payload.mission_stars || 0) >= 3
+      ? 2
+      : payload.outcome === 'win' && payload.is_ranked && perfScore >= 90
+      ? 1
+      : 0;
+
+    let xpEarned = (payload.outcome === 'win' ? 160 : payload.outcome === 'draw' ? 90 : 50) + payload.kills * 20 + payload.precision_hits * 10 + (payload.waves_cleared || 0) * 35 + (payload.boss_defeated ? 150 : 0);
+    let coinsEarned = baseMatchCoins + mpBonusCoins;
+    const diamondsEarned = milestoneDiamonds + mpBonusDiamonds;
+    const platinumEarned = payload.boss_defeated ? 3 : payload.outcome === 'win' && (payload.is_ranked || payload.is_multiplayer) ? 2 : payload.outcome === 'win' ? 1 : 0;
     let bpXp = Math.round(xpEarned * 0.65);
     let rankDelta = payload.is_ranked || payload.is_multiplayer ? (payload.outcome === 'win' ? 30 : payload.outcome === 'draw' ? 6 : -16) : payload.outcome === 'win' ? 10 : 0;
     let matchId = nonce;

@@ -34,6 +34,7 @@ interface AndroidBridgeGlobal {
   requestLocationPermission?(): void;
   openAppSettings?(): void;
   recenterAr?(): void;
+  getMaxRefreshRateHz?(): number;
 }
 
 declare global {
@@ -64,9 +65,52 @@ export class NativeBridge {
   private webVideoEl: HTMLVideoElement | null = null;
   private webStream: MediaStream | null = null;
   private cameraActive = false;
+  private cachedWebRefreshHz = 60;
 
   get isAndroid(): boolean {
     return typeof window !== 'undefined' && Boolean(window.MobeenNative?.isNativeAndroid?.());
+  }
+
+  getMaxRefreshRateHz(): number {
+    if (this.isAndroid && window.MobeenNative?.getMaxRefreshRateHz) {
+      try {
+        return Math.max(60, Number(window.MobeenNative.getMaxRefreshRateHz()) || 60);
+      } catch {
+        return 60;
+      }
+    }
+    return this.cachedWebRefreshHz;
+  }
+
+  /** Probes actual display refresh rate via requestAnimationFrame intervals when running on Web */
+  probeDisplayRefreshRate(): Promise<number> {
+    if (this.isAndroid) {
+      return Promise.resolve(this.getMaxRefreshRateHz());
+    }
+    if (typeof requestAnimationFrame === 'undefined') {
+      return Promise.resolve(60);
+    }
+    return new Promise((resolve) => {
+      const deltas: number[] = [];
+      let prev = 0;
+      let count = 0;
+      const step = (ts: number) => {
+        if (prev > 0) deltas.push(ts - prev);
+        prev = ts;
+        count += 1;
+        if (count < 14) {
+          requestAnimationFrame(step);
+        } else {
+          deltas.sort((a, b) => a - b);
+          const median = deltas[Math.floor(deltas.length / 2)] || 16.67;
+          const rawHz = Math.round(1000 / Math.max(4, median));
+          const snapped = rawHz >= 112 ? 120 : rawHz >= 82 ? 90 : 60;
+          this.cachedWebRefreshHz = snapped;
+          resolve(snapped);
+        }
+      };
+      requestAnimationFrame(step);
+    });
   }
 
   getAppInfo(): { appName: string; packageName: string; versionName: string; versionCode: number; creator: string } {
@@ -80,9 +124,9 @@ export class NativeBridge {
     return {
       appName: 'Mobeen Strike AR',
       packageName: 'com.sardarmobeen.mobeenstrikear',
-      versionName: '7.1.1',
-      versionCode: 12,
-      creator: 'Designed & Developed by Sardar Mobeen',
+      versionName: '8.0.0',
+      versionCode: 13,
+      creator: 'CREATED BY SARDAR MOBEEN — MOBEEN DIGITAL SOLUTIONS',
     };
   }
 

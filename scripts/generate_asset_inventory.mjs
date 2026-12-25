@@ -23,7 +23,7 @@ const GROUPS = [
   },
   {
     dir: 'models/characters',
-    category: 'Skeletal-Rigged Human 3D Operators (.glb)',
+    category: 'Skeletal-Rigged Human 3D Operators — Zero Robots (.glb)',
     loader: 'AssetManager.ts (GLTFLoader + SkeletonUtils) -> ThreeLobbyScene.ts / OpenWorldBuilder.ts',
     delivery: 'Bundled in APK (Offline Ready)',
     licenseFor: (name) =>
@@ -31,13 +31,11 @@ const GROUPS = [
         ? 'MIT License (mrdoob/three.js Soldier.glb)'
         : name === 'operator_female.glb'
         ? 'MIT License (mrdoob/three.js Michelle.glb)'
-        : name === 'exo_specialist.glb'
-        ? 'MIT License (mrdoob/three.js Xbot.glb)'
         : 'MIT License (mrdoob/three.js readyplayer.me.glb)',
   },
   {
     dir: 'models/showcase',
-    category: 'Showcase 3D Vehicles, Boss Drone, Helmet & Tactical Drones (.glb)',
+    category: 'Showcase 3D Vehicles, Boss Drone, Predator Military UAV, Helmet & Tactical Drones (.glb)',
     loader: 'AssetManager.ts (GLTFLoader) -> ThreeAREngine.ts / ThreeLobbyScene.ts / OpenWorldBuilder.ts',
     delivery: 'Bundled in APK (Offline Ready)',
     licenseFor: (name) =>
@@ -47,70 +45,70 @@ const GROUPS = [
         ? 'CC-BY 4.0 (KhronosGroup/glTF-Sample-Assets DamagedHelmet.glb)'
         : name === 'sports_vehicle.glb'
         ? 'MIT License (mrdoob/three.js ferrari.glb)'
-        : 'Original Procedural CAD-Beveled GLB (Mobeen Digital Studios)',
+        : 'Original Procedural CAD-Beveled GLB (Mobeen Digital Solutions)',
   },
   {
     dir: 'models/weapons',
     category: 'CAD-Beveled 3D Weapon Arsenal (incl. Pistols, Rifles, Snipers & RPGs) — 27 Models (.glb)',
     loader: 'AssetManager.ts (GLTFLoader) -> ThreeWeaponInspector.ts & ThreeAREngine.ts',
     delivery: 'Bundled in APK (Offline Ready)',
-    licenseFor: () => 'Original Procedural CAD-Beveled GLB (Mobeen Digital Studios)',
+    licenseFor: () => 'Original Procedural CAD-Beveled GLB (Mobeen Digital Solutions)',
   },
   {
     dir: 'models/attachments',
     category: '8-Slot Modular 3D Gunsmith Attachments — 23 Models (.glb)',
     loader: 'AssetManager.ts (GLTFLoader) -> ThreeWeaponInspector.ts & ThreeAREngine.ts',
     delivery: 'Bundled in APK (Offline Ready)',
-    licenseFor: () => 'Original Procedural CAD-Beveled GLB (Mobeen Digital Studios)',
+    licenseFor: () => 'Original Procedural CAD-Beveled GLB (Mobeen Digital Solutions)',
   },
   {
     dir: 'models/throwables',
     category: '10 Distinct 3D Throwables & Tactical Devices (.glb)',
     loader: 'AssetManager.ts (loadThrowableGlb) -> ThreeWeaponInspector.ts & ThreeAREngine.ts',
     delivery: 'Bundled in APK (Offline Ready)',
-    licenseFor: () => 'Original Procedural CAD-Beveled GLB (Mobeen Digital Studios)',
+    licenseFor: () => 'Original Procedural CAD-Beveled GLB (Mobeen Digital Solutions)',
   },
   {
     dir: 'models/gear',
     category: '6 Functional 3D Armor Vests & Ballistic Helmets (.glb)',
     loader: 'AssetManager.ts (loadGearGlb) -> ThreeWeaponInspector.ts & ThreeAREngine.ts',
     delivery: 'Bundled in APK (Offline Ready)',
-    licenseFor: () => 'Original Procedural CAD-Beveled GLB (Mobeen Digital Studios)',
+    licenseFor: () => 'Original Procedural CAD-Beveled GLB (Mobeen Digital Solutions)',
   },
   {
     dir: 'models',
     category: 'Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models',
     loader: 'AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts',
     delivery: 'Bundled in APK (Offline Ready)',
-    licenseFor: () => 'Original Procedural GLTF 2.0 Geometry (Mobeen Digital Studios)',
+    licenseFor: () => 'Original Procedural GLTF 2.0 Geometry (Mobeen Digital Solutions)',
   },
   {
     dir: 'textures/pbr',
     category: '1024x1024 Full-HD Environment PBR Textures (12 Material Sets)',
     loader: 'AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts',
     delivery: 'Bundled in APK (Offline Ready)',
-    licenseFor: () => 'Original Procedural HD PBR Texture Maps (Mobeen Digital Studios)',
+    licenseFor: () => 'Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)',
   },
   {
     dir: 'textures/skins',
     category: '1024x1024 Full-HD Vibrant Weapon Skin PBR Textures (18 Skin Sets)',
     loader: 'AssetManager.ts (applyWeaponPbrSkin) -> ThreeWeaponInspector.ts & ThreeAREngine.ts',
     delivery: 'Bundled in APK (Offline Ready)',
-    licenseFor: () => 'Original Procedural HD PBR Weapon Skins (Mobeen Digital Studios)',
+    licenseFor: () => 'Original Procedural HD PBR Weapon Skins (Mobeen Digital Solutions)',
   },
   {
     dir: 'textures/characters',
-    category: '1024x1024 Full-HD Operator Uniform & Armor PBR Sets (16 Characters)',
+    category: '1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)',
     loader: 'AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts',
     delivery: 'Bundled in APK (Offline Ready)',
-    licenseFor: () => 'Original Procedural HD Operator PBR Sets (Mobeen Digital Studios)',
+    licenseFor: () => 'Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)',
   },
   {
     dir: 'audio',
-    category: 'Original Studio WAV Soundtracks, RPG/Equipment Foley & 14 Spoken Voice Callouts/Alerts',
+    category: 'Original Studio WAV Soundtracks, Weapon-Specific Gunfire, Suppressor, Reload & Voice Callouts (52 WAVs)',
     loader: 'SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts',
     delivery: 'Bundled in APK (Offline Ready)',
-    licenseFor: () => 'Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Studios)',
+    licenseFor: () => 'Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions)',
   },
 ];
 
@@ -154,7 +152,7 @@ for (const g of GROUPS) {
 const totalBytes = files.reduce((a, f) => a + f.bytes, 0);
 const manifest = {
   app: 'Mobeen Strike AR',
-  version: '7.1.1',
+  version: '8.0.0',
   generatedAt: new Date().toISOString(),
   totalFiles: files.length,
   totalBytes,
@@ -168,12 +166,12 @@ const manifest = {
 fs.writeFileSync(OUT_JSON, JSON.stringify(manifest, null, 2));
 
 const mdLines = [
-  '# Mobeen Strike AR v7.1.1 — Verified Bundled Asset Inventory',
+  '# Mobeen Strike AR v8.0.0 — Verified Bundled Asset Inventory',
   '',
-  '**Designed & Developed by Sardar Mobeen — A Mobeen Digital Studios Production**',
+  '**CREATED BY SARDAR MOBEEN — MOBEEN DIGITAL SOLUTIONS**',
   '',
   `- **Total Genuine Assets Bundled:** ${manifest.totalFiles} files (**${manifest.totalMiB} MiB** uncompressed)`,
-  '- **Unused / Artificial Padding Files:** **0** (100% of files below are actively loaded by gameplay systems, 16-operator HD PBR textures, 27 CAD weapons incl. RPGs & Launchers, 23 8-slot Gunsmith attachments, 10 throwables, 6 armor/helmet models, 18 vibrant HD PBR skins, 12 environment PBR sets, Studio WAV audio & 14 spoken tactical alerts/callouts)',
+  '- **Unused / Artificial Padding Files:** **0** (100% actively loaded: 24 Realistic Human Operator PBR sets with zero robot models, 27 CAD weapons incl. RPGs, 23 8-slot Gunsmith attachments, 10 throwables, 6 armor/helmet models, Predator Military UAV, 18 HD PBR weapon skins, 12 environment PBR sets, 24 military artworks & 52 weapon-specific/voice WAVs)',
   '- **Optional External Downloadable Asset Pack:** 0 MiB (100% bundled offline-ready inside the signed APK)',
   '',
   '## Category Breakdown',
@@ -197,4 +195,4 @@ const mdLines = [
 
 fs.mkdirSync(path.dirname(OUT_MD), { recursive: true });
 fs.writeFileSync(OUT_MD, mdLines.join('\n'));
-console.log(`Generated v7.1.1 asset inventory: ${manifest.totalFiles} files, ${manifest.totalMiB} MiB -> ${OUT_JSON} & ${OUT_MD}`);
+console.log(`Generated v8.0.0 asset inventory: ${manifest.totalFiles} files, ${manifest.totalMiB} MiB -> ${OUT_JSON} & ${OUT_MD}`);

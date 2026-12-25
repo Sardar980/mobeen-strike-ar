@@ -45,7 +45,6 @@ export type GlbModelId =
 export type CharacterModelId =
   | 'soldier_male'
   | 'operator_female'
-  | 'exo_specialist'
   | 'recon_agent';
 
 export type ShowcaseGlbId =
@@ -55,7 +54,8 @@ export type ShowcaseGlbId =
   | 'drone_scout'
   | 'drone_striker'
   | 'drone_heavy'
-  | 'drone_stealth';
+  | 'drone_stealth'
+  | 'drone_uav_large';
 
 export type WeaponGlbId =
   | 'glock_17'
@@ -143,7 +143,6 @@ export const ALL_GLB_MODELS: GlbModelId[] = [
 export const ALL_CHARACTER_MODELS: CharacterModelId[] = [
   'soldier_male',
   'operator_female',
-  'exo_specialist',
   'recon_agent',
 ];
 
@@ -207,6 +206,7 @@ export const ALL_SHOWCASE_GLBS: ShowcaseGlbId[] = [
   'drone_striker',
   'drone_heavy',
   'drone_stealth',
+  'drone_uav_large',
 ];
 
 export function resolveWeaponGlbId(weaponId: WeaponId): WeaponGlbId {
@@ -300,22 +300,18 @@ export function resolveCharacterModelId(characterId: string, gender?: 'male' | '
     characterId === 'medic_hana' ||
     characterId === 'shadow_kestrel' ||
     characterId === 'coastal_marine' ||
+    characterId === 'capt_amara' ||
+    characterId === 'spec_nadia' ||
+    characterId === 'sgt_zara' ||
     characterId === 'nova_valkyrie'
   ) {
     return 'operator_female';
   }
   if (
-    characterId === 'aegis_titan' ||
-    characterId === 'breacher_tariq' ||
-    characterId === 'cyber_sarge' ||
-    characterId === 'apex_commander'
-  ) {
-    return 'exo_specialist';
-  }
-  if (
     characterId === 'ghost_recon' ||
     characterId === 'arctic_wolf' ||
     characterId === 'urban_viper' ||
+    characterId === 'lt_yusuf' ||
     characterId === 'spectre_ghost'
   ) {
     return 'recon_agent';
@@ -400,7 +396,7 @@ class V60AssetManager {
   }
 
   /**
-   * Real 8-stage startup loader with genuine asset loading verification and failure reporting.
+   * Real 7-stage PUBG-style sequential startup loader with genuine asset loading verification and smooth progress.
    */
   async preloadCoreAssetsWithProgress(
     onProgress: (pct: number, label: string, stageIndex?: number) => void
@@ -408,72 +404,71 @@ class V60AssetManager {
     const failed: string[] = [];
     const stages: Array<{ label: string; run: () => Promise<boolean> }> = [
       {
-        label: 'Initializing Game Engine...',
-        run: async () => this.preloadImageOk('art/v7_startup_soldier_bg.jpg'),
+        label: 'Initializing game...',
+        run: async () => this.preloadImageOk('art/v8_loading_command_bg.jpg'),
       },
       {
-        label: 'Loading 3D Tactical Operators...',
+        label: 'Loading military environment...',
         run: async () => {
-          const [a, b] = await Promise.all([
-            this.loadRawGlbUrl('models/characters/soldier_male.glb'),
-            this.loadRawGlbUrl('models/characters/operator_female.glb'),
-          ]);
-          return Boolean(a || b);
-        },
-      },
-      {
-        label: 'Loading 24-Weapon CAD Armory...',
-        run: async () => {
-          const [r, p] = await Promise.all([
-            this.loadRawGlbUrl('models/weapons/m4a1.glb'),
-            this.loadRawGlbUrl('models/weapons/glock_17.glb'),
-          ]);
-          return Boolean(r || p);
-        },
-      },
-      {
-        label: 'Loading Battle Maps & Props...',
-        run: async () => {
-          const okImg = await this.preloadImageOk('art/tactical_residence_bg.jpg');
-          await this.preloadImageOk('art/operator_hangar_bg.jpg');
-          return okImg;
-        },
-      },
-      {
-        label: 'Loading Full-HD PBR Textures...',
-        run: async () => {
-          const ok1 = await this.preloadImageOk('textures/skins/matte_black_albedo.png');
-          await this.preloadImageOk('textures/characters/vanguard_ops_albedo.png');
+          const ok1 = await this.preloadImageOk('art/v8_lobby_command_bg.jpg');
+          await this.preloadImageOk('art/v8_campaign_igi_bg.jpg');
+          await this.preloadImageOk('art/v8_tdm_showroom_bg.jpg');
           return ok1;
         },
       },
       {
-        label: 'Loading Weapons & Tactical Radio Audio...',
+        label: 'Preparing characters...',
         run: async () => {
-          const res = await this.loadRawGlbUrl('models/throwables/frag_grenade.glb');
-          return Boolean(res);
+          const [a, b, c] = await Promise.all([
+            this.loadRawGlbUrl('models/characters/soldier_male.glb'),
+            this.loadRawGlbUrl('models/characters/operator_female.glb'),
+            this.loadRawGlbUrl('models/characters/recon_agent.glb'),
+          ]);
+          return Boolean(a || b || c);
         },
       },
       {
-        label: 'Connecting Multiplayer & Cloud Services...',
+        label: 'Loading weapons and equipment...',
+        run: async () => {
+          const [r, p, g] = await Promise.all([
+            this.loadRawGlbUrl('models/weapons/m4a1.glb'),
+            this.loadRawGlbUrl('models/weapons/glock_17.glb'),
+            this.loadRawGlbUrl('models/throwables/frag_grenade.glb'),
+          ]);
+          return Boolean(r || p || g);
+        },
+      },
+      {
+        label: 'Preparing game assets...',
+        run: async () => {
+          const [uav, okTex] = await Promise.all([
+            this.loadRawGlbUrl('models/showcase/drone_uav_large.glb'),
+            this.preloadImageOk('textures/characters/captain_farooq_albedo.png'),
+          ]);
+          await this.preloadImageOk('textures/skins/matte_black_albedo.png');
+          return Boolean(uav || okTex);
+        },
+      },
+      {
+        label: 'Connecting to services...',
         run: async () => {
           const res = await this.loadRawGlbUrl('models/showcase/drone_scout.glb');
           return Boolean(res);
         },
       },
       {
-        label: 'Preparing Tactical Lobby...',
+        label: 'Finalizing game...',
         run: async () => this.preloadImageOk('art/armory_showcase_bg.jpg'),
       },
     ];
 
     for (let i = 0; i < stages.length; i++) {
-      const pct = Math.round((i / stages.length) * 100);
-      onProgress(pct, stages[i].label, i);
+      const startPct = Math.round((i / stages.length) * 95);
+      onProgress(startPct, stages[i].label, i);
       try {
         const ok = await Promise.race([
           stages[i].run(),
-          new Promise<boolean>((r) => setTimeout(() => r(true), 2200)),
+          new Promise<boolean>((r) => setTimeout(() => r(true), 2400)),
         ]);
         if (!ok && this.canLoadNetworkAssets()) {
           failed.push(stages[i].label);
@@ -481,8 +476,10 @@ class V60AssetManager {
       } catch {
         failed.push(stages[i].label);
       }
+      const endPct = Math.round(((i + 1) / stages.length) * 98);
+      onProgress(endPct, stages[i].label, i);
     }
-    onProgress(100, failed.length > 0 ? 'Loaded with minor warnings' : 'All Systems Online — Entering Lobby', stages.length);
+    onProgress(100, failed.length > 0 ? 'Loaded with minor warnings' : 'All Systems Online — Entering Command Lobby', stages.length);
     return { failed, loadedCount: this.loadedAssets.size };
   }
 
@@ -516,8 +513,19 @@ class V60AssetManager {
     return { group: cloned, animations: raw.animations };
   }
 
-  /** Apply one of the 16 dedicated 1024x1024 character uniform/armor PBR texture sets onto a rigged character */
-  applyCharacterPbrTexture(group: THREE.Object3D, characterId: string): void {
+  /** Apply one of the 24 dedicated 1024x1024 character uniform/armor PBR texture sets + realistic skin, facial hair & headgear */
+  applyCharacterPbrTexture(
+    group: THREE.Object3D,
+    characterId: string,
+    appearance?: {
+      skinTone?: string;
+      primaryColor?: string;
+      facialHair?: string;
+      headgear?: string;
+      hairColor?: string;
+      buildScale?: [number, number, number];
+    }
+  ): void {
     let maps = this.charTexCache.get(characterId);
     if (!maps) {
       maps = {
@@ -526,6 +534,9 @@ class V60AssetManager {
       };
       this.charTexCache.set(characterId, maps);
     }
+    const skinTint = appearance?.skinTone ? new THREE.Color(appearance.skinTone) : null;
+    const hairTint = appearance?.hairColor ? new THREE.Color(appearance.hairColor) : null;
+
     group.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -534,14 +545,26 @@ class V60AssetManager {
         const mat = rawMat as THREE.MeshStandardMaterial;
         if (!mat || !mat.isMeshStandardMaterial) continue;
         const mName = (mat.name || mesh.name || '').toLowerCase();
-        // Preserve facial skin, eyes, and hair meshes; wrap armor/suit/clothing meshes with operator PBR uniform
-        if (mName.includes('eye') || mName.includes('teeth') || mName.includes('head') || mName.includes('face') || mName.includes('hair')) {
+        if (mName.includes('eye') || mName.includes('teeth')) {
+          continue;
+        }
+        if (mName.includes('hair')) {
+          if (hairTint) mat.color.lerp(hairTint, 0.55);
+          mat.roughness = 0.72;
+          mat.needsUpdate = true;
+          continue;
+        }
+        if (mName.includes('head') || mName.includes('face') || mName.includes('skin')) {
+          if (skinTint) mat.color.lerp(skinTint, 0.35);
+          mat.roughness = 0.58;
+          mat.metalness = 0.04;
+          mat.needsUpdate = true;
           continue;
         }
         if (maps!.map && !mat.map) {
           mat.map = maps!.map;
           mat.color.setHex(0xffffff);
-        } else if (maps!.map && (mName.includes('body') || mName.includes('armor') || mName.includes('vanguard') || mName.includes('alpha') || mName.includes('surface') || mName.includes('beta') || mName.includes('suit'))) {
+        } else if (maps!.map && (mName.includes('body') || mName.includes('armor') || mName.includes('vanguard') || mName.includes('alpha') || mName.includes('surface') || mName.includes('beta') || mName.includes('suit') || mName.includes('outfit') || mName.includes('top') || mName.includes('bottom') || mName.includes('cloth'))) {
           mat.map = maps!.map;
           mat.color.setHex(0xffffff);
         }
@@ -552,6 +575,87 @@ class V60AssetManager {
         mat.needsUpdate = true;
       }
     });
+
+    if (appearance) {
+      let headBone: THREE.Object3D | null = null;
+      let spineBone: THREE.Object3D | null = null;
+      group.traverse((o) => {
+        const n = o.name.toLowerCase();
+        if (!headBone && n.includes('head') && !n.includes('end') && !n.includes('mesh')) headBone = o;
+        if (!spineBone && (n.includes('spine2') || n.includes('chest') || n === 'spine')) spineBone = o;
+      });
+      if (headBone) {
+        const hb = headBone as THREE.Object3D;
+        const oldAcc = hb.getObjectByName('v8_operator_head_acc');
+        if (oldAcc) hb.remove(oldAcc);
+        const acc = new THREE.Group();
+        acc.name = 'v8_operator_head_acc';
+        const gearMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(appearance.primaryColor || '#2d3b2c'),
+          roughness: 0.52,
+          metalness: 0.28,
+        });
+        const darkMetal = new THREE.MeshStandardMaterial({ color: 0x16191e, roughness: 0.35, metalness: 0.78 });
+        const beardMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(appearance.hairColor || '#1c1714'), roughness: 0.88, metalness: 0.04 });
+
+        if (appearance.headgear === 'fast_helmet' || appearance.headgear === 'nvg_helmet') {
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.118, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), gearMat);
+          dome.position.set(0, 0.055, -0.005);
+          acc.add(dome);
+          if (appearance.headgear === 'nvg_helmet') {
+            const mount = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.032, 0.04), darkMetal);
+            mount.position.set(0, 0.12, 0.11);
+            const tubeL = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.068, 10), darkMetal);
+            tubeL.rotation.x = Math.PI / 2; tubeL.position.set(-0.025, 0.115, 0.135);
+            const tubeR = tubeL.clone(); tubeR.position.x = 0.025;
+            acc.add(mount, tubeL, tubeR);
+          }
+        } else if (appearance.headgear === 'boonie_hat') {
+          const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.105, 0.07, 14), gearMat);
+          crown.position.set(0, 0.12, 0);
+          const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.185, 0.014, 18), gearMat);
+          brim.position.set(0, 0.088, 0);
+          acc.add(crown, brim);
+        } else if (appearance.headgear === 'beret') {
+          const beret = new THREE.Mesh(new THREE.SphereGeometry(0.112, 14, 10), gearMat);
+          beret.scale.set(1.08, 0.44, 1.05);
+          beret.position.set(0.018, 0.125, 0);
+          beret.rotation.z = -0.22;
+          acc.add(beret);
+        } else if (appearance.headgear === 'headset') {
+          const band = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.01, 8, 18, Math.PI), darkMetal);
+          band.position.set(0, 0.075, 0);
+          const cupL = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.022, 10), darkMetal);
+          cupL.rotation.z = Math.PI / 2; cupL.position.set(-0.105, 0.04, 0);
+          const cupR = cupL.clone(); cupR.position.x = 0.105;
+          acc.add(band, cupL, cupR);
+        } else if (appearance.headgear === 'balaclava') {
+          const mask = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.088, 0.10, 14), darkMetal);
+          mask.position.set(0, 0.005, 0.015);
+          acc.add(mask);
+        }
+
+        if (appearance.facialHair === 'full_beard' || appearance.facialHair === 'trimmed_beard') {
+          const bScale = appearance.facialHair === 'full_beard' ? 1.0 : 0.72;
+          const beard = new THREE.Mesh(new THREE.SphereGeometry(0.068 * bScale, 12, 10), beardMat);
+          beard.scale.set(1.05, 0.95, 0.85);
+          beard.position.set(0, -0.022, 0.056);
+          acc.add(beard);
+        }
+
+        hb.add(acc);
+      }
+      if (spineBone && appearance.primaryColor) {
+        const sb = spineBone as THREE.Object3D;
+        const oldPack = sb.getObjectByName('v8_operator_pack');
+        if (oldPack) sb.remove(oldPack);
+        const packMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(appearance.primaryColor), roughness: 0.76, metalness: 0.12 });
+        const pack = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 0.12), packMat);
+        pack.name = 'v8_operator_pack';
+        pack.position.set(0, 0.06, -0.15);
+        sb.add(pack);
+      }
+    }
   }
 
   /** Load one of the 24 unique CAD-beveled 3D weapon GLB models */
@@ -738,24 +842,72 @@ class V60AssetManager {
     if (hit) return hit;
 
     const spec = ALL_PBR_MATERIALS.find((m) => m.id === id) || ALL_PBR_MATERIALS[0];
-    const base = `textures/pbr/${id}`;
-    const map = this.loadTexture(`${base}_albedo.png`, rx, ry, true);
-    const useDetailMaps = this.textureQuality !== 'low';
-    const normalMap = useDetailMaps ? this.loadTexture(`${base}_normal.png`, rx, ry, false) : null;
-    const roughnessMap = useDetailMaps ? this.loadTexture(`${base}_roughness.png`, rx, ry, false) : null;
-    const metalnessMap = useDetailMaps && spec.hasMetallic ? this.loadTexture(`${base}_metallic.png`, rx, ry, false) : null;
+    const defaultFallbacks: Record<string, string> = {
+      concrete_wall: '#8c949e',
+      asphalt_road: '#4a515c',
+      desert_sand: '#bfa371',
+      forest_ground: '#52683e',
+      mountain_rock: '#6c7580',
+      industrial_steel: '#687380',
+      gunmetal_weapon: '#3a424c',
+      wood_stock: '#7a5233',
+      tactical_fabric: '#4e5b48',
+      carbon_fiber: '#2f3640',
+      water_surface: '#1d6f94',
+      brick_facade: '#8e5a46',
+    };
+    const baseColor = opts?.tint !== undefined ? new THREE.Color(opts.tint) : new THREE.Color(defaultFallbacks[id] || '#808994');
 
     const mat = new THREE.MeshStandardMaterial({
-      color: opts?.tint !== undefined ? new THREE.Color(opts.tint) : new THREE.Color(0xffffff),
-      ...(map ? { map } : {}),
-      ...(normalMap ? { normalMap, normalScale: new THREE.Vector2(1.0, 1.0) } : {}),
-      ...(roughnessMap ? { roughnessMap } : {}),
-      ...(metalnessMap ? { metalnessMap } : {}),
+      color: baseColor,
       roughness: opts?.roughness ?? (spec.hasMetallic ? 0.55 : 0.88),
       metalness: opts?.metalness ?? (spec.hasMetallic ? 0.85 : 0.08),
       transparent: opts?.transparent ?? false,
       opacity: opts?.opacity ?? 1,
     });
+
+    if (this.canLoadNetworkAssets()) {
+      if (!this.texLoader) this.texLoader = new THREE.TextureLoader();
+      const base = `textures/pbr/${id}`;
+      const aniso = this.textureQuality === 'high' ? 8 : this.textureQuality === 'medium' ? 4 : 1;
+      const attach = (url: string, isColor: boolean, apply: (t: THREE.Texture) => void) => {
+        this.texLoader!.load(
+          url,
+          (tex) => {
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(rx, ry);
+            tex.anisotropy = aniso;
+            if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+            this.loadedAssets.add(url);
+            apply(tex);
+            mat.needsUpdate = true;
+          },
+          undefined,
+          () => {
+            // Keep realistic baseColor fallback if texture fails or is offline — never turn black!
+          }
+        );
+      };
+      attach(`${base}_albedo.png`, true, (t) => {
+        mat.map = t;
+        if (opts?.tint === undefined) mat.color.setHex(0xffffff);
+      });
+      if (this.textureQuality !== 'low') {
+        attach(`${base}_normal.png`, false, (t) => {
+          mat.normalMap = t;
+          mat.normalScale = new THREE.Vector2(1.0, 1.0);
+        });
+        attach(`${base}_roughness.png`, false, (t) => {
+          mat.roughnessMap = t;
+        });
+        if (spec.hasMetallic) {
+          attach(`${base}_metallic.png`, false, (t) => {
+            mat.metalnessMap = t;
+          });
+        }
+      }
+    }
 
     this.pbrMatCache.set(key, mat);
     return mat;

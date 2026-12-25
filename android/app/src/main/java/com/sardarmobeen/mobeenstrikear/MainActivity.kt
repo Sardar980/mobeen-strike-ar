@@ -564,6 +564,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    fun getMaxRefreshRateHz(): Int {
+        return try {
+            val disp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else @Suppress("DEPRECATION") windowManager.defaultDisplay
+            val maxMode = disp?.supportedModes?.maxOfOrNull { it.refreshRate.toInt() }
+            val active = disp?.refreshRate?.toInt() ?: 60
+            maxOf(60, maxMode ?: active)
+        } catch (_: Exception) {
+            60
+        }
+    }
+
     fun clearNativeCache(): Boolean {
         return try {
             runOnUiThread {

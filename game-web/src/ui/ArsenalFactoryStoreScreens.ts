@@ -11,6 +11,7 @@ import {
   CHARACTERS,
   COMPANIONS,
   DRONE_SKINS,
+  EMOTES,
   EQUIPMENT,
   getWeaponById,
   HAIRSTYLES,
@@ -45,6 +46,7 @@ import type {
   CharacterId,
   CompanionId,
   CurrencyType,
+  EmoteId,
   GrenadeId,
   GunsmithAttachmentId,
   GunsmithSlot,
@@ -72,13 +74,14 @@ function formatPrice(cost: number, currency?: CurrencyType): string {
 }
 
 // ============================================================================
-// 1. ARMORY — AAA 3D WEAPON & RIGGED OPERATOR SHOWCASE (v6.0)
+// 1. ARMORY — 3D WEAPON, 24 REALISTIC OPERATORS & 12 EMOTES SHOWCASE (v8.0.0)
 //    Slot 1 Primary (Pistols) | Slot 2 Secondary (Rifles/SMGs/Snipers/Shotguns/LMGs)
-//    Slot 3 Field Kit (Grenades & Gear) | Operator (Live Rigged 3D) | Loadouts
+//    Slot 3 Field Kit (Grenades & Gear) | 24 Operators + 12 Emotes | Loadouts
 // ============================================================================
 export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => void {
   let tab: 'primary' | 'secondary' | 'tertiary' | 'character' | 'loadouts' = 'primary';
   let weaponClassFilter: 'all' | 'assault' | 'smg' | 'shotgun' | 'sniper' | 'lmg' | 'dmr' | 'rpg' = 'all';
+  let operatorGenderFilter: 'all' | 'male' | 'female' = 'all';
   let previewWeaponId: WeaponId = backend.getActiveLoadout().primary || 'glock_17';
   let previewEquipId: AbilityId = backend.getActiveLoadout().grenade || 'frag_grenade';
   let previewSkinOverride: string | null = null;
@@ -299,7 +302,6 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
                       <div class="row wrap" style="gap:5px;margin-top:8px;">
                         <button class="btn btn-sm btn-primary" data-rig-model="soldier_male">Vanguard Soldier</button>
                         <button class="btn btn-sm btn-gold" data-rig-model="operator_female">Valkyrie Spec-Ops</button>
-                        <button class="btn btn-sm btn-emerald" data-rig-model="exo_specialist">Aegis Exo</button>
                         <button class="btn btn-sm btn-ghost" data-rig-model="recon_agent">Spectre Recon</button>
                       </div>
                     </div>
@@ -415,31 +417,58 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
                   </div>
                 </div>
 
+                <div class="card card-neon">
+                  <div class="card-title">🎭 12 Live Operator Emotes (Tap to Preview on 3D Operator)</div>
+                  <div class="row wrap" style="gap:6px;">
+                    ${EMOTES.map(
+                      (em) =>
+                        `<button class="btn btn-sm btn-ghost" data-op-emote="${em.id}" title="${esc(em.description)}">${em.icon} ${esc(em.name)}${em.supportsGroupSync ? ' 🤝' : ''}</button>`
+                    ).join('')}
+                  </div>
+                </div>
+
                 <div class="card">
-                  <div class="card-title">🪖 16 Distinct 3D Selectable Operators (HD PBR Uniforms • Progression Unlocks)</div>
-                  ${CHARACTERS.map((ch) => {
-                    const unlocked = ch.unlockCost === 0 || backend.isItemUnlocked('character', ch.id);
-                    const active = prof.character_id === ch.id;
-                    const reqLv = ch.unlockLevel || 1;
-                    return `
-                      <div class="card" style="background:rgba(6,11,24,0.85);border-color:${active ? ch.visorColor : 'rgba(148,163,184,0.16)'};">
-                        <div class="row-between">
-                          <div><b style="color:${ch.visorColor};">${esc(ch.name)}</b> <span style="font-size:11px;color:#94a3b8;">(${esc(ch.callsign)} • ${ch.gender === 'female' ? 'Female' : 'Male'})</span></div>
-                          ${rarityBadge(ch.rarity)}
+                  <div class="row-between" style="margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+                    <div class="card-title" style="margin:0;">🪖 24 Realistic Human Operators (16 Male &bull; 8 Female)</div>
+                    <div class="row" style="gap:4px;">
+                      <button class="btn btn-sm ${operatorGenderFilter === 'all' ? 'btn-gold' : 'btn-ghost'}" data-op-filter="all">All (24)</button>
+                      <button class="btn btn-sm ${operatorGenderFilter === 'male' ? 'btn-primary' : 'btn-ghost'}" data-op-filter="male">Male (16)</button>
+                      <button class="btn btn-sm ${operatorGenderFilter === 'female' ? 'btn-emerald' : 'btn-ghost'}" data-op-filter="female">Female (8)</button>
+                    </div>
+                  </div>
+                  ${CHARACTERS.filter((ch) => operatorGenderFilter === 'all' || ch.gender === operatorGenderFilter)
+                    .map((ch) => {
+                      const unlocked = ch.unlockCost === 0 || backend.isItemUnlocked('character', ch.id);
+                      const active = prof.character_id === ch.id;
+                      const reqLv = ch.unlockLevel || 1;
+                      const traits = [
+                        ch.roleTag || '',
+                        ch.facialHair && ch.facialHair !== 'clean_shaven' ? ch.facialHair.replace(/_/g, ' ') : '',
+                        ch.headgear && ch.headgear !== 'none' ? ch.headgear.replace(/_/g, ' ') : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' • ');
+                      return `
+                        <div class="card" style="background:rgba(8,12,20,0.88);border-color:${active ? ch.visorColor : 'rgba(148,163,184,0.18)'};">
+                          <div class="row-between">
+                            <div><b style="color:${ch.visorColor};">${esc(ch.name)}</b> <span style="font-size:11px;color:#94a3b8;">(${esc(ch.callsign)} • ${ch.gender === 'female' ? 'Female' : 'Male'})</span></div>
+                            ${rarityBadge(ch.rarity)}
+                          </div>
+                          ${traits ? `<div style="font-size:10px;color:#facc15;margin-top:2px;text-transform:uppercase;letter-spacing:0.6px;">${esc(traits)}</div>` : ''}
+                          <div style="font-size:12px;color:#cbd5e1;margin:4px 0;">${esc(ch.description)}</div>
+                          <div style="font-size:11px;color:#34d399;margin-bottom:8px;">Perk: ${esc(ch.bonusText)} &bull; ${unlocked ? 'Unlocked' : `Requires LV ${reqLv} • ${formatPrice(ch.unlockCost, ch.currency)}`}</div>
+                          <div class="row" style="gap:6px;">
+                            <button class="btn btn-sm btn-ghost" data-prev-char="${ch.id}">👁️ 3D Preview</button>
+                            ${
+                              unlocked
+                                ? `<button class="btn btn-sm ${active ? 'btn-primary' : 'btn-emerald'}" style="flex:1;" data-eq-char="${ch.id}">${active ? '✓ Active 3D Operator' : 'Select Operator'}</button>`
+                                : `<button class="btn btn-sm btn-gold" style="flex:1;" data-buy-char="${ch.id}">🔓 Unlock (${formatPrice(ch.unlockCost, ch.currency)} • LV ${reqLv})</button>`
+                            }
+                          </div>
                         </div>
-                        <div style="font-size:12px;color:#cbd5e1;margin:4px 0;">${esc(ch.description)}</div>
-                        <div style="font-size:11px;color:#34d399;margin-bottom:8px;">Perk: ${esc(ch.bonusText)} &bull; ${unlocked ? 'Unlocked' : `Requires LV ${reqLv} • ${formatPrice(ch.unlockCost, ch.currency)}`}</div>
-                        <div class="row" style="gap:6px;">
-                          <button class="btn btn-sm btn-ghost" data-prev-char="${ch.id}">👁️ 3D Preview</button>
-                          ${
-                            unlocked
-                              ? `<button class="btn btn-sm ${active ? 'btn-primary' : 'btn-emerald'}" style="flex:1;" data-eq-char="${ch.id}">${active ? '✓ Active 3D Character' : 'Select Operator'}</button>`
-                              : `<button class="btn btn-sm btn-gold" style="flex:1;" data-buy-char="${ch.id}">🔓 Unlock (${formatPrice(ch.unlockCost, ch.currency)} • LV ${reqLv})</button>`
-                          }
-                        </div>
-                      </div>
-                    `;
-                  }).join('')}
+                      `;
+                    })
+                    .join('')}
                 </div>
                 <div class="card">
                   <div class="card-title">🤖 Recon Drones &amp; Plate Carrier Upgrades</div>
@@ -573,7 +602,7 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
             characterId: prof.character_id,
             armorColor: armorSkin.color,
             weaponId: lo.secondary || lo.primary,
-            graphics: settings.graphics === 'ultra' ? 'high' : settings.graphics,
+            graphics: settings.graphics,
             outfit: {
               gender: prof.operator_gender || 'male',
               skinTone: prof.skin_tone || 'tan',
@@ -589,14 +618,30 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
       }
       root.querySelector('#btn-op-zoom-in')?.addEventListener('click', () => operatorScene?.setZoomDelta(-0.45));
       root.querySelector('#btn-op-zoom-out')?.addEventListener('click', () => operatorScene?.setZoomDelta(0.45));
+      root.querySelectorAll<HTMLElement>('[data-op-filter]').forEach((b) =>
+        b.addEventListener('click', () => {
+          operatorGenderFilter = (b.getAttribute('data-op-filter') || 'all') as 'all' | 'male' | 'female';
+          draw();
+        })
+      );
+      root.querySelectorAll<HTMLElement>('[data-op-emote]').forEach((b) =>
+        b.addEventListener('click', () => {
+          const emId = b.getAttribute('data-op-emote') as EmoteId;
+          const em = EMOTES.find((x) => x.id === emId);
+          operatorScene?.playEmote(emId);
+          soundEngine.playUiClick();
+          if (em) showToast(`${em.icon} Previewing Emote: ${em.name}`);
+        })
+      );
       root.querySelectorAll<HTMLElement>('[data-rig-model]').forEach((b) =>
         b.addEventListener('click', async () => {
-          const mid = b.getAttribute('data-rig-model') as 'soldier_male' | 'operator_female' | 'exo_specialist' | 'recon_agent';
+          const rawMid = b.getAttribute('data-rig-model') || 'soldier_male';
+          const mid: 'soldier_male' | 'operator_female' | 'recon_agent' =
+            rawMid === 'operator_female' ? 'operator_female' : rawMid === 'recon_agent' ? 'recon_agent' : 'soldier_male';
           operatorScene?.loadOperatorModel(mid);
           const charMap: Record<typeof mid, CharacterId> = {
             soldier_male: 'vanguard_ops',
             operator_female: 'valkyrie_prime',
-            exo_specialist: 'aegis_titan',
             recon_agent: 'ghost_recon',
           };
           await backend.updateProfile({
@@ -1620,22 +1665,33 @@ export function mountBattleScreen3D(
     <div class="battle-root">
       <canvas id="ar-canvas"></canvas>
 
-      <!-- Center Tactical Crosshair & Hitmarker -->
-      <div id="hud-crosshair" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:4;">
-        <svg width="48" height="48" viewBox="0 0 48 48">
-          <circle cx="24" cy="24" r="11" fill="none" stroke="${settings.crosshairColor}" stroke-width="1.8" opacity="0.85"/>
-          <line x1="24" y1="6" x2="24" y2="15" stroke="${settings.crosshairColor}" stroke-width="2"/>
-          <line x1="24" y1="33" x2="24" y2="42" stroke="${settings.crosshairColor}" stroke-width="2"/>
-          <line x1="6" y1="24" x2="15" y2="24" stroke="${settings.crosshairColor}" stroke-width="2"/>
-          <line x1="33" y1="24" x2="42" y2="24" stroke="${settings.crosshairColor}" stroke-width="2"/>
-          <circle cx="24" cy="24" r="2.2" fill="${settings.crosshairColor}"/>
+      <!-- Center Tactical Crosshair, Adjustable Scale & Anatomical Hit-Zone Feedback -->
+      <div id="hud-crosshair" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(${settings.crosshairSize || 1.15});pointer-events:none;z-index:4;">
+        <svg width="52" height="52" viewBox="0 0 52 52">
+          <circle cx="26" cy="26" r="12" fill="none" stroke="${settings.crosshairColor}" stroke-width="2" opacity="0.88"/>
+          <line x1="26" y1="5" x2="26" y2="16" stroke="${settings.crosshairColor}" stroke-width="2.2"/>
+          <line x1="26" y1="36" x2="26" y2="47" stroke="${settings.crosshairColor}" stroke-width="2.2"/>
+          <line x1="5" y1="26" x2="16" y2="26" stroke="${settings.crosshairColor}" stroke-width="2.2"/>
+          <line x1="36" y1="26" x2="47" y2="26" stroke="${settings.crosshairColor}" stroke-width="2.2"/>
+          <circle cx="26" cy="26" r="2.4" fill="${settings.crosshairColor}"/>
           <g id="hud-hitx" opacity="0">
-            <line x1="15" y1="15" x2="20" y2="20" stroke="#facc15" stroke-width="2.6"/>
-            <line x1="33" y1="15" x2="28" y2="20" stroke="#facc15" stroke-width="2.6"/>
-            <line x1="15" y1="33" x2="20" y2="28" stroke="#facc15" stroke-width="2.6"/>
-            <line x1="33" y1="33" x2="28" y2="28" stroke="#facc15" stroke-width="2.6"/>
+            <line x1="16" y1="16" x2="22" y2="22" stroke="#facc15" stroke-width="2.8"/>
+            <line x1="36" y1="16" x2="30" y2="22" stroke="#facc15" stroke-width="2.8"/>
+            <line x1="16" y1="36" x2="22" y2="30" stroke="#facc15" stroke-width="2.8"/>
+            <line x1="36" y1="36" x2="30" y2="30" stroke="#facc15" stroke-width="2.8"/>
           </g>
         </svg>
+      </div>
+      <div id="hud-hitzone" style="display:none;position:absolute;left:50%;top:calc(50% + 36px);transform:translateX(-50%);pointer-events:none;z-index:5;font-size:10px;font-weight:900;letter-spacing:1.2px;color:#facc15;text-shadow:0 1px 6px #000;"></div>
+
+      <!-- Gameplay Quick Emote Wheel Popover (6 Equipped Emotes + Group Sync) -->
+      <div id="hud-emote-wheel" class="emote-wheel-popover">
+        ${EMOTES.slice(0, 6)
+          .map(
+            (em) =>
+              `<button class="btn btn-sm btn-ghost" data-game-emote="${em.id}" style="min-height:34px;font-size:10px;padding:4px 6px;">${em.icon} ${esc(em.name.split(' ')[0])}</button>`
+          )
+          .join('')}
       </div>
 
       <!-- Magnified Scope Reticle Overlay (Shown ONLY when aiming down 2x/3x/4x/6x/8x scopes) -->
@@ -1702,7 +1758,7 @@ export function mountBattleScreen3D(
               <div class="row wrap" style="gap:4px;">
                 <span class="pill" id="hud-ar-mode">3D AR Initializing...</span>
                 <span class="pill pill-gold" id="hud-cover">Scanning...</span>
-                <span class="pill" id="hud-net">60 FPS</span>
+                <span class="pill" id="hud-net" style="background:rgba(4,9,18,0.78);border:1px solid rgba(56,189,248,0.48);color:#e0f2fe;">60 FPS</span>
                 <span class="pill pill-emerald" id="hud-voice-peers" style="display:none;">🔊 VOICE</span>
                 <span class="pill pill-gold" id="hud-vehicle-hud" style="display:none;">🚗 0 km/h</span>
               </div>
@@ -1746,11 +1802,15 @@ export function mountBattleScreen3D(
             <button id="btn-spec-next" class="btn btn-sm btn-ghost" style="min-height:28px;">Next ▶</button>
           </div>
 
-          <!-- Open World Contextual Action Prompts + Multiplayer Team Radio Callout Strip -->
+          <!-- Contextual Action Prompts (Vehicles, Doors, Co-op Revive, Emote Wheel, Spawn Protection, MP Coin Toast) -->
           <div class="row wrap hud-interactive" style="justify-content:center;gap:6px;margin-bottom:5px;">
+            <span id="hud-spawn-prot" class="pill pill-emerald" style="display:none;font-weight:900;">🛡️ SPAWN PROTECTION</span>
+            <span id="hud-mp-coin-alert" class="pill pill-gold" style="display:none;font-weight:900;">🪙 BONUS COIN</span>
+            <button id="hud-revive-btn" class="btn btn-sm btn-emerald" style="display:none;min-height:36px;padding:4px 12px;font-weight:900;">🩹 REVIVE TEAMMATE</button>
             <button id="hud-vehicle-btn" class="btn btn-sm btn-gold" style="display:none;min-height:36px;padding:4px 12px;font-weight:900;">🚗 DRIVE VEHICLE</button>
             <button id="hud-interact-btn" class="btn btn-sm btn-emerald" style="display:none;min-height:36px;padding:4px 12px;font-weight:900;">🚪 INTERACT</button>
             <button id="hud-ptt-btn" class="btn btn-sm btn-primary" style="display:none;min-height:36px;padding:4px 12px;font-weight:900;">🎙️ HOLD TO TALK (TEAM)</button>
+            <button id="hud-emote-btn" class="btn btn-sm btn-ghost" style="min-height:28px;padding:2px 8px;font-size:10px;" title="Operator Emotes">🎭 Emotes</button>
             ${
               config.room
                 ? `<button class="btn btn-sm btn-ghost" data-radio="voice_cover_me" style="min-height:24px;padding:2px 7px;font-size:9px;">📻 Cover</button>
@@ -1766,14 +1826,14 @@ export function mountBattleScreen3D(
           ${
             settings.controlPreset === 'three_finger' || settings.controlPreset === 'four_finger'
               ? `<div class="hud-interactive" style="position:fixed;top:92px;left:12px;z-index:16;">
-                  <button class="fire-btn" id="hud-fire-claw" style="width:64px;height:64px;font-size:11px;opacity:0.9;">🔥 L-FIRE</button>
+                  <button class="fire-btn" id="hud-fire-claw" style="width:64px;height:64px;font-size:11px;opacity:${settings.fireButtonOpacity ?? 0.94};">🔥 L-FIRE</button>
                 </div>`
               : ''
           }
           ${
             settings.controlPreset === 'four_finger'
               ? `<div class="hud-interactive" style="position:fixed;top:92px;right:12px;z-index:16;display:flex;gap:6px;">
-                  <button class="stance-btn" id="hud-ads-claw" style="min-width:50px;min-height:46px;">🎯 ADS</button>
+                  <button class="aim-btn" id="hud-ads-claw" style="width:52px;height:52px;opacity:${settings.aimButtonOpacity ?? 0.94};">🎯 ADS</button>
                   <button class="stance-btn" id="hud-jump-claw" style="min-width:46px;min-height:46px;">⬆</button>
                 </div>`
               : ''
@@ -1803,7 +1863,7 @@ export function mountBattleScreen3D(
 
               <div class="row" style="align-items:flex-end;gap:10px;">
                 <!-- Virtual FPS / Open World / Vehicle Movement Thumbstick -->
-                <div id="hud-joystick" class="hud-joystick" aria-label="Move Joystick" style="display:none;">
+                <div id="hud-joystick" class="hud-joystick" aria-label="Move Joystick" style="display:none;transform:translate(${settings.joystickOffsetX || 0}px, ${settings.joystickOffsetY || 0}px);">
                   <div id="hud-joystick-knob" class="hud-joystick-knob"></div>
                 </div>
 
@@ -1826,7 +1886,7 @@ export function mountBattleScreen3D(
                       <span class="ability-cd" id="ab-cd-${grenDef.id}" style="display:none;">0</span>
                     </button>
                     <button class="btn btn-sm btn-ghost" id="hud-swap" style="min-height:42px;padding:4px 8px;" title="Switch Weapon">🔄</button>
-                    <button class="btn btn-sm btn-gold" id="hud-reload" style="min-height:42px;padding:4px 8px;" title="Reload Magazine">🔋</button>
+                    <button class="btn btn-sm btn-gold" id="hud-reload" style="min-height:42px;padding:4px 8px;transform:translateY(${settings.reloadButtonOffsetY || 0}px);" title="Reload Magazine">🔋</button>
                   </div>
                   <div style="font-size:11px;font-weight:800;color:#00f0ff;text-shadow:0 1px 4px #000;" id="hud-ammo">30 / 30</div>
                 </div>
@@ -1837,14 +1897,16 @@ export function mountBattleScreen3D(
               config.spectator
                 ? `<div class="pill pill-gold hud-interactive" style="padding:10px 14px;">👁️ SPECTATOR</div>`
                 : `
-                <div class="hud-interactive" id="hud-fire-cluster" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;transform:scale(${btnScale});transform-origin:bottom right;">
-                  <div class="row" style="gap:5px;transform:translateY(${settings.adsButtonOffsetY || 0}px);">
+                <div class="hud-interactive" id="hud-fire-cluster" style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;transform:scale(${btnScale});transform-origin:bottom right;">
+                  <div class="row" style="gap:6px;">
                     <button class="stance-btn" id="hud-jump" title="Jump (Space)">⬆</button>
                     <button class="stance-btn" id="hud-sprint" title="Toggle Sprint (Shift)">🏃</button>
                     <button class="stance-btn" id="hud-crouch" title="Toggle Crouch (C)">🧎</button>
-                    <button class="stance-btn" id="hud-ads" title="Aim Down Sights">🎯 ADS</button>
                   </div>
-                  <button class="fire-btn" id="hud-fire" style="transform:translateY(${settings.fireButtonOffsetY || 0}px);">FIRE</button>
+                  <div class="row" style="align-items:center;gap:14px;">
+                    <button class="aim-btn" id="hud-ads" title="Aim / Scope (ADS)" style="opacity:${settings.aimButtonOpacity ?? 0.94};transform:translate(${settings.aimButtonOffsetX || 0}px, ${settings.adsButtonOffsetY || 0}px);"><span>🎯</span><span>AIM</span></button>
+                    <button class="fire-btn" id="hud-fire" style="opacity:${settings.fireButtonOpacity ?? 0.94};transform:translate(${settings.fireButtonOffsetX || 0}px, ${settings.fireButtonOffsetY || 0}px);">FIRE</button>
+                  </div>
                 </div>
                 `
             }
@@ -2132,6 +2194,44 @@ export function mountBattleScreen3D(
 
       const hitx = root.querySelector('#hud-hitx');
       if (hitx) hitx.setAttribute('opacity', h.hitMarker === 'none' ? '0' : '1');
+      const hzEl = root.querySelector('#hud-hitzone') as HTMLElement | null;
+      if (hzEl) {
+        if (h.hitZoneLabel) {
+          hzEl.style.display = 'block';
+          hzEl.textContent = h.hitZoneLabel;
+          hzEl.style.color = h.hitZoneLabel.includes('HEAD') || h.hitZoneLabel.includes('CORE') ? '#facc15' : '#38bdf8';
+        } else {
+          hzEl.style.display = 'none';
+        }
+      }
+
+      const spEl = root.querySelector('#hud-spawn-prot') as HTMLElement | null;
+      if (spEl) {
+        if (h.respawnSec) {
+          spEl.style.display = 'inline-flex';
+          spEl.textContent = `⏱️ RESPAWNING IN ${h.respawnSec}s`;
+        } else if (h.spawnProtected) {
+          spEl.style.display = 'inline-flex';
+          spEl.textContent = '🛡️ SPAWN PROTECTION';
+        } else {
+          spEl.style.display = 'none';
+        }
+      }
+
+      const mpCoinEl = root.querySelector('#hud-mp-coin-alert') as HTMLElement | null;
+      if (mpCoinEl) {
+        if (h.mpCoinAlert) {
+          mpCoinEl.style.display = 'inline-flex';
+          mpCoinEl.textContent = h.mpCoinAlert;
+        } else {
+          mpCoinEl.style.display = 'none';
+        }
+      }
+
+      const revBtn = root.querySelector('#hud-revive-btn') as HTMLElement | null;
+      if (revBtn) {
+        revBtn.style.display = h.nearbyRevivePrompt ? 'inline-flex' : 'none';
+      }
 
       const vig = root.querySelector('#hud-vignette') as HTMLElement | null;
       if (vig) {
@@ -2170,11 +2270,26 @@ export function mountBattleScreen3D(
 
   engine.start();
 
-  // Phase 2A, 11, 13 & 18 Interactive HUD Bindings
+  // Phase 2A, 11, 13, 18 & v8.0.0 Interactive HUD Bindings
   root.querySelector('#hud-ar-surface')?.addEventListener('click', () => {
     engine.placeArSurfaceAnchor();
     showToast('AR Surface Anchor locked in front of camera!');
   });
+  root.querySelector('#hud-revive-btn')?.addEventListener('click', () => {
+    engine.reviveNearbyTeammate();
+  });
+  const emoteWheelEl = root.querySelector('#hud-emote-wheel') as HTMLElement | null;
+  root.querySelector('#hud-emote-btn')?.addEventListener('click', () => {
+    if (!emoteWheelEl) return;
+    emoteWheelEl.style.display = emoteWheelEl.style.display === 'grid' ? 'none' : 'grid';
+  });
+  root.querySelectorAll<HTMLElement>('[data-game-emote]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const emId = b.getAttribute('data-game-emote') as EmoteId;
+      engine.triggerGameplayEmote(emId);
+      if (emoteWheelEl) emoteWheelEl.style.display = 'none';
+    })
+  );
   root.querySelector('#btn-spec-prev')?.addEventListener('click', () => engine.spectateCycle(-1));
   root.querySelector('#btn-spec-next')?.addEventListener('click', () => engine.spectateCycle(1));
   root.querySelectorAll<HTMLElement>('[data-radio]').forEach((b) =>
@@ -2306,11 +2421,26 @@ export function mountBattleScreen3D(
   joy?.addEventListener('pointerup', (e) => { if (joyPointerId === e.pointerId) resetJoystick(); });
   joy?.addEventListener('pointercancel', (e) => { if (joyPointerId === e.pointerId) resetJoystick(); });
 
+  // Strict per-pointerId multi-touch isolation on Fire button so Aiming + Moving + Firing never collide!
   const bindFireBtn = (el: Element | null) => {
-    el?.addEventListener('pointerdown', (e) => { e.preventDefault(); engine.setFiringHeld(true); });
-    el?.addEventListener('pointerup', () => engine.setFiringHeld(false));
-    el?.addEventListener('pointercancel', () => engine.setFiringHeld(false));
-    el?.addEventListener('pointerleave', () => engine.setFiringHeld(false));
+    if (!el) return;
+    let firePtrId: number | null = null;
+    el.addEventListener('pointerdown', (e) => {
+      const pe = e as PointerEvent;
+      pe.preventDefault();
+      pe.stopPropagation();
+      firePtrId = pe.pointerId;
+      (el as HTMLElement).setPointerCapture?.(pe.pointerId);
+      engine.setFiringHeld(true);
+    });
+    const endFire = (e: Event) => {
+      const pe = e as PointerEvent;
+      if (firePtrId !== null && pe.pointerId !== undefined && pe.pointerId !== firePtrId) return;
+      firePtrId = null;
+      engine.setFiringHeld(false);
+    };
+    el.addEventListener('pointerup', endFire);
+    el.addEventListener('pointercancel', endFire);
   };
   bindFireBtn(root.querySelector('#hud-fire'));
   bindFireBtn(root.querySelector('#hud-fire-claw'));

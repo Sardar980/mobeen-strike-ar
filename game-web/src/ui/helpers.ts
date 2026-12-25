@@ -104,7 +104,7 @@ export function renderBottomNav(active: ScreenId): string {
 }
 
 export function renderBrandFooter(): string {
-  return `<div class="brand-footer"><span class="aaa-credit-gold" style="font-size:10px;letter-spacing:1.4px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</span><div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div></div>`;
+  return `<div class="brand-footer"><span class="aaa-credit-gold" style="font-size:10px;letter-spacing:1.6px;">CREATED BY SARDAR MOBEEN</span><div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">MOBEEN DIGITAL SOLUTIONS</div></div>`;
 }
 
 export function bindCommonNav(root: HTMLElement, onNavigate: (screen: ScreenId) => void): void {

@@ -1,8 +1,8 @@
 // Mobeen Strike AR — Complete 3D AR Game Domain Types
 // Created & Developed by Sardar Mobeen
 
-export type GraphicsPreset = 'low' | 'medium' | 'high' | 'ultra';
-export type FpsLimit = 30 | 60;
+export type GraphicsPreset = 'auto' | 'normal' | 'medium' | 'high' | 'hd' | 'ultra_hd' | 'low' | 'ultra';
+export type FpsLimit = 'auto' | 30 | 60 | 90 | 120;
 export type CameraQuality = 'low' | 'medium' | 'high';
 export type OrientationMode = 'auto_rotate' | 'landscape_lock' | 'portrait_menu';
 export type HudLayoutPreset = 'standard' | 'compact' | 'claw' | 'two_finger' | 'three_finger' | 'four_finger';
@@ -12,6 +12,31 @@ export type ColorblindMode = 'default' | 'protanopia' | 'deuteranopia' | 'tritan
 export type LanguageCode = 'en' | 'ur' | 'ar' | 'es';
 export type CrosshairStyle = 'cyber_dot' | 'tactical_cross' | 'ring_pulse' | 'chevron';
 export type RarityTier = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic';
+
+export type EmoteId =
+  | 'wave'
+  | 'salute'
+  | 'celebrate'
+  | 'laugh'
+  | 'tactical_point'
+  | 'sit_rest'
+  | 'victory_dance'
+  | 'squad_rally'
+  | 'weapon_check'
+  | 'thumbs_up'
+  | 'battle_cry'
+  | 'group_salute';
+
+export interface EmoteDefinition {
+  id: EmoteId;
+  name: string;
+  icon: string;
+  category: 'tactical' | 'social' | 'victory' | 'group';
+  durationSec: number;
+  supportsGroupSync: boolean;
+  description: string;
+  rarity: RarityTier;
+}
 
 export type ArModeType =
   | 'arcore_depth'
@@ -43,6 +68,7 @@ export interface DeviceCapabilities {
   recommendedGraphics: GraphicsPreset;
   recommendedFps: FpsLimit;
   android12Plus: boolean;
+  maxRefreshRateHz?: number;
 }
 
 export interface CoverZone {
@@ -173,7 +199,15 @@ export type CharacterId =
   | 'cyber_sarge'
   | 'coastal_marine'
   | 'mountain_ranger'
-  | 'apex_commander';
+  | 'apex_commander'
+  | 'captain_farooq'
+  | 'major_vikram'
+  | 'sgt_marcus'
+  | 'lt_yusuf'
+  | 'cpl_diego'
+  | 'capt_amara'
+  | 'spec_nadia'
+  | 'sgt_zara';
 
 export interface WeaponDefinition {
   id: WeaponId;
@@ -252,7 +286,7 @@ export interface CharacterDefinition {
   id: CharacterId;
   name: string;
   callsign: string;
-  gender?: 'male' | 'female';
+  gender: 'male' | 'female';
   rigModel?: 'soldier_vanguard' | 'soldier_valkyrie' | 'soldier_heavy' | 'soldier_specops';
   rarity: RarityTier;
   description: string;
@@ -262,6 +296,14 @@ export interface CharacterDefinition {
   unlockCost: number;
   currency?: CurrencyType;
   bonusText: string;
+  facialHair?: 'full_beard' | 'trimmed_beard' | 'goatee' | 'stubble' | 'clean_shaven';
+  skinTone?: string;
+  hairStyle?: 'buzz' | 'short_tactical' | 'swept' | 'ponytail' | 'bun' | 'braid';
+  hairColor?: string;
+  headgear?: 'fast_helmet' | 'nvg_helmet' | 'boonie_hat' | 'beret' | 'headset' | 'balaclava' | 'none';
+  buildScale?: [number, number, number];
+  signatureEmote?: EmoteId;
+  roleTag?: string;
 }
 
 export interface LoadoutPreset {
@@ -351,7 +393,9 @@ export type MapId =
   | 'mountain_ridge'
   | 'waterfront_harbor'
   | 'indoor_cqb'
-  | 'night_ops';
+  | 'night_ops'
+  | 'tdm_compound'
+  | 'tdm_warehouse';
 
 export type TeamId = 'alpha' | 'omega' | 'delta' | 'bravo' | 'echo' | 'foxtrot' | 'ffa' | 'spectator';
 export type BotDifficulty = 'easy' | 'normal' | 'hard';
@@ -410,6 +454,7 @@ export type EnemyType =
   | 'scout_drone'
   | 'striker_drone'
   | 'heavy_shield_drone'
+  | 'uav_large'
   | 'emp_disruptor'
   | 'stealth_assassin'
   | 'practice_target'
@@ -450,6 +495,8 @@ export interface MissionDefinition {
   xpReward: number;
   coinReward: number;
   diamondReward?: number;
+  coopSupported?: boolean;
+  maxCoopPlayers?: number;
 }
 
 export interface PrivacySettings {
@@ -714,8 +761,17 @@ export interface GameSettings {
   hudLayout: HudLayoutPreset;
   controlPreset?: ControlFingerPreset;
   savedHudPresetName?: string;
+  fireButtonOffsetX?: number;
   fireButtonOffsetY?: number;
+  fireButtonOpacity?: number;
+  aimButtonOffsetX?: number;
   adsButtonOffsetY?: number;
+  aimButtonOpacity?: number;
+  joystickOffsetX?: number;
+  joystickOffsetY?: number;
+  reloadButtonOffsetY?: number;
+  displayRefreshRateHz?: number;
+  equippedEmotes?: EmoteId[];
   leftHanded: boolean;
   autoRotation: boolean;
   hudOpacity: number;

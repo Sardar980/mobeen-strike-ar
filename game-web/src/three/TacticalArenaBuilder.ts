@@ -92,8 +92,8 @@ export function buildTacticalArena(graphics: GraphicsPreset, mapId: MapId = 'urb
   const group = new THREE.Group();
   const colliders: ColliderBox[] = [];
   const indoorZones: IndoorZone[] = [];
-  const mapBounds = mapId === 'indoor_cqb' || mapId === 'tactical_residence' ? 16.5 : 21.2;
-  const shadows = graphics !== 'low';
+  const mapBounds = mapId === 'indoor_cqb' || mapId === 'tactical_residence' ? 16.5 : 22.0;
+  const shadows = graphics !== 'low' && graphics !== 'normal';
 
   const theme = {
     tactical_residence: { sky: 0x222c38, fog: 0x1c2430, fogDens: 0.011, sun: 0xfff3de, sunInt: 1.9, amb: 1.15, groundTint: '#c8b89d', wallTint: '#e2ded5' },
@@ -106,6 +106,8 @@ export function buildTacticalArena(graphics: GraphicsPreset, mapId: MapId = 'urb
     waterfront_harbor: { sky: 0x3b4d63, fog: 0x4a5e75, fogDens: 0.015, sun: 0xfdba74, sunInt: 2.35, amb: 0.94, groundTint: '#475569', wallTint: '#64748b' },
     indoor_cqb: { sky: 0x121720, fog: 0x121720, fogDens: 0.02, sun: 0xdbeafe, sunInt: 1.4, amb: 1.05, groundTint: '#3a414a', wallTint: '#616a75' },
     night_ops: { sky: 0x070d1a, fog: 0x070d1a, fogDens: 0.024, sun: 0x8eb8f0, sunInt: 1.15, amb: 0.55, groundTint: '#1b2029', wallTint: '#343c47' },
+    tdm_compound: { sky: 0x5f7d99, fog: 0x718aa1, fogDens: 0.013, sun: 0xfff0d4, sunInt: 2.45, amb: 0.98, groundTint: '#52594d', wallTint: '#7a8078' },
+    tdm_warehouse: { sky: 0x1b222c, fog: 0x1f2733, fogDens: 0.015, sun: 0xf3e8d2, sunInt: 1.85, amb: 1.02, groundTint: '#343a42', wallTint: '#505863' },
   }[mapId];
 
   // Genuine v7.0 Multi-Channel 1024x1024 PBR Texture Materials
@@ -462,6 +464,73 @@ export function buildTacticalArena(graphics: GraphicsPreset, mapId: MapId = 'urb
     assetManager.mountGlbInto(group, 'street_lamp', [-5, 0.6, -5], 0, 1.0, false);
     assetManager.mountGlbInto(group, 'street_lamp', [5, 0.6, -5], 0, 1.0, false);
     spawnPoints = [[0, -5], [-9, -12], [9, -12], [-6, 2], [6, 2], [0, 6]];
+  } else if (mapId === 'tdm_compound') {
+    // SYMMETRICAL 3-LANE MILITARY TRAINING COMPOUND (Anti-spawn-camp walls, central killhouse, flanking concrete cover, watchtowers)
+    indoorZones.push({ minX: -5.2, maxX: 5.2, minZ: -4.2, maxZ: 4.2 });
+    // Central CQB Killhouse (open doorways North/South/East/West)
+    addBox(10.6, 0.28, 8.6, 0, 3.85, 0, matConcreteDark, false, shadows);
+    addBox(3.4, 3.8, 0.42, -3.5, 1.9, -4.1, matWall, true);
+    addBox(3.4, 3.8, 0.42, 3.5, 1.9, -4.1, matWall, true);
+    addBox(3.4, 3.8, 0.42, -3.5, 1.9, 4.1, matWall, true);
+    addBox(3.4, 3.8, 0.42, 3.5, 1.9, 4.1, matWall, true);
+    addBox(0.42, 3.8, 2.5, -5.1, 1.9, -2.8, matWall, true);
+    addBox(0.42, 3.8, 2.5, -5.1, 1.9, 2.8, matWall, true);
+    addBox(0.42, 3.8, 2.5, 5.1, 1.9, -2.8, matWall, true);
+    addBox(0.42, 3.8, 2.5, 5.1, 1.9, 2.8, matWall, true);
+    addBox(2.2, 1.15, 0.85, 0, 0.58, 0, matSandbag, true);
+
+    // Symmetrical North & South Team Spawn Protection Compounds (blocks direct spawn-to-spawn sniping)
+    for (const sz of [-15.5, 15.5]) {
+      addBox(7.2, 2.6, 0.55, 0, 1.3, sz, matConcreteDark, true);
+      addBox(4.2, 1.35, 0.55, -8.5, 0.68, sz * 0.78, matWall, true);
+      addBox(4.2, 1.35, 0.55, 8.5, 0.68, sz * 0.78, matWall, true);
+      assetManager.mountGlbInto(group, 'military_barricade', [-4.6, 0, sz * 0.62], 0, 1.0, shadows);
+      assetManager.mountGlbInto(group, 'military_barricade', [4.6, 0, sz * 0.62], 0, 1.0, shadows);
+    }
+    // East & West Flanking Tactical Container Lanes + Watchtowers
+    assetManager.mountGlbInto(group, 'shipping_container', [-13.5, 0, -5.5], 0, 1.0, shadows);
+    colliders.push({ minX: -15.05, maxX: -11.95, minZ: -8.5, maxZ: -2.5, maxY: 2.9 });
+    assetManager.mountGlbInto(group, 'shipping_container', [13.5, 0, 5.5], 0, 1.0, shadows);
+    colliders.push({ minX: 11.95, maxX: 15.05, minZ: 2.5, maxZ: 8.5, maxY: 2.9 });
+    assetManager.mountGlbInto(group, 'watchtower', [-16.8, 0, -15.5], 0, 1.0, shadows);
+    assetManager.mountGlbInto(group, 'watchtower', [16.8, 0, 15.5], Math.PI, 1.0, shadows);
+    assetManager.mountGlbInto(group, 'tactical_bunker', [-13.8, 0, 9.2], Math.PI / 2, 1.0, shadows);
+    assetManager.mountGlbInto(group, 'tactical_bunker', [13.8, 0, -9.2], -Math.PI / 2, 1.0, shadows);
+    spawnPoints = [[-10, 18], [10, 18], [0, 19], [-10, -18], [10, -18], [0, -19], [-16, 0], [16, 0]];
+  } else if (mapId === 'tdm_warehouse') {
+    // TACTICAL STEEL WAREHOUSE & STORAGE COMPLEX (Skylight roof beams, steel columns, shipping containers, catwalks & sandbag nests)
+    indoorZones.push({ minX: -20, maxX: 20, minZ: -20, maxZ: 20 });
+    // Perimeter warehouse roof trusses & steel support pillars
+    for (let pz = -16; pz <= 16; pz += 8) {
+      addBox(42, 0.45, 0.55, 0, 8.2, pz, matSteel, false, false);
+      addBox(0.65, 8.2, 0.65, -13.5, 4.1, pz, matConcreteDark, true);
+      addBox(0.65, 8.2, 0.65, 13.5, 4.1, pz, matConcreteDark, true);
+    }
+    // Overhead steel catwalk balconies (East & West)
+    addBox(3.6, 0.25, 34, -17.5, 4.2, 0, matSteel, false, shadows);
+    addBox(3.6, 0.25, 34, 17.5, 4.2, 0, matSteel, false, shadows);
+    // Symmetrical Storage Container Lanes & Central Sandbag Choke Point
+    const containers: Array<[number, number, number, THREE.Material]> = [
+      [-6.5, -7.5, 0, matContainerRust],
+      [6.5, -7.5, 0, matContainerBlue],
+      [-6.5, 7.5, 0, matContainerBlue],
+      [6.5, 7.5, 0, matContainerRust],
+      [0, -12.5, Math.PI / 2, matArmorOlive],
+      [0, 12.5, Math.PI / 2, matArmorOlive],
+    ];
+    for (const [cx, cz, ry, mat] of containers) {
+      const w = ry === 0 ? 2.6 : 6.2;
+      const d = ry === 0 ? 6.2 : 2.6;
+      addBox(w, 2.75, d, cx, 1.38, cz, mat, true);
+    }
+    // Central sandbag fortified cover ring + supply crates
+    addBox(3.2, 1.15, 0.75, 0, 0.58, -2.6, matSandbag, true);
+    addBox(3.2, 1.15, 0.75, 0, 0.58, 2.6, matSandbag, true);
+    assetManager.mountGlbInto(group, 'supply_crate', [-2.8, 0, 0], 0.3, 1.15, shadows);
+    assetManager.mountGlbInto(group, 'supply_crate', [2.8, 0, 0], -0.3, 1.15, shadows);
+    assetManager.mountGlbInto(group, 'armored_apc_hull', [11.5, 0, 0], Math.PI / 2, 0.9, shadows);
+    colliders.push({ minX: 8.5, maxX: 14.5, minZ: -1.4, maxZ: 1.4, maxY: 2.4 });
+    spawnPoints = [[-11, 17], [11, 17], [0, 18.5], [-11, -17], [11, -17], [0, -18.5], [-15, 0], [15, 0]];
   } else {
     // URBAN OUTPOST, DESERT OUTPOST & NIGHT OPS share high-detail compound architecture with distinct biome assets & lighting
     if (mapId === 'urban_outpost' || mapId === 'night_ops') {

@@ -568,11 +568,34 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
               : cat === 'game'
               ? `
               <div class="card card-neon">
-                <div class="card-title">🎮 Graphics, Orientation, Controls &amp; Audio</div>
+                <div class="card-title">🎮 5-Tier Graphics, Refresh-Aware FPS &amp; Orientation</div>
+                <div style="font-size:11px;color:#38bdf8;margin-bottom:8px;padding:6px 10px;border-radius:8px;background:rgba(15,23,42,0.82);border:1px solid rgba(56,189,248,0.28);">
+                  📺 Detected Display Max Refresh Rate: <b id="g-detected-hz">${nativeBridge.getMaxRefreshRateHz()} Hz</b>
+                  &bull; ${nativeBridge.getMaxRefreshRateHz() >= 120 ? 'Supports 30 / 60 / 90 / 120 FPS' : nativeBridge.getMaxRefreshRateHz() >= 90 ? 'Supports 30 / 60 / 90 FPS (120 FPS unsupported on this panel)' : 'Supports 30 / 60 FPS (90/120 FPS capped by 60 Hz display)'}
+                </div>
                 <div class="grid-2">
                   <div class="field"><label>Camera View Mode</label><select class="select" id="g-cam-mode"><option value="fp" ${(s.cameraMode || 'fp') === 'fp' ? 'selected' : ''}>First Person (FP — Hands &amp; Weapon)</option><option value="tp" ${s.cameraMode === 'tp' ? 'selected' : ''}>Third Person (TP — Full-Body Operator)</option></select></div>
-                  <div class="field"><label>Graphics Preset</label><select class="select" id="g-gfx"><option value="low" ${s.graphics === 'low' ? 'selected' : ''}>Low (Infinix Smart 9)</option><option value="medium" ${s.graphics === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${s.graphics === 'high' ? 'selected' : ''}>High</option><option value="ultra" ${s.graphics === 'ultra' ? 'selected' : ''}>Ultra (3D Max)</option></select></div>
-                  <div class="field"><label>Frame Rate</label><select class="select" id="g-fps"><option value="30" ${s.fpsLimit === 30 ? 'selected' : ''}>30 FPS</option><option value="60" ${s.fpsLimit === 60 ? 'selected' : ''}>60 FPS</option></select></div>
+                  <div class="field">
+                    <label>Graphics Quality (5 Tiers)</label>
+                    <select class="select" id="g-gfx">
+                      <option value="auto" ${s.graphics === 'auto' ? 'selected' : ''}>Auto (Recommended)</option>
+                      <option value="normal" ${s.graphics === 'normal' || s.graphics === 'low' ? 'selected' : ''}>Normal (Low-End Devices)</option>
+                      <option value="medium" ${s.graphics === 'medium' ? 'selected' : ''}>Medium (Balanced)</option>
+                      <option value="high" ${s.graphics === 'high' ? 'selected' : ''}>High (Crisp Shadows &amp; PBR)</option>
+                      <option value="hd" ${s.graphics === 'hd' ? 'selected' : ''}>HD (1536 Shadows • 340m View)</option>
+                      <option value="ultra_hd" ${s.graphics === 'ultra_hd' || s.graphics === 'ultra' ? 'selected' : ''}>Ultra HD (2048 Shadows • Max Detail)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Frame Rate Target</label>
+                    <select class="select" id="g-fps">
+                      <option value="auto" ${s.fpsLimit === 'auto' ? 'selected' : ''}>Auto (Match Display)</option>
+                      <option value="30" ${s.fpsLimit === 30 ? 'selected' : ''}>30 FPS (Battery Saver)</option>
+                      <option value="60" ${s.fpsLimit === 60 ? 'selected' : ''}>60 FPS (Standard Smooth)</option>
+                      <option value="90" ${s.fpsLimit === 90 ? 'selected' : ''}>90 FPS ${nativeBridge.getMaxRefreshRateHz() < 90 ? '(Display Capped at 60 Hz)' : '(High Refresh ✓)'}</option>
+                      <option value="120" ${s.fpsLimit === 120 ? 'selected' : ''}>120 FPS ${nativeBridge.getMaxRefreshRateHz() < 120 ? '(Display Capped — May Not Reach 120)' : '(Pro Refresh ✓)'}</option>
+                    </select>
+                  </div>
                   <div class="field"><label>Texture Quality</label><select class="select" id="g-tex"><option value="low" ${s.textureQuality === 'low' ? 'selected' : ''}>Low</option><option value="medium" ${s.textureQuality === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${s.textureQuality === 'high' ? 'selected' : ''}>High</option></select></div>
                   <div class="field"><label>Shadow Quality</label><select class="select" id="g-shd"><option value="off" ${s.shadowQuality === 'off' ? 'selected' : ''}>Off</option><option value="low" ${s.shadowQuality === 'low' ? 'selected' : ''}>Low</option><option value="high" ${s.shadowQuality === 'high' ? 'selected' : ''}>High</option></select></div>
                   <div class="field"><label>Effects Quality</label><select class="select" id="g-fx"><option value="low" ${s.effectsQuality === 'low' ? 'selected' : ''}>Low</option><option value="medium" ${s.effectsQuality === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${s.effectsQuality === 'high' ? 'selected' : ''}>High</option></select></div>
@@ -585,17 +608,36 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
                   <div class="field"><label>WebRTC Voice Chat</label><select class="select" id="g-vc"><option value="muted" ${s.voiceChatMode === 'muted' ? 'selected' : ''}>Muted (No Mic Needed)</option><option value="ptt" ${s.voiceChatMode === 'ptt' ? 'selected' : ''}>Push-to-Talk (Team/All)</option><option value="open" ${s.voiceChatMode === 'open' ? 'selected' : ''}>Open Mic (Squad)</option></select></div>
                   <div class="field"><label>Language</label><select class="select" id="g-lang"><option value="en" ${s.language === 'en' ? 'selected' : ''}>English</option><option value="ur" ${s.language === 'ur' ? 'selected' : ''}>اردو</option><option value="ar" ${s.language === 'ar' ? 'selected' : ''}>العربية</option><option value="es" ${s.language === 'es' ? 'selected' : ''}>Español</option></select></div>
                 </div>
-                <div class="card" style="background:rgba(6,11,24,0.75);margin:8px 0;">
+                ${
+                  s.graphics === 'ultra_hd' || s.graphics === 'ultra'
+                    ? `<div style="font-size:11px;color:#fbbf24;margin-bottom:8px;padding:6px 10px;border-radius:8px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.4);">⚠️ Ultra HD uses 2048 shadow maps &amp; 2.0x DPR. Lower to Normal/Medium if your phone warms up or drops below 30 FPS.</div>`
+                    : ''
+                }
+                <div class="card" style="background:rgba(6,11,24,0.82);margin:8px 0;border-color:rgba(212,166,74,0.35);">
                   <div class="row-between" style="margin-bottom:6px;">
-                    <b style="font-size:12px;color:#facc15;">🎮 Saved Custom HUD Layout (${esc(s.savedHudPresetName || 'Default Tactical')})</b>
-                    <button type="button" id="btn-test-range" class="btn btn-sm btn-emerald" style="min-height:28px;">🎯 Training Range</button>
+                    <b style="font-size:12px;color:#facc15;">🎮 Interactive Mobile Controls Customizer (${esc(s.savedHudPresetName || 'Default Tactical')})</b>
+                    <button type="button" id="btn-test-range" class="btn btn-sm btn-emerald" style="min-height:28px;">🎯 Test in Range</button>
                   </div>
-                  <div class="field"><label>Touch Button Size (${Math.round((s.buttonSize || 1) * 100)}%)</label><input type="range" id="g-btnsz" min="0.8" max="1.35" step="0.05" value="${s.buttonSize || 1}" style="width:100%;" /></div>
-                  <div class="field"><label>Fire Trigger Vertical Offset (${s.fireButtonOffsetY || 0}px)</label><input type="range" id="g-fire-y" min="-60" max="40" step="5" value="${s.fireButtonOffsetY || 0}" style="width:100%;" /></div>
-                  <div class="field"><label>ADS / Stance Row Vertical Offset (${s.adsButtonOffsetY || 0}px)</label><input type="range" id="g-ads-y" min="-60" max="40" step="5" value="${s.adsButtonOffsetY || 0}" style="width:100%;" /></div>
+                  <div style="font-size:10px;color:#94a3b8;margin-bottom:6px;">Drag <b>JOYSTICK</b>, <b>AIM</b>, <b>FIRE</b>, or <b>RELOAD</b> anywhere inside the safe-area preview below, then tap Save HUD Layout.</div>
+                  <div id="hud-customizer-stage" class="customizer-stage">
+                    <div id="drag-node-joy" class="customizer-node" data-drag-ctrl="joy" style="width:62px;height:62px;border:2px solid #38bdf8;background:rgba(14,116,144,0.55);left:${Math.max(10, Math.min(130, 22 + (s.joystickOffsetX || 0) * 0.6))}px;bottom:${Math.max(10, Math.min(130, 20 - (s.joystickOffsetY || 0) * 0.6))}px;">JOY</div>
+                    <div id="drag-node-rel" class="customizer-node" data-drag-ctrl="rel" style="width:42px;height:42px;border:2px solid #facc15;background:rgba(161,98,7,0.72);left:128px;bottom:${Math.max(10, Math.min(150, 22 - (s.reloadButtonOffsetY || 0) * 0.6))}px;">🔋</div>
+                    <div id="drag-node-aim" class="customizer-node" data-drag-ctrl="aim" style="width:52px;height:52px;border:2px solid #38bdf8;background:rgba(14,116,144,0.84);opacity:${s.aimButtonOpacity ?? 0.94};right:${Math.max(16, Math.min(170, 96 - (s.aimButtonOffsetX || 0) * 0.6))}px;bottom:${Math.max(12, Math.min(145, 58 - (s.adsButtonOffsetY || 0) * 0.6))}px;">🎯 AIM</div>
+                    <div id="drag-node-fire" class="customizer-node" data-drag-ctrl="fire" style="width:64px;height:64px;border:2px solid #facc15;background:rgba(220,38,38,0.88);opacity:${s.fireButtonOpacity ?? 0.94};right:${Math.max(14, Math.min(150, 20 - (s.fireButtonOffsetX || 0) * 0.6))}px;bottom:${Math.max(12, Math.min(135, 18 - (s.fireButtonOffsetY || 0) * 0.6))}px;">FIRE</div>
+                  </div>
+                  <div class="grid-2">
+                    <div class="field"><label>Touch Button Size (${Math.round((s.buttonSize || 1) * 100)}%)</label><input type="range" id="g-btnsz" min="0.8" max="1.35" step="0.05" value="${s.buttonSize || 1}" style="width:100%;" /></div>
+                    <div class="field"><label>Crosshair Reticle Size (${Math.round((s.crosshairSize || 1.15) * 100)}%)</label><input type="range" id="g-xhsz" min="0.8" max="1.6" step="0.05" value="${s.crosshairSize || 1.15}" style="width:100%;" /></div>
+                    <div class="field"><label>Fire Opacity (${Math.round((s.fireButtonOpacity ?? 0.94) * 100)}%)</label><input type="range" id="g-fire-op" min="0.35" max="1" step="0.05" value="${s.fireButtonOpacity ?? 0.94}" style="width:100%;" /></div>
+                    <div class="field"><label>Aim Opacity (${Math.round((s.aimButtonOpacity ?? 0.94) * 100)}%)</label><input type="range" id="g-aim-op" min="0.35" max="1" step="0.05" value="${s.aimButtonOpacity ?? 0.94}" style="width:100%;" /></div>
+                    <div class="field"><label>Fire Offset X (${s.fireButtonOffsetX || 0}px)</label><input type="range" id="g-fire-x" min="-80" max="30" step="4" value="${s.fireButtonOffsetX || 0}" style="width:100%;" /></div>
+                    <div class="field"><label>Fire Offset Y (${s.fireButtonOffsetY || 0}px)</label><input type="range" id="g-fire-y" min="-80" max="24" step="4" value="${s.fireButtonOffsetY || 0}" style="width:100%;" /></div>
+                    <div class="field"><label>Aim Offset X (${s.aimButtonOffsetX || 0}px)</label><input type="range" id="g-aim-x" min="-80" max="40" step="4" value="${s.aimButtonOffsetX || 0}" style="width:100%;" /></div>
+                    <div class="field"><label>Aim Offset Y (${s.adsButtonOffsetY || 0}px)</label><input type="range" id="g-ads-y" min="-80" max="24" step="4" value="${s.adsButtonOffsetY || 0}" style="width:100%;" /></div>
+                  </div>
                   <div class="row" style="gap:6px;">
                     <button type="button" id="btn-save-hud" class="btn btn-sm btn-gold" style="flex:1;">💾 Save HUD Layout</button>
-                    <button type="button" id="btn-reset-hud" class="btn btn-sm btn-ghost">↺ Reset HUD</button>
+                    <button type="button" id="btn-reset-hud" class="btn btn-sm btn-ghost">↺ Reset to Default</button>
                   </div>
                 </div>
                 <div class="field"><label>Resolution Scale (${Math.round(s.resolutionScale * 100)}%)</label><input type="range" id="g-res" min="0.6" max="1" step="0.05" value="${s.resolutionScale}" style="width:100%;" /></div>
@@ -605,7 +647,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
                 <div class="field"><label>HUD Opacity (${Math.round(s.hudOpacity * 100)}%)</label><input type="range" id="g-hud" min="0.4" max="1" step="0.05" value="${s.hudOpacity}" style="width:100%;" /></div>
                 <div class="card" style="background:rgba(6,11,24,0.75);margin:8px 0;">
                   <div class="row-between" style="margin-bottom:6px;">
-                    <b style="font-size:12px;color:#00f0ff;">🔊 Audio Mixer (Spatial SFX • Independent Music)</b>
+                    <b style="font-size:12px;color:#00f0ff;">🔊 Audio Mixer (Weapon-Specific SFX • Independent Music)</b>
                     <button type="button" id="btn-mute-all" class="btn btn-sm ${s.masterVolume === 0 ? 'btn-danger' : 'btn-ghost'}" style="min-height:28px;">${s.masterVolume === 0 ? '🔇 Unmute All' : '🔊 Mute All'}</button>
                   </div>
                   <div class="field"><label>Master Volume (${Math.round(s.masterVolume * 100)}%)</label><input type="range" id="g-vol" min="0" max="1" step="0.05" value="${s.masterVolume}" style="width:100%;" /></div>
@@ -711,10 +753,10 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
             `
           }
 
-          <div class="card" style="text-align:center;background:rgba(6,11,24,0.88);">
-            <div style="font-size:11px;font-weight:900;color:#00f0ff;letter-spacing:1.6px;">MOBEEN STRIKE AR • v7.1.1</div>
-            <div class="aaa-credit-gold" style="font-size:11px;margin-top:4px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
-            <div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
+          <div class="card" style="text-align:center;background:rgba(8,12,20,0.92);border-color:rgba(212,166,74,0.38);">
+            <div style="font-size:11px;font-weight:900;color:#38bdf8;letter-spacing:1.6px;">MOBEEN STRIKE AR • v8.0.0</div>
+            <div class="aaa-credit-gold" style="font-size:12px;margin-top:4px;letter-spacing:1.8px;">CREATED BY SARDAR MOBEEN</div>
+            <div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;letter-spacing:1.6px;">MOBEEN DIGITAL SOLUTIONS</div>
           </div>
           ${renderBrandFooter()}
         </div>
@@ -724,6 +766,53 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
 
     bindCommonNav(root, actions.navigate);
     root.querySelectorAll<HTMLElement>('[data-sc]').forEach((b) => b.addEventListener('click', () => { cat = b.getAttribute('data-sc') as typeof cat; draw(); }));
+
+    // Interactive Drag-to-Customize Mobile Control Nodes
+    const stageEl = root.querySelector('#hud-customizer-stage') as HTMLElement | null;
+    if (stageEl) {
+      let dragTarget: { el: HTMLElement; kind: string; startX: number; startY: number; origX: number; origY: number } | null = null;
+      stageEl.querySelectorAll<HTMLElement>('[data-drag-ctrl]').forEach((node) => {
+        node.addEventListener('pointerdown', (ev) => {
+          ev.preventDefault();
+          node.setPointerCapture?.(ev.pointerId);
+          const cur = backend.getSettings();
+          const kind = node.getAttribute('data-drag-ctrl') || '';
+          const origX = kind === 'fire' ? (cur.fireButtonOffsetX || 0) : kind === 'aim' ? (cur.aimButtonOffsetX || 0) : (cur.joystickOffsetX || 0);
+          const origY = kind === 'fire' ? (cur.fireButtonOffsetY || 0) : kind === 'aim' ? (cur.adsButtonOffsetY || 0) : kind === 'rel' ? (cur.reloadButtonOffsetY || 0) : (cur.joystickOffsetY || 0);
+          dragTarget = { el: node, kind, startX: ev.clientX, startY: ev.clientY, origX, origY };
+        });
+        node.addEventListener('pointermove', (ev) => {
+          if (!dragTarget || dragTarget.el !== node) return;
+          const dx = Math.round(ev.clientX - dragTarget.startX);
+          const dy = Math.round(ev.clientY - dragTarget.startY);
+          const nx = Math.max(-80, Math.min(40, dragTarget.origX + dx));
+          const ny = Math.max(-80, Math.min(24, dragTarget.origY + dy));
+          if (dragTarget.kind === 'fire') {
+            node.style.right = `${Math.max(14, Math.min(150, 20 - nx * 0.6))}px`;
+            node.style.bottom = `${Math.max(12, Math.min(135, 18 - ny * 0.6))}px`;
+            backend.updateSettings({ fireButtonOffsetX: nx, fireButtonOffsetY: ny });
+          } else if (dragTarget.kind === 'aim') {
+            node.style.right = `${Math.max(16, Math.min(170, 96 - nx * 0.6))}px`;
+            node.style.bottom = `${Math.max(12, Math.min(145, 58 - ny * 0.6))}px`;
+            backend.updateSettings({ aimButtonOffsetX: nx, adsButtonOffsetY: ny });
+          } else if (dragTarget.kind === 'rel') {
+            node.style.bottom = `${Math.max(10, Math.min(150, 22 - ny * 0.6))}px`;
+            backend.updateSettings({ reloadButtonOffsetY: ny });
+          } else if (dragTarget.kind === 'joy') {
+            node.style.left = `${Math.max(10, Math.min(130, 22 + nx * 0.6))}px`;
+            node.style.bottom = `${Math.max(10, Math.min(130, 20 - ny * 0.6))}px`;
+            backend.updateSettings({ joystickOffsetX: nx, joystickOffsetY: ny });
+          }
+        });
+        const endDrag = () => {
+          if (!dragTarget || dragTarget.el !== node) return;
+          dragTarget = null;
+          showToast('Button position updated! Tap Save HUD Layout to confirm.');
+        };
+        node.addEventListener('pointerup', endDrag);
+        node.addEventListener('pointercancel', endDrag);
+      });
+    }
 
     // Account listeners
     root.querySelector('#form-link-email')?.addEventListener('submit', async (e) => {
@@ -776,7 +865,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
 
     // Saved HUD Layout & Training Range Quick-Launch
     root.querySelector('#btn-test-range')?.addEventListener('click', () => {
-      actions.launchMatch({ mode: 'training_ground', title: 'TRAINING RANGE — HUD & SENSITIVITY TEST', mapId: 'urban_outpost', practiceBots: true });
+      actions.launchMatch({ mode: 'training_ground', title: 'TRAINING RANGE — HUD & SENSITIVITY TEST', mapId: 'tdm_compound', practiceBots: true, forceNonAr: true });
     });
     root.querySelector('#btn-save-hud')?.addEventListener('click', () => {
       const preset = (root.querySelector('#g-ctrl-preset') as HTMLSelectElement)?.value as ControlFingerPreset;
@@ -784,8 +873,13 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
       backend.updateSettings({
         controlPreset: preset,
         savedHudPresetName: label,
+        fireButtonOffsetX: Number((root.querySelector('#g-fire-x') as HTMLInputElement)?.value || 0),
         fireButtonOffsetY: Number((root.querySelector('#g-fire-y') as HTMLInputElement)?.value || 0),
+        fireButtonOpacity: Number((root.querySelector('#g-fire-op') as HTMLInputElement)?.value || 0.94),
+        aimButtonOffsetX: Number((root.querySelector('#g-aim-x') as HTMLInputElement)?.value || 0),
         adsButtonOffsetY: Number((root.querySelector('#g-ads-y') as HTMLInputElement)?.value || 0),
+        aimButtonOpacity: Number((root.querySelector('#g-aim-op') as HTMLInputElement)?.value || 0.94),
+        crosshairSize: Number((root.querySelector('#g-xhsz') as HTMLInputElement)?.value || 1.15),
         buttonSize: Number((root.querySelector('#g-btnsz') as HTMLInputElement)?.value || 1),
       });
       showToast(`Saved HUD Layout: ${label}`);
@@ -795,8 +889,16 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
       backend.updateSettings({
         controlPreset: 'two_finger',
         savedHudPresetName: 'Default Tactical',
+        fireButtonOffsetX: 0,
         fireButtonOffsetY: 0,
+        fireButtonOpacity: 0.94,
+        aimButtonOffsetX: 0,
         adsButtonOffsetY: 0,
+        aimButtonOpacity: 0.94,
+        joystickOffsetX: 0,
+        joystickOffsetY: 0,
+        reloadButtonOffsetY: 0,
+        crosshairSize: 1.15,
         buttonSize: 1.0,
       });
       showToast('HUD Layout reset to default.');
@@ -821,12 +923,14 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
       showToast(nextVol === 0 ? 'All Audio Muted' : 'Audio Unmuted');
       draw();
     });
-    root.querySelectorAll('#g-cam-mode,#g-gfx,#g-fps,#g-tex,#g-shd,#g-fx,#g-cam,#g-orient,#g-ctrl-preset,#g-hudl,#g-xh,#g-cb,#g-vc,#g-lang,#g-res,#g-btnsz,#g-fire-y,#g-ads-y,#g-csens,#g-asens,#g-adssens,#g-hud,#g-vol,#g-sfx,#g-wvol,#g-amb,#g-mus,#g-vvol,#g-autopick,#g-autorel,#g-invy,#g-gyro,#g-dynres,#g-vib,#g-vib-int,#g-rot,#g-lh,#g-batt').forEach((el) =>
+    root.querySelectorAll('#g-cam-mode,#g-gfx,#g-fps,#g-tex,#g-shd,#g-fx,#g-cam,#g-orient,#g-ctrl-preset,#g-hudl,#g-xh,#g-xhsz,#g-cb,#g-vc,#g-lang,#g-res,#g-btnsz,#g-fire-x,#g-fire-y,#g-fire-op,#g-aim-x,#g-ads-y,#g-aim-op,#g-csens,#g-asens,#g-adssens,#g-hud,#g-vol,#g-sfx,#g-wvol,#g-amb,#g-mus,#g-vvol,#g-autopick,#g-autorel,#g-invy,#g-gyro,#g-dynres,#g-vib,#g-vib-int,#g-rot,#g-lh,#g-batt').forEach((el) =>
       el.addEventListener('change', () => {
+        const rawFps = (root.querySelector('#g-fps') as HTMLSelectElement).value;
+        const parsedFps: FpsLimit = rawFps === 'auto' ? 'auto' : (Number(rawFps) as FpsLimit);
         const next = backend.updateSettings({
           cameraMode: (root.querySelector('#g-cam-mode') as HTMLSelectElement).value as CameraMode,
           graphics: (root.querySelector('#g-gfx') as HTMLSelectElement).value as GraphicsPreset,
-          fpsLimit: Number((root.querySelector('#g-fps') as HTMLSelectElement).value) as FpsLimit,
+          fpsLimit: parsedFps,
           textureQuality: (root.querySelector('#g-tex') as HTMLSelectElement).value as 'low' | 'medium' | 'high',
           shadowQuality: (root.querySelector('#g-shd') as HTMLSelectElement).value as 'off' | 'low' | 'high',
           effectsQuality: (root.querySelector('#g-fx') as HTMLSelectElement).value as 'low' | 'medium' | 'high',
@@ -835,13 +939,18 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           controlPreset: (root.querySelector('#g-ctrl-preset') as HTMLSelectElement).value as ControlFingerPreset,
           hudLayout: (root.querySelector('#g-hudl') as HTMLSelectElement).value as HudLayoutPreset,
           crosshairStyle: (root.querySelector('#g-xh') as HTMLSelectElement).value as CrosshairStyle,
+          crosshairSize: Number((root.querySelector('#g-xhsz') as HTMLInputElement)?.value ?? 1.15),
           colorblindMode: (root.querySelector('#g-cb') as HTMLSelectElement).value as ColorblindMode,
           voiceChatMode: (root.querySelector('#g-vc') as HTMLSelectElement).value as 'muted' | 'ptt' | 'open',
           language: (root.querySelector('#g-lang') as HTMLSelectElement).value as LanguageCode,
           resolutionScale: Number((root.querySelector('#g-res') as HTMLInputElement).value),
           buttonSize: Number((root.querySelector('#g-btnsz') as HTMLInputElement).value),
+          fireButtonOffsetX: Number((root.querySelector('#g-fire-x') as HTMLInputElement)?.value ?? 0),
           fireButtonOffsetY: Number((root.querySelector('#g-fire-y') as HTMLInputElement).value),
+          fireButtonOpacity: Number((root.querySelector('#g-fire-op') as HTMLInputElement)?.value ?? 0.94),
+          aimButtonOffsetX: Number((root.querySelector('#g-aim-x') as HTMLInputElement)?.value ?? 0),
           adsButtonOffsetY: Number((root.querySelector('#g-ads-y') as HTMLInputElement).value),
+          aimButtonOpacity: Number((root.querySelector('#g-aim-op') as HTMLInputElement)?.value ?? 0.94),
           cameraSensitivity: Number((root.querySelector('#g-csens') as HTMLInputElement).value),
           aimSensitivity: Number((root.querySelector('#g-asens') as HTMLInputElement).value),
           adsSensitivity: Number((root.querySelector('#g-adssens') as HTMLInputElement).value),

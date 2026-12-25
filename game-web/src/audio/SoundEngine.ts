@@ -29,14 +29,23 @@ export type StudioAudioId =
   | 'sfx_weapon_pistol'
   | 'sfx_weapon_deagle'
   | 'sfx_weapon_rifle'
+  | 'sfx_weapon_m4'
   | 'sfx_weapon_ak47'
+  | 'sfx_weapon_scar'
   | 'sfx_weapon_smg'
+  | 'sfx_weapon_uzi'
+  | 'sfx_weapon_mp5'
+  | 'sfx_weapon_p90'
   | 'sfx_weapon_shotgun'
   | 'sfx_weapon_sniper'
   | 'sfx_weapon_lmg'
   | 'sfx_weapon_rpg'
+  | 'sfx_weapon_suppressed'
+  | 'sfx_dry_fire'
   | 'sfx_reload_mag'
   | 'sfx_reload_bolt'
+  | 'sfx_reload_shotgun'
+  | 'sfx_coin_pickup'
   | 'sfx_explosion_heavy'
   | 'sfx_footstep_tactical'
   | 'sfx_vehicle_jeep'
@@ -78,14 +87,23 @@ export const ALL_STUDIO_AUDIO: StudioAudioId[] = [
   'sfx_weapon_pistol',
   'sfx_weapon_deagle',
   'sfx_weapon_rifle',
+  'sfx_weapon_m4',
   'sfx_weapon_ak47',
+  'sfx_weapon_scar',
   'sfx_weapon_smg',
+  'sfx_weapon_uzi',
+  'sfx_weapon_mp5',
+  'sfx_weapon_p90',
   'sfx_weapon_shotgun',
   'sfx_weapon_sniper',
   'sfx_weapon_lmg',
   'sfx_weapon_rpg',
+  'sfx_weapon_suppressed',
+  'sfx_dry_fire',
   'sfx_reload_mag',
   'sfx_reload_bolt',
+  'sfx_reload_shotgun',
+  'sfx_coin_pickup',
   'sfx_explosion_heavy',
   'sfx_footstep_tactical',
   'sfx_vehicle_jeep',
@@ -433,22 +451,88 @@ export class SoundEngine {
     osc.stop(now + durationSec + 0.01);
   }
 
-  /** Distinct realistic firing audio per weapon class using loaded studio WAV samples + synth fallback */
-  playWeaponFire(type: WeaponDefinition['soundType'], pan = 0, distanceMeters = 0): void {
-    const wavMap: Record<WeaponDefinition['soundType'], StudioAudioId> = {
-      pistol: 'sfx_weapon_pistol',
-      rifle: 'sfx_weapon_rifle',
-      smg: 'sfx_weapon_smg',
-      shotgun: 'sfx_weapon_shotgun',
-      sniper: 'sfx_weapon_sniper',
-      cannon: 'sfx_weapon_lmg',
-      dual: 'sfx_weapon_deagle',
-      rpg: 'sfx_weapon_rpg',
-    };
-    const rate = 0.96 + Math.random() * 0.08;
-    if (this.playBufferOneShot(wavMap[type] || 'sfx_weapon_rifle', type === 'rpg' ? 0.9 : 0.68, pan, distanceMeters, rate)) {
+  /** Resolve exact realistic firing WAV per individual weapon ID & suppressor state */
+  resolveWeaponFireAudio(type: WeaponDefinition['soundType'], weaponId?: string, suppressed = false): StudioAudioId {
+    if (suppressed && type !== 'rpg' && type !== 'shotgun') return 'sfx_weapon_suppressed';
+    switch (weaponId) {
+      case 'm4a1':
+      case 'm16_tactical':
+      case 'g36':
+      case 'aug':
+      case 'famas':
+      case 'vanguard_plasma':
+      case 'helios_carbine':
+        return 'sfx_weapon_m4';
+      case 'ak_47':
+      case 'ak_74':
+        return 'sfx_weapon_ak47';
+      case 'scar_l':
+      case 'mk14_dmr':
+        return 'sfx_weapon_scar';
+      case 'uzi':
+      case 'glock_18':
+        return 'sfx_weapon_uzi';
+      case 'mp5':
+      case 'mp7':
+      case 'mp7_suppressed':
+      case 'vector':
+      case 'ump45':
+      case 'hyperion_smg':
+        return weaponId === 'mp7_suppressed' ? 'sfx_weapon_suppressed' : 'sfx_weapon_mp5';
+      case 'p90':
+        return 'sfx_weapon_p90';
+      case 'desert_eagle':
+      case 'revolver_357':
+      case 'mythic_eclipse':
+        return 'sfx_weapon_deagle';
+      case 'usp':
+        return 'sfx_weapon_suppressed';
+      case 'm870_shotgun':
+      case 'spas_12':
+      case 'aa12_autoshotgun':
+      case 'nova_scatter':
+        return 'sfx_weapon_shotgun';
+      case 'awm_sniper':
+      case 'svd_semi_sniper':
+      case 'spectre_precision':
+        return 'sfx_weapon_sniper';
+      case 'm249_lmg':
+      case 'titan_cannon':
+        return 'sfx_weapon_lmg';
+      case 'rpg_7':
+      case 'mgl_40':
+      case 'at4_launcher':
+        return 'sfx_weapon_rpg';
+      default: {
+        const wavMap: Record<WeaponDefinition['soundType'], StudioAudioId> = {
+          pistol: 'sfx_weapon_pistol',
+          rifle: 'sfx_weapon_m4',
+          smg: 'sfx_weapon_mp5',
+          shotgun: 'sfx_weapon_shotgun',
+          sniper: 'sfx_weapon_sniper',
+          cannon: 'sfx_weapon_lmg',
+          dual: 'sfx_weapon_deagle',
+          rpg: 'sfx_weapon_rpg',
+        };
+        return wavMap[type] || 'sfx_weapon_m4';
+      }
+    }
+  }
+
+  /** Distinct realistic firing audio per weapon model using loaded studio WAV samples + synth fallback */
+  playWeaponFire(
+    type: WeaponDefinition['soundType'],
+    pan = 0,
+    distanceMeters = 0,
+    weaponId?: string,
+    suppressed = false
+  ): void {
+    const audioId = this.resolveWeaponFireAudio(type, weaponId, suppressed);
+    const rate = 0.97 + Math.random() * 0.06;
+    if (this.playBufferOneShot(audioId, type === 'rpg' ? 0.92 : suppressed ? 0.52 : 0.72, pan, distanceMeters, rate)) {
       return;
     }
+    void this.loadBuffer(audioId);
     // Immediate zero-latency procedural fallback while WAV buffer finishes decoding
     switch (type) {
       case 'pistol':
@@ -484,6 +568,24 @@ export class SoundEngine {
         this.playFilteredBurst(0.085, 2050, 0.36, pan, 0, 0.25);
         break;
     }
+  }
+
+  playDryFire(): void {
+    if (this.playBufferOneShot('sfx_dry_fire', 0.55, 0, 0, 1.0)) return;
+    void this.loadBuffer('sfx_dry_fire');
+    this.playFilteredBurst(0.035, 3200, 0.22, 0, 0, 0.22);
+  }
+
+  playShotgunReload(): void {
+    if (this.playBufferOneShot('sfx_reload_shotgun', 0.65, 0, 0, 1.0)) return;
+    void this.loadBuffer('sfx_reload_shotgun');
+    this.playFilteredBurst(0.09, 1750, 0.28, 0, 0, 0.28);
+  }
+
+  playCoinPickup(): void {
+    if (this.playBufferOneShot('sfx_coin_pickup', 0.7, 0, 0, 1.0)) return;
+    void this.loadBuffer('sfx_coin_pickup');
+    this.playLowPunch(1320, 1980, 0.14, 0.22);
   }
 
   playFootstep(sprinting: boolean, pan = 0, distanceMeters = 0): void {
