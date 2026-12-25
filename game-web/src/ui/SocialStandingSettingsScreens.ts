@@ -641,7 +641,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           }
 
           <div class="card" style="text-align:center;background:rgba(6,11,24,0.88);">
-            <div style="font-size:11px;font-weight:900;color:#00f0ff;letter-spacing:1.6px;">MOBEEN STRIKE AR • v6.0.0</div>
+            <div style="font-size:11px;font-weight:900;color:#00f0ff;letter-spacing:1.6px;">MOBEEN STRIKE AR • v7.0.0</div>
             <div class="aaa-credit-gold" style="font-size:11px;margin-top:4px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
             <div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
           </div>

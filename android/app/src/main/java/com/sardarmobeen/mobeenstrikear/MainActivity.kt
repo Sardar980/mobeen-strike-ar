@@ -135,15 +135,40 @@ class MainActivity : AppCompatActivity() {
 
     private fun enableEdgeToEdgeSafeArea() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes.layoutInDisplayCutoutMode =
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
         val root = findViewById<View>(R.id.rootContainer)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+        // CRITICAL v7.0 FIX: Keep rootContainer padding at 0 so CameraX PreviewView & WebGL Canvas
+        // ALWAYS fill 100% edge-to-edge fullscreen (never half-screen or boxed in black borders).
+        // Pass display cutout insets to WebView CSS variables so only HUD buttons dodge notches.
+        root.setPadding(0, 0, 0, 0)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val cut = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val density = resources.displayMetrics.density.coerceAtLeast(1f)
+            val l = (cut.left / density).toInt()
+            val t = (cut.top / density).toInt()
+            val r = (cut.right / density).toInt()
+            val b = (cut.bottom / density).toInt()
+            if (webPageLoaded) {
+                webView.post {
+                    webView.evaluateJavascript(
+                        "document.documentElement.style.setProperty('--safe-left','${l}px');" +
+                        "document.documentElement.style.setProperty('--safe-top','${t}px');" +
+                        "document.documentElement.style.setProperty('--safe-right','${r}px');" +
+                        "document.documentElement.style.setProperty('--safe-bottom','${b}px');",
+                        null
+                    )
+                }
+            }
             insets
         }
         val controller = WindowInsetsControllerCompat(window, window.decorView)
         controller.isAppearanceLightStatusBars = false
         controller.isAppearanceLightNavigationBars = false
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 
     @SuppressLint("SetJavaScriptEnabled")

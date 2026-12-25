@@ -92,10 +92,11 @@ export function buildTacticalArena(graphics: GraphicsPreset, mapId: MapId = 'urb
   const group = new THREE.Group();
   const colliders: ColliderBox[] = [];
   const indoorZones: IndoorZone[] = [];
-  const mapBounds = mapId === 'indoor_cqb' ? 17.4 : 21.2;
+  const mapBounds = mapId === 'indoor_cqb' || mapId === 'tactical_residence' ? 16.5 : 21.2;
   const shadows = graphics !== 'low';
 
   const theme = {
+    tactical_residence: { sky: 0x222c38, fog: 0x1c2430, fogDens: 0.011, sun: 0xfff3de, sunInt: 1.9, amb: 1.15, groundTint: '#c8b89d', wallTint: '#e2ded5' },
     open_world: { sky: 0x6fa6d6, fog: 0x7aa6cc, fogDens: 0.012, sun: 0xfff4d6, sunInt: 2.3, amb: 0.95, groundTint: '#3b4a36', wallTint: '#6e7680' },
     urban_outpost: { sky: 0x182538, fog: 0x182538, fogDens: 0.016, sun: 0xfff1dc, sunInt: 2.2, amb: 0.92, groundTint: '#262a30', wallTint: '#6e7680' },
     industrial_facility: { sky: 0x1e252c, fog: 0x1e252c, fogDens: 0.018, sun: 0xdbe6f0, sunInt: 1.9, amb: 0.88, groundTint: '#323840', wallTint: '#525b66' },
@@ -107,7 +108,7 @@ export function buildTacticalArena(graphics: GraphicsPreset, mapId: MapId = 'urb
     night_ops: { sky: 0x070d1a, fog: 0x070d1a, fogDens: 0.024, sun: 0x8eb8f0, sunInt: 1.15, amb: 0.55, groundTint: '#1b2029', wallTint: '#343c47' },
   }[mapId];
 
-  // Genuine v5.1 Multi-Channel 512x512 PBR Texture Materials (with instant procedural fallback)
+  // Genuine v7.0 Multi-Channel 1024x1024 PBR Texture Materials
   const groundPbrId =
     mapId === 'desert_outpost'
       ? 'desert_sand'
@@ -115,7 +116,7 @@ export function buildTacticalArena(graphics: GraphicsPreset, mapId: MapId = 'urb
       ? 'forest_terrain'
       : mapId === 'mountain_ridge'
       ? 'mountain_rock'
-      : mapId === 'indoor_cqb'
+      : mapId === 'indoor_cqb' || mapId === 'tactical_residence'
       ? 'interior_floor'
       : 'asphalt_road';
   const matGround = assetManager.getPbrMaterial(groundPbrId, {
@@ -264,7 +265,78 @@ export function buildTacticalArena(graphics: GraphicsPreset, mapId: MapId = 'urb
   // =========================================================================
   // MAP-SPECIFIC ARCHITECTURE, INTERIORS, COVER & LIGHTING
   // =========================================================================
-  if (mapId === 'indoor_cqb') {
+  if (mapId === 'tactical_residence') {
+    // Original Home-Inspired Tactical Residence: Living Room, Dining Hall, Kitchen Island, Corridor & Study
+    indoorZones.push({ minX: -16, maxX: 16, minZ: -16, maxZ: 16 });
+    const matPlaster = new THREE.MeshStandardMaterial({ color: 0xe6e0d5, roughness: 0.88, metalness: 0.02 });
+    const matTrim = new THREE.MeshStandardMaterial({ color: 0x2c3440, roughness: 0.55, metalness: 0.25 });
+    const matMarble = new THREE.MeshStandardMaterial({ color: 0xd8dce2, roughness: 0.24, metalness: 0.12 });
+    const matRug = new THREE.MeshStandardMaterial({ color: 0x3b4a59, roughness: 0.96, metalness: 0.02 });
+    const matFabric = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.92, metalness: 0.02 });
+
+    const matHardwood = new THREE.MeshStandardMaterial({ color: 0x8d7358, roughness: 0.62, metalness: 0.06 });
+    const matCeiling = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.85, metalness: 0.02, emissive: 0x1b2430, emissiveIntensity: 0.35 });
+    const floorSlab = new THREE.Mesh(new THREE.BoxGeometry(33.2, 0.04, 33.2), matHardwood);
+    floorSlab.position.set(0, 0.005, 0);
+    floorSlab.receiveShadow = true;
+    group.add(floorSlab);
+
+    const indoorFill = new THREE.HemisphereLight(0xf5efe6, 0x8a755e, 1.05);
+    group.add(indoorFill);
+
+    addBox(34, 0.35, 34, 0, 4.4, 0, matCeiling, false, false);
+    for (const [lx, lz] of [[-7, -7], [7, -7], [-7, 6], [7, 6], [0, 0]]) {
+      addBox(2.2, 0.08, 0.45, lx, 4.18, lz, matWarmLamp, false, false);
+      if (graphics !== 'low') {
+        const pt = new THREE.PointLight(0xfff4e0, 1.6, 18);
+        pt.position.set(lx, 3.85, lz);
+        group.add(pt);
+      }
+    }
+
+    const rug = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.03, 5.4), matRug);
+    rug.position.set(0, 0.03, 2.5);
+    group.add(rug);
+
+    // Interior Dividing Walls with Wide 3.6m Doorways (clear sightlines & room-to-room CQB)
+    addBox(5.2, 4.2, 0.32, -13.4, 2.1, -4.5, matPlaster, true);
+    addBox(9.2, 4.2, 0.32, 0, 2.1, -4.5, matPlaster, true);
+    addBox(5.2, 4.2, 0.32, 13.4, 2.1, -4.5, matPlaster, true);
+    addBox(0.32, 4.2, 7.5, -7.8, 2.1, 10.5, matPlaster, true);
+
+    // East Kitchen Counter & Island
+    addBox(4.4, 1.05, 1.15, 8.8, 0.52, 2.2, matMarble, true);
+    addBox(4.5, 0.1, 1.25, 8.8, 1.08, 2.2, matTrim, false, false);
+    addBox(0.95, 1.05, 6.2, 15.2, 0.52, 2.2, matMarble, true);
+
+    // Oak Dining Table (North-West Room)
+    addBox(3.4, 0.12, 1.6, -10.5, 0.88, -10.2, matWood, true);
+    for (const [tx, tz] of [[-11.9, -10.8], [-9.1, -10.8], [-11.9, -9.6], [-9.1, -9.6]]) {
+      addBox(0.14, 0.86, 0.14, tx, 0.43, tz, matTrim, false, false);
+    }
+
+    // Modern Low Lounge Credenza & Media Console (clean cover, never obstructs spawn)
+    addBox(3.2, 0.78, 0.72, -10.8, 0.39, 3.8, matWood, true);
+    addBox(2.4, 0.56, 0.92, -3.8, 0.28, -1.2, matFabric, true);
+    addBox(2.4, 0.52, 0.22, -3.8, 0.78, -1.55, matFabric, false, false);
+
+    // Command Study Desk & Tactical Rack (North-East Room)
+    addBox(2.6, 0.85, 1.1, 9.6, 0.42, -10.8, matWood, true);
+    assetManager.mountGlbInto(group, 'command_desk', [0, 0, -11.5], 0, 1.0, false);
+    assetManager.mountGlbInto(group, 'server_rack', [13.8, 0, -12.5], 0, 1.0, false);
+    assetManager.mountGlbInto(group, 'supply_crate', [-13.6, 0, 9.8], 0, 1.0, false);
+
+    // Courtyard Glass Windows
+    for (const wx of [-9, 0, 9]) {
+      addBox(3.6, 1.85, 0.14, wx, 2.15, -pDist + 0.42, matGlass, false, false);
+      addBox(3.8, 0.14, 0.22, wx, 1.2, -pDist + 0.42, matTrim, false, false);
+      addBox(3.8, 0.14, 0.22, wx, 3.1, -pDist + 0.42, matTrim, false, false);
+    }
+
+    spawnPoints = [
+      [-9.5, -10.5], [9.5, -10.5], [0, -8.5], [-11.2, 0.5], [10.8, -1.2], [-3.5, 4.2], [5.2, 6.4], [0, -13.2],
+    ];
+  } else if (mapId === 'indoor_cqb') {
     // Full enclosed CQB breach facility with ceiling, overhead light strips & interconnected rooms
     addBox(pLen, 0.35, pLen, 0, 4.85, 0, matConcreteDark, false, false);
     indoorZones.push({ minX: -mapBounds, maxX: mapBounds, minZ: -mapBounds, maxZ: mapBounds });

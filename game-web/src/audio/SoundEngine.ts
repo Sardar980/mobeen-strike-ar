@@ -5,6 +5,19 @@
 
 import type { WeaponDefinition } from '../types/game';
 
+export type VoiceCalloutId =
+  | 'voice_enemy_spotted'
+  | 'voice_taking_fire'
+  | 'voice_reloading'
+  | 'voice_cover_me'
+  | 'voice_need_backup'
+  | 'voice_moving'
+  | 'voice_enemy_down'
+  | 'voice_player_eliminated'
+  | 'voice_team_move'
+  | 'voice_victory'
+  | 'voice_defeat';
+
 export type StudioAudioId =
   | 'music_menu_theme'
   | 'music_mission_stealth'
@@ -29,7 +42,26 @@ export type StudioAudioId =
   | 'sfx_drone_rotor'
   | 'sfx_ambience_rain'
   | 'sfx_ambience_wind'
-  | 'sfx_stinger_victory';
+  | 'sfx_stinger_victory'
+  | 'sfx_incendiary'
+  | 'sfx_smoke_hiss'
+  | 'sfx_beacon_ping'
+  | 'sfx_armor_break'
+  | VoiceCalloutId;
+
+export const ALL_VOICE_CALLOUTS: VoiceCalloutId[] = [
+  'voice_enemy_spotted',
+  'voice_taking_fire',
+  'voice_reloading',
+  'voice_cover_me',
+  'voice_need_backup',
+  'voice_moving',
+  'voice_enemy_down',
+  'voice_player_eliminated',
+  'voice_team_move',
+  'voice_victory',
+  'voice_defeat',
+];
 
 export const ALL_STUDIO_AUDIO: StudioAudioId[] = [
   'music_menu_theme',
@@ -56,6 +88,11 @@ export const ALL_STUDIO_AUDIO: StudioAudioId[] = [
   'sfx_ambience_rain',
   'sfx_ambience_wind',
   'sfx_stinger_victory',
+  'sfx_incendiary',
+  'sfx_smoke_hiss',
+  'sfx_beacon_ping',
+  'sfx_armor_break',
+  ...ALL_VOICE_CALLOUTS,
 ];
 
 export class SoundEngine {
@@ -83,6 +120,28 @@ export class SoundEngine {
   private currentVehicleId: StudioAudioId | null = null;
 
   private lastDroneBuzzMs = 0;
+  private lastVoiceMs = 0;
+
+  playVoiceCallout(id: VoiceCalloutId, force = false): void {
+    if (this.muted || this.voiceVolume <= 0.01) return;
+    const now = performance.now();
+    if (!force && now - this.lastVoiceMs < 2400) return;
+    this.lastVoiceMs = now;
+    const vol = Math.max(0.2, this.voiceVolume * 0.95);
+    if (!this.playBufferOneShot(id, vol, 0)) {
+      void this.loadBuffer(id).then((buf) => {
+        if (buf && !this.muted) this.playBufferOneShot(id, vol, 0);
+      });
+    }
+  }
+
+  playEquipmentFoley(id: 'sfx_incendiary' | 'sfx_smoke_hiss' | 'sfx_beacon_ping' | 'sfx_armor_break', pan = 0): void {
+    if (!this.playBufferOneShot(id, 0.85, pan)) {
+      void this.loadBuffer(id).then((buf) => {
+        if (buf && !this.muted) this.playBufferOneShot(id, 0.85, pan);
+      });
+    }
+  }
 
   configure(master: number, sfx: number, music: number, voice = this.voiceVolume): void {
     this.masterVolume = Math.max(0, Math.min(1, master));

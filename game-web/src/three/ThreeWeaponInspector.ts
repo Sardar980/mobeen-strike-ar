@@ -139,15 +139,17 @@ export class ThreeWeaponInspector {
     assetManager.applyWeaponPbrSkin(glb, skinKey, custom?.primaryColor || def.bodyColor);
     this.weaponMount.add(glb);
 
-    // Mount all equipped 3D Gunsmith attachments directly onto weapon sockets!
+    // Mount all equipped 8-slot 3D Gunsmith attachments directly onto weapon sockets!
     const attachList: Array<{ id: GunsmithAttachmentId; pos: [number, number, number]; scale: number }> = [];
     const opticId = custom?.optic || (custom?.optics ? 'optic_holo' : null);
     if (opticId) attachList.push({ id: opticId, pos: [0, isPistol ? 0.14 : 0.13, isPistol ? -0.02 : -0.05], scale: isPistol ? 1.45 : 1.15 });
     if (custom?.muzzle) attachList.push({ id: custom.muzzle, pos: [0, isPistol ? 0.09 : 0.06, isPistol ? -0.38 : -0.68], scale: isPistol ? 1.25 : 1.05 });
     if (custom?.barrel) attachList.push({ id: custom.barrel, pos: [0, isPistol ? 0.09 : 0.06, isPistol ? -0.26 : -0.48], scale: isPistol ? 1.15 : 1.05 });
     if (custom?.handguard && !isPistol) attachList.push({ id: custom.handguard, pos: [0, 0.05, -0.24], scale: 1.05 });
+    if (custom?.underbarrel && !isPistol) attachList.push({ id: custom.underbarrel, pos: [0, -0.06, -0.26], scale: 1.05 });
     if (custom?.magazine) attachList.push({ id: custom.magazine, pos: [0, -0.04, isPistol ? 0.14 : -0.10], scale: isPistol ? 0.8 : 1.0 });
     if (custom?.stock && !isPistol) attachList.push({ id: custom.stock, pos: [0, 0.05, 0.34], scale: 1.05 });
+    if (custom?.rail) attachList.push({ id: custom.rail, pos: [isPistol ? 0 : 0.06, isPistol ? 0.02 : 0.05, isPistol ? -0.20 : -0.34], scale: isPistol ? 0.9 : 1.05 });
 
     for (const att of attachList) {
       void assetManager.loadAttachmentGlb(att.id, true).then((attMesh) => {
@@ -159,13 +161,47 @@ export class ThreeWeaponInspector {
     }
   }
 
-  setEquipment(equipmentId: string): void {
-    this.loadToken++;
+  async setEquipment(equipmentId: string, glbId?: string): Promise<void> {
+    const token = ++this.loadToken;
     while (this.weaponMount.children.length > 0) this.weaponMount.remove(this.weaponMount.children[0]);
     while (this.attachmentMount.children.length > 0) this.attachmentMount.remove(this.attachmentMount.children[0]);
+    const resolvedGlb = (glbId || (equipmentId === 'flashbang' ? 'flash_grenade' : equipmentId === 'emp_pulse' ? 'emp_device' : equipmentId === 'decoy_device' ? 'decoy_grenade' : equipmentId)) as import('./AssetManager').ThrowableGlbId;
+    const glb = await assetManager.loadThrowableGlb(resolvedGlb, true);
+    if (this.disposed || token !== this.loadToken) return;
+    if (glb) {
+      const box = new THREE.Box3().setFromObject(glb);
+      const sz = new THREE.Vector3();
+      box.getSize(sz);
+      const maxD = Math.max(sz.x, sz.y, sz.z, 0.1);
+      glb.scale.setScalar(0.74 / maxD);
+      const cBox = new THREE.Box3().setFromObject(glb);
+      const ctr = new THREE.Vector3();
+      cBox.getCenter(ctr);
+      glb.position.sub(ctr);
+      this.weaponMount.add(glb);
+      return;
+    }
     const eq = buildEquipment3D(equipmentId);
     eq.scale.setScalar(1.05);
     this.weaponMount.add(eq);
+  }
+
+  async setGear(gearId: import('./AssetManager').GearGlbId): Promise<void> {
+    const token = ++this.loadToken;
+    while (this.weaponMount.children.length > 0) this.weaponMount.remove(this.weaponMount.children[0]);
+    while (this.attachmentMount.children.length > 0) this.attachmentMount.remove(this.attachmentMount.children[0]);
+    const glb = await assetManager.loadGearGlb(gearId, true);
+    if (this.disposed || token !== this.loadToken || !glb) return;
+    const box = new THREE.Box3().setFromObject(glb);
+    const sz = new THREE.Vector3();
+    box.getSize(sz);
+    const maxD = Math.max(sz.x, sz.y, sz.z, 0.1);
+    glb.scale.setScalar(0.92 / maxD);
+    const cBox = new THREE.Box3().setFromObject(glb);
+    const ctr = new THREE.Vector3();
+    cBox.getCenter(ctr);
+    glb.position.sub(ctr);
+    this.weaponMount.add(glb);
   }
 
   setZoomDelta(delta: number): void {

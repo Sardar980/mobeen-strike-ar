@@ -12,3 +12,7 @@ android/keystore/*.jks
 *.iml
 .idea/
 .DS_Store
+
+# Signed v7+ APKs (>100 MiB) are distributed via GitHub Releases, not Git blobs
+release/mobeen-strike-ar-v7*.apk
+

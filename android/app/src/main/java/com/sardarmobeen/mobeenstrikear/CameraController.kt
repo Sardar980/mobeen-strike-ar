@@ -61,8 +61,10 @@ class CameraController(
         previewView.post {
             val rotation = previewView.display?.rotation ?: return@post
             try {
+                previewView.scaleType = PreviewView.ScaleType.FILL_CENTER
                 previewUseCase?.targetRotation = rotation
                 analysisUseCase?.targetRotation = rotation
+                previewView.requestLayout()
                 triggerSharpCenterFocus()
             } catch (_: Exception) {
             }
@@ -89,11 +91,12 @@ class CameraController(
     fun startCamera(requestedQuality: String = quality) {
         quality = requestedQuality.lowercase()
         previewView.post {
-            // COMPATIBLE (TextureView) ensures hardware-accelerated WebView alpha transparency
-            // composites reliably over the live rear camera feed across Infinix/Tecno/Redmi/Samsung GPUs.
+            // COMPATIBLE (TextureView) + FILL_CENTER ensures full-screen edge-to-edge rear camera
+            // composites transparently underneath WebView HUD across all Android GPUs & aspect ratios.
             previewView.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
             previewView.scaleType = PreviewView.ScaleType.FILL_CENTER
             previewView.visibility = View.VISIBLE
+            previewView.requestLayout()
 
             val providerFuture = ProcessCameraProvider.getInstance(context)
             providerFuture.addListener({

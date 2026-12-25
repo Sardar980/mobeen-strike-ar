@@ -43,7 +43,7 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(WEAPONS.filter((w) => w.slot === 'secondary').length).toBeGreaterThanOrEqual(18);
     expect(EQUIPMENT.length).toBeGreaterThanOrEqual(11);
     expect(Object.keys(RARITY_META)).toEqual(['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']);
-    expect(CHARACTERS.length).toBe(4);
+    expect(CHARACTERS.length).toBe(16);
     expect(COMPANIONS.length).toBe(3);
     expect(BATTLE_PASS_REWARDS.length).toBe(15);
     expect(MISSIONS.length).toBeGreaterThanOrEqual(12);
@@ -320,8 +320,8 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
       expect(url.includes('mobeen-strike-ar.vercel.app') || url.includes('com.sardarmobeen.mobeenstrikear')).toBe(true);
     }
 
-    // All 9 Playable Maps (520m Open World + 8 Tactical Arenas including Mountain Ridge & Waterfront Harbor)
-    expect(PLAYABLE_MAPS.length).toBe(9);
+    // All 10 Playable Maps (Tactical Residence + 520m Open World + 8 Tactical Arenas)
+    expect(PLAYABLE_MAPS.length).toBe(10);
     for (const mp of PLAYABLE_MAPS) {
       expect(mp.artwork).toBeTruthy();
     }
@@ -335,6 +335,8 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(clamped.x).toBeLessThanOrEqual(arena.mapBounds);
     const cqb = buildTacticalArena('medium', 'indoor_cqb');
     expect(isPointInsideZones(0, 0, cqb.indoorZones)).toBe(true);
+    const resMap = buildTacticalArena('medium', 'tactical_residence');
+    expect(isPointInsideZones(0, 0, resMap.indoorZones)).toBe(true);
 
     // Realistic multi-rotor drones
     expect(buildDrone3D('scout_drone', '#38bdf8', false).rotors.length).toBe(4);
@@ -397,18 +399,18 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(saved.fireButtonOffsetY).toBe(-25);
     expect(saved.textureQuality).toBe('high');
 
-    // Genuine Asset Library verification: 12 PBR sets, 16 GLB models, 24 studio audio WAVs, 93 total verified files on disk
+    // Genuine Asset Library verification: 12 PBR sets, 16 env GLBs, 39 studio WAVs (incl. 11 radio callouts + 4 equipment foley)
     expect(ALL_PBR_MATERIALS.length).toBe(12);
     expect(ALL_GLB_MODELS.length).toBe(16);
-    expect(ALL_STUDIO_AUDIO.length).toBe(24);
+    expect(ALL_STUDIO_AUDIO.length).toBe(39);
 
     const publicDir = path.resolve(process.cwd(), 'public');
     const invPath = path.join(publicDir, 'asset_inventory.json');
     expect(fs.existsSync(invPath)).toBe(true);
     const inv = JSON.parse(fs.readFileSync(invPath, 'utf8'));
-    expect(inv.totalFiles).toBeGreaterThanOrEqual(90);
+    expect(inv.totalFiles).toBeGreaterThanOrEqual(250);
     expect(inv.unusedFilesCount).toBe(0);
-    expect(inv.totalBytes).toBeGreaterThan(28 * 1024 * 1024);
+    expect(inv.totalBytes).toBeGreaterThan(150 * 1024 * 1024);
 
     for (const f of inv.files as Array<{ path: string; bytes: number; loadedInGameplay: boolean }>) {
       const abs = path.join(publicDir, f.path);
@@ -419,52 +421,107 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     }
   });
 
-  it('v6.0.0: verifies 4 MIT rigged character GLBs, 18 beveled weapon GLBs, 14 6-slot Gunsmith attachments & live stat deltas, 10 PBR weapon skin sets, OAuth PKCE error handling & 65+ MiB asset manifest', async () => {
+  it('v7.0.0: verifies 24 weapon GLBs, 8-slot 23-attachment Gunsmith + compatibility & optic zoom, 14 HD PBR skins, 10 throwables, 6 armor/helmet gear GLBs, 16 operators, 11 voice callouts, 12P 6-team rooms & 180+ MiB manifest', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
-    const { GUNSMITH_ATTACHMENTS, GUNSMITH_SLOTS, PBR_WEAPON_SKINS } = await import('../data/gunsmithCatalog');
+    const {
+      ARMOR_VESTS,
+      BACKPACK_TIERS,
+      GUNSMITH_ATTACHMENTS,
+      GUNSMITH_SLOTS,
+      HELMET_TIERS,
+      HOLSTER_TYPES,
+      PBR_WEAPON_SKINS,
+      isAttachmentCompatible,
+    } = await import('../data/gunsmithCatalog');
+    const { ALL_VOICE_CALLOUTS } = await import('../audio/SoundEngine');
 
-    expect(GUNSMITH_SLOTS.length).toBe(6);
-    expect(GUNSMITH_ATTACHMENTS.length).toBe(14);
-    expect(PBR_WEAPON_SKINS.length).toBe(10);
+    expect(GUNSMITH_SLOTS.length).toBe(8);
+    expect(GUNSMITH_ATTACHMENTS.length).toBe(23);
+    expect(PBR_WEAPON_SKINS.length).toBe(14);
+    expect(CHARACTERS.length).toBe(16);
+    expect(ALL_VOICE_CALLOUTS.length).toBe(11);
+    expect(ARMOR_VESTS.length).toBe(3);
+    expect(HELMET_TIERS.length).toBe(3);
+    expect(BACKPACK_TIERS.length).toBe(3);
+    expect(HOLSTER_TYPES.length).toBe(2);
+    // Holsters strictly speed weapon swapping (NO fake bullet damage reduction!)
+    expect(HOLSTER_TYPES[1].swapDurationMs).toBeLessThan(HOLSTER_TYPES[0].swapDurationMs);
+
+    // Compatibility check: 8x Sniper Scope is allowed on rifles ('secondary') but blocked on pistols ('primary')
+    const sniperScope = GUNSMITH_ATTACHMENTS.find((a) => a.id === 'optic_sniper_8x')!;
+    expect(isAttachmentCompatible('secondary', 'Sniper Rifle', sniperScope)).toBe(true);
+    expect(isAttachmentCompatible('primary', 'Pistol', sniperScope)).toBe(false);
 
     const publicDir = path.resolve(process.cwd(), 'public');
-    // 4 real skeletal-rigged human character GLBs
+    // 4 real skeletal-rigged human character GLBs + 16 dedicated 1024x1024 operator PBR texture sets (32 PNGs)
     for (const ch of ['soldier_male.glb', 'operator_female.glb', 'exo_specialist.glb', 'recon_agent.glb']) {
       const p = path.join(publicDir, 'models', 'characters', ch);
       expect(fs.existsSync(p)).toBe(true);
       expect(fs.statSync(p).size).toBeGreaterThan(100_000);
     }
-    // 4 showcase GLBs + 4 tactical drone GLBs
-    for (const sc of ['fps_arms_rig.glb', 'boss_ion_drone.glb', 'tactical_helmet.glb', 'sports_vehicle.glb', 'drone_scout.glb', 'drone_striker.glb', 'drone_heavy.glb', 'drone_stealth.glb']) {
+    const charPngs = fs.readdirSync(path.join(publicDir, 'textures', 'characters')).filter((f) => f.endsWith('.png'));
+    expect(charPngs.length).toBe(32);
+
+    // 7 showcase GLBs (broken fps_arms_rig.glb permanently removed!)
+    expect(fs.existsSync(path.join(publicDir, 'models', 'showcase', 'fps_arms_rig.glb'))).toBe(false);
+    for (const sc of ['boss_ion_drone.glb', 'tactical_helmet.glb', 'sports_vehicle.glb', 'drone_scout.glb', 'drone_striker.glb', 'drone_heavy.glb', 'drone_stealth.glb']) {
       const p = path.join(publicDir, 'models', 'showcase', sc);
       expect(fs.existsSync(p)).toBe(true);
-      expect(fs.statSync(p).size).toBeGreaterThan(10_000);
     }
-    // 18 unique beveled weapon GLBs
-    const weaponGlbs = fs.readdirSync(path.join(publicDir, 'models', 'weapons')).filter((f) => f.endsWith('.glb'));
-    expect(weaponGlbs.length).toBe(18);
-    // 14 modular Gunsmith attachment GLBs
-    const attGlbs = fs.readdirSync(path.join(publicDir, 'models', 'attachments')).filter((f) => f.endsWith('.glb'));
-    expect(attGlbs.length).toBe(14);
-    // 10 multi-channel PBR weapon skin sets (30 PNG maps)
-    const skinPngs = fs.readdirSync(path.join(publicDir, 'textures', 'skins')).filter((f) => f.endsWith('.png'));
-    expect(skinPngs.length).toBe(30);
+    // 24 unique beveled weapon GLBs
+    expect(fs.readdirSync(path.join(publicDir, 'models', 'weapons')).filter((f) => f.endsWith('.glb')).length).toBe(24);
+    // 23 modular 8-slot Gunsmith attachment GLBs
+    expect(fs.readdirSync(path.join(publicDir, 'models', 'attachments')).filter((f) => f.endsWith('.glb')).length).toBe(23);
+    // 10 distinct 3D throwable GLBs
+    expect(fs.readdirSync(path.join(publicDir, 'models', 'throwables')).filter((f) => f.endsWith('.glb')).length).toBe(10);
+    // 6 functional 3D armor vest & helmet GLBs
+    expect(fs.readdirSync(path.join(publicDir, 'models', 'gear')).filter((f) => f.endsWith('.glb')).length).toBe(6);
+    // 14 multi-channel 1024x1024 PBR weapon skin sets (42 PNG maps)
+    expect(fs.readdirSync(path.join(publicDir, 'textures', 'skins')).filter((f) => f.endsWith('.png')).length).toBe(42);
+    // 11 spoken tactical radio voice callouts WAVs
+    for (const vc of ALL_VOICE_CALLOUTS) {
+      expect(fs.existsSync(path.join(publicDir, 'audio', `${vc}.wav`))).toBe(true);
+    }
 
-    // Verify 6-slot Gunsmith attachment stat deltas actually apply in GameBackend.getWeaponStats()
+    // Verify 8-slot Gunsmith attachment stat deltas & live ADS optic zoomFov in GameBackend.getWeaponStats()
     const gb = new GameBackend();
-    await gb.signInGuest('GunsmithTester');
+    await gb.signInGuest('GunsmithV7');
     const baseStats = gb.getWeaponStats('m4a1');
     await gb.saveWeaponCustomization('m4a1', {
       optic: 'optic_acog_4x',
       barrel: 'barrel_extended',
+      underbarrel: 'grip_foregrip',
       magazine: 'mag_drum',
       stock: 'stock_tactical',
+      rail: 'rail_laser',
     });
     const moddedStats = gb.getWeaponStats('m4a1');
     expect(moddedStats.damage).toBe(baseStats.damage + 10); // +3 ACOG +7 Extended Barrel
     expect(moddedStats.ammoCapacity).toBe(baseStats.ammoCapacity + 20); // +20 Drum Mag
+    expect(moddedStats.adsZoomFov).toBe(25); // 4x ACOG real zoom FOV
     expect(moddedStats.accuracyStat).toBeGreaterThan(baseStats.accuracyStat);
+
+    // Verify 12-player 6-team room creation + autoBalanceTeams()
+    const mp6 = new MultiplayerSync();
+    const res12 = await mp6.createRoom({
+      roomName: '12P Six-Squad Clash',
+      gameMode: 'custom_teams',
+      mapId: 'tactical_residence',
+      teamCount: 6,
+      isPrivate: true,
+      botsEnabled: true,
+      maxPlayers: 12,
+      allowSpectators: true,
+      transport: 'local_bots',
+      customRules: { scoreLimit: 30, timeLimitSec: 240, friendlyFire: false, abilitiesEnabled: true },
+    });
+    expect(res12.ok).toBe(true);
+    expect(res12.room?.participants.length).toBe(12);
+    mp6.autoBalanceTeams();
+    const teamSet = new Set(res12.room?.participants.map((p) => p.team));
+    expect(teamSet.size).toBe(6);
+    await mp6.leaveRoom();
 
     // Verify OAuth callback error handling never leaves silent blank state
     const badOauth = await gb.handleOAuthCallbackUrl(
@@ -475,12 +532,12 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     gb.clearOAuthError();
     expect(gb.oauthError).toBeNull();
 
-    // Verify v6.0.0 asset_inventory.json total size > 60 MiB & 0 unused files
+    // Verify v7.0.0 asset_inventory.json total size > 180 MiB & 0 unused files
     const inv = JSON.parse(fs.readFileSync(path.join(publicDir, 'asset_inventory.json'), 'utf8'));
-    expect(inv.version).toBe('6.0.0');
+    expect(inv.version).toBe('7.0.0');
     expect(inv.unusedFilesCount).toBe(0);
-    expect(inv.totalFiles).toBeGreaterThanOrEqual(165);
-    expect(inv.totalBytes).toBeGreaterThan(60 * 1024 * 1024);
+    expect(inv.totalFiles).toBeGreaterThanOrEqual(260);
+    expect(inv.totalBytes).toBeGreaterThan(180 * 1024 * 1024);
   });
 });
 

@@ -118,6 +118,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   colorblindMode: 'default',
   language: 'en',
   showCoverOverlay: true,
+  minimapNorthUp: false,
   safePlayAcknowledged: false,
 };
 
@@ -154,7 +155,13 @@ function createStarterInventory(): InventoryItemState[] {
     { item_type: 'tactical', item_id: 'shield_device', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'tactical' },
     { item_type: 'grenade', item_id: 'frag_grenade', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'grenade' },
     { item_type: 'grenade', item_id: 'smoke_grenade', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
+    { item_type: 'grenade', item_id: 'training_grenade', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
     { item_type: 'grenade', item_id: 'energy_grenade', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
+    // Functional Armor, Helmet, Backpack & Holster starters
+    { item_type: 'armor_vest', item_id: 'light_vest', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'armor_vest' },
+    { item_type: 'helmet_tier', item_id: 'helmet_lv1', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'helmet_tier' },
+    { item_type: 'backpack_tier', item_id: 'pack_small', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'backpack_tier' },
+    { item_type: 'holster_type', item_id: 'standard_holster', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'holster_type' },
     // Character, Skins, Vehicle & Companion
     { item_type: 'character', item_id: 'vanguard_ops', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'character' },
     { item_type: 'skin', item_id: 'obsidian_neon', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'armor_skin' },
@@ -163,6 +170,7 @@ function createStarterInventory(): InventoryItemState[] {
     { item_type: 'mask', item_id: 'balaclava_black', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'mask' },
     { item_type: 'backpack', item_id: 'assault_pack', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'backpack' },
     { item_type: 'weapon_skin', item_id: 'black_tactical', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
+    { item_type: 'weapon_skin', item_id: 'matte_black', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
     { item_type: 'weapon_skin', item_id: 'tactical_alloy', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
     { item_type: 'drone_skin', item_id: 'factory_steel', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
     { item_type: 'vehicle_skin', item_id: 'nato_olive', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'vehicle_skin' },
@@ -200,6 +208,14 @@ function createDefaultProfile(username?: string, id?: string, isGuest = true): P
     mask_skin: 'balaclava_black',
     backpack_skin: 'assault_pack',
     gloves_skin: 'carbon_grip',
+    boots_skin: 'combat_black',
+    knee_pads_skin: 'tactical_hard',
+    shoulder_gear_skin: 'molle_pads',
+    belt_skin: 'duty_rig',
+    armor_vest: 'light_vest',
+    helmet_tier: 'helmet_lv1',
+    backpack_tier: 'pack_small',
+    holster_type: 'standard_holster',
     drone_skin: 'factory_steel',
     vehicle_skin: 'nato_olive',
     title: 'Rookie Striker',
@@ -1069,13 +1085,21 @@ export class GameBackend {
     const item = this.getInventoryItem(def.slot, weaponId);
     const c = item?.custom_config || {};
     return {
-      skinId: c.skinId || 'tactical_alloy',
+      skinId: c.skinId || 'matte_black',
       primaryColor: c.primaryColor || def.bodyColor,
       energyColor: c.energyColor || def.beamColor,
       animatedFinish: c.animatedFinish || 'none',
-      optics: Boolean(c.optics),
+      optics: Boolean(c.optics || c.optic),
       energyCore: Boolean(c.energyCore),
       coolingVent: Boolean(c.coolingVent),
+      optic: c.optic || null,
+      muzzle: c.muzzle || null,
+      barrel: c.barrel || null,
+      handguard: c.handguard || null,
+      underbarrel: c.underbarrel || null,
+      magazine: c.magazine || null,
+      stock: c.stock || null,
+      rail: c.rail || null,
     };
   }
 
@@ -1323,12 +1347,14 @@ export class GameBackend {
     const item = this.getInventoryItem(base.slot, weaponId);
     const lvl = item?.upgrade_level || 1;
     const c = item?.custom_config || {};
-    const slotIds = [c.optic, c.muzzle, c.barrel, c.handguard, c.magazine, c.stock].filter(Boolean);
+    const slotIds = [c.optic, c.muzzle, c.barrel, c.handguard, c.underbarrel, c.magazine, c.stock, c.rail].filter(Boolean);
     let attDmg = 0;
     let attAcc = 0;
     let attMag = 0;
     let attReload = 0;
     let hasOpticZoom = Boolean(c.optics);
+    let adsZoomFov = 54;
+    let opticName = 'Iron Sights';
     for (const id of slotIds) {
       const att = getAttachmentById(id);
       if (!att) continue;
@@ -1336,7 +1362,11 @@ export class GameBackend {
       attAcc += att.accuracyDelta;
       attMag += att.ammoDelta;
       attReload += att.reloadDeltaMs;
-      if (att.slot === 'optic') hasOpticZoom = true;
+      if (att.slot === 'optic') {
+        hasOpticZoom = true;
+        if (att.zoomFov) adsZoomFov = att.zoomFov;
+        opticName = att.name;
+      }
     }
     return {
       damage: Math.max(8, Math.round(base.damage * (1 + (lvl - 1) * 0.12) * (c.energyCore ? 1.15 : 1) + attDmg)),
@@ -1345,6 +1375,8 @@ export class GameBackend {
       ammoCapacity: Math.max(4, base.ammoCapacity + (lvl - 1) * 2 + attMag),
       reloadMs: Math.max(650, Math.round(base.reloadMs * (c.coolingVent ? 0.85 : 1) + attReload)),
       precisionMultiplier: Number((base.precisionMultiplier + (hasOpticZoom ? 0.25 : 0)).toFixed(2)),
+      adsZoomFov,
+      opticName,
     };
   }
 

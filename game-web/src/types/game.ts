@@ -77,7 +77,7 @@ export type VehicleType =
   | 'coastal_hovercraft';
 
 export type WeaponId =
-  // 1. Primary Slot — 10 Distinct Pistols (plus legacy aliases)
+  // 1. Primary Slot — 12+ Distinct Pistols & Sidearms (plus legacy aliases)
   | 'glock_17'
   | 'glock_18'
   | 'desert_eagle'
@@ -85,8 +85,10 @@ export type WeaponId =
   | 'beretta_m9'
   | 'usp'
   | 'p226'
+  | 'p226_tactical'
   | 'five_seven'
   | 'p250'
+  | 'compact_p250'
   | 'revolver_357'
   | 'viper_pistol'
   | 'gaper'
@@ -94,10 +96,11 @@ export type WeaponId =
   | 'phantom_9'
   | 'solaris_sidearm'
   | 'mythic_eclipse'
-  // 2. Secondary Slot — 18 Distinct Main Guns: Rifles, SMGs, Shotguns, Snipers, DMR, LMG (plus legacy aliases)
+  // 2. Secondary Slot — 22+ Distinct Main Guns: Rifles, SMGs, Shotguns, Snipers, DMR, LMG
   | 'ak_47'
   | 'ak_74'
   | 'm4a1'
+  | 'm16_tactical'
   | 'scar_l'
   | 'aug'
   | 'famas'
@@ -105,12 +108,15 @@ export type WeaponId =
   | 'mp5'
   | 'uzi'
   | 'mp7'
+  | 'mp7_suppressed'
   | 'p90'
   | 'vector'
   | 'ump45'
   | 'm870_shotgun'
   | 'spas_12'
+  | 'aa12_autoshotgun'
   | 'awm_sniper'
+  | 'svd_semi_sniper'
   | 'mk14_dmr'
   | 'm249_lmg'
   | 'vanguard_plasma'
@@ -126,20 +132,45 @@ export type TacticalId =
   | 'decoy_device'
   | 'repair_module'
   | 'tactical_scanner'
-  | 'drone_disruptor';
+  | 'drone_disruptor'
+  | 'sensor_beacon'
+  | 'distraction_device';
 
 export type GrenadeId =
   | 'frag_grenade'
   | 'smoke_grenade'
   | 'flashbang'
   | 'stun_grenade'
+  | 'incendiary_grenade'
+  | 'training_grenade'
   | 'energy_grenade'
   | 'emp_pulse';
 
 export type AbilityId = TacticalId | GrenadeId;
 
+export type ArmorVestId = 'light_vest' | 'medium_vest' | 'heavy_vest';
+export type HelmetLevelId = 'helmet_lv1' | 'helmet_lv2' | 'helmet_lv3';
+export type BackpackTierId = 'pack_small' | 'pack_tactical' | 'pack_heavy';
+export type HolsterTypeId = 'standard_holster' | 'quickdraw_holster';
+
 export type CompanionId = 'scout_orb' | 'aegis_drone' | 'striker_wasp';
-export type CharacterId = 'vanguard_ops' | 'ghost_recon' | 'aegis_titan' | 'valkyrie_prime';
+export type CharacterId =
+  | 'vanguard_ops'
+  | 'valkyrie_prime'
+  | 'aegis_titan'
+  | 'ghost_recon'
+  | 'ranger_khalid'
+  | 'sniper_elena'
+  | 'breacher_tariq'
+  | 'medic_hana'
+  | 'desert_hawk'
+  | 'arctic_wolf'
+  | 'shadow_kestrel'
+  | 'urban_viper'
+  | 'cyber_sarge'
+  | 'coastal_marine'
+  | 'mountain_ranger'
+  | 'apex_commander';
 
 export interface WeaponDefinition {
   id: WeaponId;
@@ -196,6 +227,7 @@ export interface EquipmentDefinition {
   unlockCost: number;
   currency?: CurrencyType;
   color: string;
+  glbId?: string;
 }
 
 export interface CompanionDefinition {
@@ -216,10 +248,13 @@ export interface CharacterDefinition {
   id: CharacterId;
   name: string;
   callsign: string;
+  gender?: 'male' | 'female';
+  rigModel?: 'soldier_vanguard' | 'soldier_valkyrie' | 'soldier_heavy' | 'soldier_specops';
   rarity: RarityTier;
   description: string;
   primaryColor: string;
   visorColor: string;
+  unlockLevel?: number;
   unlockCost: number;
   currency?: CurrencyType;
   bonusText: string;
@@ -235,23 +270,40 @@ export interface LoadoutPreset {
   character: CharacterId;
 }
 
-export type GunsmithSlot = 'optic' | 'muzzle' | 'barrel' | 'handguard' | 'magazine' | 'stock';
+export type GunsmithSlot =
+  | 'optic'
+  | 'muzzle'
+  | 'barrel'
+  | 'handguard'
+  | 'underbarrel'
+  | 'magazine'
+  | 'stock'
+  | 'rail';
 
 export type GunsmithAttachmentId =
   | 'optic_red_dot'
   | 'optic_holo'
+  | 'optic_2x'
+  | 'optic_3x'
   | 'optic_acog_4x'
+  | 'optic_6x'
   | 'optic_sniper_8x'
   | 'muzzle_suppressor'
   | 'muzzle_brake'
+  | 'muzzle_compensator'
   | 'barrel_extended'
   | 'barrel_cqb'
   | 'handguard_quadrail'
   | 'handguard_carbon'
+  | 'grip_foregrip'
+  | 'grip_tactical'
   | 'mag_extended'
+  | 'mag_quick'
   | 'mag_drum'
   | 'stock_tactical'
-  | 'stock_skeleton';
+  | 'stock_skeleton'
+  | 'rail_laser'
+  | 'rail_flashlight';
 
 export interface GunsmithAttachmentDef {
   id: GunsmithAttachmentId;
@@ -263,6 +315,8 @@ export interface GunsmithAttachmentDef {
   accuracyDelta: number;
   ammoDelta: number;
   reloadDeltaMs: number;
+  zoomFov?: number;
+  compatibleSlots?: WeaponSlotCategory[];
 }
 
 export interface WeaponCustomization {
@@ -277,11 +331,14 @@ export interface WeaponCustomization {
   muzzle?: GunsmithAttachmentId | null;
   barrel?: GunsmithAttachmentId | null;
   handguard?: GunsmithAttachmentId | null;
+  underbarrel?: GunsmithAttachmentId | null;
   magazine?: GunsmithAttachmentId | null;
   stock?: GunsmithAttachmentId | null;
+  rail?: GunsmithAttachmentId | null;
 }
 
 export type MapId =
+  | 'tactical_residence'
   | 'open_world'
   | 'urban_outpost'
   | 'industrial_facility'
@@ -292,7 +349,7 @@ export type MapId =
   | 'indoor_cqb'
   | 'night_ops';
 
-export type TeamId = 'alpha' | 'omega' | 'delta' | 'bravo' | 'ffa' | 'spectator';
+export type TeamId = 'alpha' | 'omega' | 'delta' | 'bravo' | 'echo' | 'foxtrot' | 'ffa' | 'spectator';
 export type BotDifficulty = 'easy' | 'normal' | 'hard';
 
 export type GameModeId =
@@ -429,6 +486,14 @@ export interface PlayerProfile {
   mask_skin?: string;
   backpack_skin?: string;
   gloves_skin?: string;
+  boots_skin?: string;
+  knee_pads_skin?: string;
+  shoulder_gear_skin?: string;
+  belt_skin?: string;
+  armor_vest?: ArmorVestId;
+  helmet_tier?: HelmetLevelId;
+  backpack_tier?: BackpackTierId;
+  holster_type?: HolsterTypeId;
   vehicle_skin?: string;
   emblem?: string;
   banner?: string;
@@ -491,7 +556,11 @@ export interface InventoryItemState {
     | 'jacket'
     | 'outfit'
     | 'mask'
-    | 'backpack';
+    | 'backpack'
+    | 'armor_vest'
+    | 'helmet_tier'
+    | 'backpack_tier'
+    | 'holster_type';
   item_id: string;
   rarity: RarityTier;
   upgrade_level: number;
@@ -648,6 +717,7 @@ export interface GameSettings {
   colorblindMode: ColorblindMode;
   language: LanguageCode;
   showCoverOverlay: boolean;
+  minimapNorthUp?: boolean;
   safePlayAcknowledged: boolean;
 }
 

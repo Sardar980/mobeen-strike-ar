@@ -31,17 +31,37 @@ export class ThreeLobbyScene {
   private lastX = 0;
   private canvas: HTMLCanvasElement;
   private shadows: boolean;
+  private currentCharacterId: CharacterId;
+  private currentWeaponId: WeaponId;
+  private currentSkinId = 'matte_black';
+  private startupMode = false;
 
   constructor(
     canvas: HTMLCanvasElement,
-    opts: { characterId: CharacterId; armorColor: string; weaponId: WeaponId; graphics: GraphicsPreset; outfit?: CharacterOutfitOptions }
+    opts: {
+      characterId: CharacterId;
+      armorColor: string;
+      weaponId: WeaponId;
+      skinId?: string;
+      graphics: GraphicsPreset;
+      outfit?: CharacterOutfitOptions;
+      startupMode?: boolean;
+    }
   ) {
     this.canvas = canvas;
     this.shadows = opts.graphics !== 'low';
+    this.currentCharacterId = opts.characterId;
+    this.currentWeaponId = opts.weaponId;
+    this.currentSkinId = opts.skinId || 'matte_black';
+    this.startupMode = Boolean(opts.startupMode);
+    if (this.startupMode) {
+      this.targetCamZ = 2.75;
+      this.currentCamZ = 2.75;
+    }
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: this.shadows, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(opts.graphics === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, 1.75));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.22;
+    this.renderer.toneMappingExposure = 1.24;
     if (this.shadows) {
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -106,9 +126,9 @@ export class ThreeLobbyScene {
 
     this.scene.add(this.operatorRoot);
 
-    // Load the real skeletal-rigged human operator GLB model (NO blocky primitives!)
+    // Load the real skeletal-rigged human operator GLB model + 16-operator HD PBR texture + equipped weapon GLB
     const modelId = resolveCharacterModelId(opts.characterId, opts.outfit?.gender);
-    void this.loadOperatorModel(modelId, opts.outfit?.jacketColor || opts.armorColor);
+    void this.loadOperatorModel(modelId, opts.outfit?.jacketColor || opts.armorColor, opts.characterId, opts.weaponId, this.currentSkinId);
 
     // Load sculpted tactical 3D patrol drones orbiting overhead in hangar
     const droneSpecs: Array<{ id: 'drone_scout' | 'drone_striker'; radius: number; height: number; speed: number; angle: number }> = [
@@ -127,7 +147,7 @@ export class ThreeLobbyScene {
     }
 
     // Subtle atmospheric hangar light motes
-    const count = opts.graphics === 'low' ? 40 : 110;
+    const count = opts.graphics === 'low' ? 40 : 120;
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       pos[i * 3] = (Math.random() - 0.5) * 9.0;
@@ -138,7 +158,7 @@ export class ThreeLobbyScene {
     pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.particles = new THREE.Points(
       pGeo,
-      new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.026, transparent: true, opacity: 0.4 })
+      new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.028, transparent: true, opacity: 0.45 })
     );
     this.scene.add(this.particles);
 
@@ -153,7 +173,21 @@ export class ThreeLobbyScene {
     this.animate();
   }
 
-  async loadOperatorModel(modelId: CharacterModelId, outfitTintHex?: string): Promise<void> {
+  async setCharacter(characterId: CharacterId, weaponId?: WeaponId, skinId?: string, gender?: 'male' | 'female', tint?: string): Promise<void> {
+    this.currentCharacterId = characterId;
+    if (weaponId) this.currentWeaponId = weaponId;
+    if (skinId) this.currentSkinId = skinId;
+    const modelId = resolveCharacterModelId(characterId, gender);
+    await this.loadOperatorModel(modelId, tint, characterId, this.currentWeaponId, this.currentSkinId);
+  }
+
+  async loadOperatorModel(
+    modelId: CharacterModelId,
+    outfitTintHex?: string,
+    characterId?: CharacterId,
+    weaponId?: WeaponId,
+    skinId?: string
+  ): Promise<void> {
     const rig = await assetManager.loadCharacterRig(modelId, this.shadows);
     if (!rig || this.disposed) return;
 
@@ -187,20 +221,38 @@ export class ThreeLobbyScene {
       model.rotation.y = Math.PI;
     }
 
-    // Subtle outfit tint modulation on non-skin tactical gear when user switches armor/jacket skin
+    // Apply dedicated 1024x1024 HD PBR uniform texture for the selected character!
+    const charKey = characterId || this.currentCharacterId;
+    assetManager.applyCharacterPbrTexture(model, charKey);
+
     if (outfitTintHex && modelId === 'exo_specialist') {
       const tint = new THREE.Color(outfitTintHex);
       model.traverse((o) => {
         const m = o as THREE.Mesh;
         if (m.isMesh && m.material && (m.material as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
           const clonedMat = (m.material as THREE.MeshStandardMaterial).clone();
-          clonedMat.color.lerp(tint, 0.35);
+          clonedMat.color.lerp(tint, 0.25);
           m.material = clonedMat;
         }
       });
     }
 
     this.operatorRoot.add(model);
+
+    // Mount the operator's equipped 3D weapon in tactical chest-ready sling position
+    const wId = weaponId || this.currentWeaponId;
+    void assetManager.loadWeaponGlb(wId, this.shadows).then((wGlb) => {
+      if (!wGlb || this.disposed) return;
+      const wBox = new THREE.Box3().setFromObject(wGlb);
+      const wSize = new THREE.Vector3();
+      wBox.getSize(wSize);
+      const maxD = Math.max(wSize.x, wSize.y, wSize.z, 0.1);
+      wGlb.scale.setScalar(0.76 / maxD);
+      assetManager.applyWeaponPbrSkin(wGlb, skinId || this.currentSkinId);
+      wGlb.position.set(0.14, 1.08, 0.24);
+      wGlb.rotation.set(0.22, -1.18, -0.18);
+      this.operatorRoot.add(wGlb);
+    });
 
     // Play genuine skeletal animation clip (Idle breathing / tactical stance)
     if (rig.animations.length > 0) {

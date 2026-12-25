@@ -25,22 +25,31 @@ import {
   WEAPONS,
 } from '../data/catalog';
 import {
+  ARMOR_VESTS,
+  BACKPACK_TIERS,
   GUNSMITH_ATTACHMENTS,
   GUNSMITH_SLOTS,
+  HELMET_TIERS,
+  HOLSTER_TYPES,
   PBR_WEAPON_SKINS,
   getAttachmentById,
+  isAttachmentCompatible,
 } from '../data/gunsmithCatalog';
 import { ThreeAREngine, type HudSnapshot3D, type MatchSummaryPayload3D } from '../three/ThreeAREngine';
 import { ThreeLobbyScene } from '../three/ThreeLobbyScene';
 import { ThreeWeaponInspector } from '../three/ThreeWeaponInspector';
 import type {
   AbilityId,
+  ArmorVestId,
+  BackpackTierId,
   CharacterId,
   CompanionId,
   CurrencyType,
   GrenadeId,
   GunsmithAttachmentId,
   GunsmithSlot,
+  HelmetLevelId,
+  HolsterTypeId,
   MatchLaunchConfig,
   TacticalId,
   WeaponCustomization,
@@ -162,7 +171,7 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
                           </div>
                           <div class="row" style="gap:6px;margin-top:8px;">
                             <button id="btn-try-range" class="btn btn-sm btn-emerald" style="flex:1;">🎯 Try in Range</button>
-                            <button class="btn btn-sm btn-gold" data-nav="factory" style="flex:1;">🔧 Open 6-Slot Gunsmith</button>
+                            <button class="btn btn-sm btn-gold" data-nav="factory" style="flex:1;">🔧 Open 8-Slot Gunsmith</button>
                           </div>`
                     }
                   </div>
@@ -318,31 +327,80 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
                       </select>
                     </div>
                     <div class="field">
-                      <label>Tactical Backpack</label>
+                      <label>Tactical Backpack Skin</label>
                       <select class="select" id="arm-pack">
                         ${BACKPACK_SKINS.map((bp) => `<option value="${bp.id}" ${(prof.backpack_skin || 'assault_pack') === bp.id ? 'selected' : ''}>${esc(bp.name)}${bp.cost > 0 && !backend.isItemUnlocked('backpack', bp.id) ? ` (${formatPrice(bp.cost, bp.currency)})` : ''}</option>`).join('')}
                       </select>
                     </div>
                   </div>
                 </div>
+
+                <!-- Phase 8: Functional Combat Armor, Ballistic Helmets, Backpacks & Holsters (Accurate Effects!) -->
+                <div class="card card-neon">
+                  <div class="card-title">🦺 Functional Armor, Helmets, Backpacks &amp; Holsters</div>
+                  <div style="font-size:11px;color:#94a3b8;margin-bottom:8px;">
+                    Armor Vests reduce body damage with real durability. Helmets protect against headshots. Backpacks expand equipment capacity. Holsters speed weapon swapping ONLY (zero fake bullet protection).
+                  </div>
+
+                  <div style="font-size:11px;font-weight:800;color:#34d399;margin-bottom:5px;">ARMOR VESTS (Body Damage Reduction + Durability)</div>
+                  <div class="row wrap" style="margin-bottom:10px;gap:6px;">
+                    ${ARMOR_VESTS.map((v) => {
+                      const owned = v.cost === 0 || backend.isItemUnlocked('armor_vest', v.id);
+                      const active = (prof.armor_vest || 'light_vest') === v.id;
+                      return `<button class="btn btn-sm ${active ? 'btn-emerald' : 'btn-ghost'}" data-eq-vest="${v.id}">${owned ? '' : '🔒 '}${esc(v.name)} (${v.damageReductionPct}% / ${v.maxDurability} DUR)${active ? ' ✓' : owned ? '' : ` • 🪙 ${v.cost}`}</button>`;
+                    }).join('')}
+                  </div>
+
+                  <div style="font-size:11px;font-weight:800;color:#38bdf8;margin-bottom:5px;">BALLISTIC HELMETS (Headshot Protection + Durability)</div>
+                  <div class="row wrap" style="margin-bottom:10px;gap:6px;">
+                    ${HELMET_TIERS.map((h) => {
+                      const owned = h.cost === 0 || backend.isItemUnlocked('helmet_tier', h.id);
+                      const active = (prof.helmet_tier || 'helmet_lv1') === h.id;
+                      return `<button class="btn btn-sm ${active ? 'btn-primary' : 'btn-ghost'}" data-eq-helmet="${h.id}">${owned ? '' : '🔒 '}${esc(h.name)} (-${h.headReductionPct}% HS / ${h.maxDurability} DUR)${active ? ' ✓' : owned ? '' : ` • 🪙 ${h.cost}`}</button>`;
+                    }).join('')}
+                  </div>
+
+                  <div style="font-size:11px;font-weight:800;color:#facc15;margin-bottom:5px;">CARRY BACKPACKS (Extra Throwables &amp; Utility Capacity)</div>
+                  <div class="row wrap" style="margin-bottom:10px;gap:6px;">
+                    ${BACKPACK_TIERS.map((bp) => {
+                      const owned = bp.cost === 0 || backend.isItemUnlocked('backpack_tier', bp.id);
+                      const active = (prof.backpack_tier || 'pack_small') === bp.id;
+                      return `<button class="btn btn-sm ${active ? 'btn-gold' : 'btn-ghost'}" data-eq-packtier="${bp.id}">${owned ? '' : '🔒 '}${esc(bp.name)} (+${bp.extraGrenadeSlots} Charges)${active ? ' ✓' : owned ? '' : ` • 🪙 ${bp.cost}`}</button>`;
+                    }).join('')}
+                  </div>
+
+                  <div style="font-size:11px;font-weight:800;color:#c084fc;margin-bottom:5px;">SIDEARM HOLSTERS (Weapon Swap Speed Utility Only)</div>
+                  <div class="row wrap" style="gap:6px;">
+                    ${HOLSTER_TYPES.map((hl) => {
+                      const owned = hl.cost === 0 || backend.isItemUnlocked('holster_type', hl.id);
+                      const active = (prof.holster_type || 'standard_holster') === hl.id;
+                      return `<button class="btn btn-sm ${active ? 'btn-primary' : 'btn-ghost'}" data-eq-holster="${hl.id}">${owned ? '' : '🔒 '}${esc(hl.name)} (${hl.swapDurationMs}ms Swap)${active ? ' ✓' : owned ? '' : ` • 🪙 ${hl.cost}`}</button>`;
+                    }).join('')}
+                  </div>
+                </div>
+
                 <div class="card">
-                  <div class="card-title">🪖 3D Military Operators</div>
+                  <div class="card-title">🪖 16 Distinct 3D Selectable Operators (HD PBR Uniforms • Progression Unlocks)</div>
                   ${CHARACTERS.map((ch) => {
                     const unlocked = ch.unlockCost === 0 || backend.isItemUnlocked('character', ch.id);
                     const active = prof.character_id === ch.id;
+                    const reqLv = ch.unlockLevel || 1;
                     return `
                       <div class="card" style="background:rgba(6,11,24,0.85);border-color:${active ? ch.visorColor : 'rgba(148,163,184,0.16)'};">
                         <div class="row-between">
-                          <div><b style="color:${ch.visorColor};">${esc(ch.name)}</b> <span style="font-size:11px;color:#94a3b8;">(${esc(ch.callsign)})</span></div>
+                          <div><b style="color:${ch.visorColor};">${esc(ch.name)}</b> <span style="font-size:11px;color:#94a3b8;">(${esc(ch.callsign)} • ${ch.gender === 'female' ? 'Female' : 'Male'})</span></div>
                           ${rarityBadge(ch.rarity)}
                         </div>
                         <div style="font-size:12px;color:#cbd5e1;margin:4px 0;">${esc(ch.description)}</div>
-                        <div style="font-size:11px;color:#34d399;margin-bottom:8px;">Perk: ${esc(ch.bonusText)}</div>
-                        ${
-                          unlocked
-                            ? `<button class="btn btn-sm ${active ? 'btn-primary' : 'btn-ghost'} btn-block" data-eq-char="${ch.id}">${active ? '✓ Active 3D Character' : 'Select Operator'}</button>`
-                            : `<button class="btn btn-sm btn-gold btn-block" data-buy-char="${ch.id}">🔓 Unlock (${formatPrice(ch.unlockCost, ch.currency)})</button>`
-                        }
+                        <div style="font-size:11px;color:#34d399;margin-bottom:8px;">Perk: ${esc(ch.bonusText)} &bull; ${unlocked ? 'Unlocked' : `Requires LV ${reqLv} • ${formatPrice(ch.unlockCost, ch.currency)}`}</div>
+                        <div class="row" style="gap:6px;">
+                          <button class="btn btn-sm btn-ghost" data-prev-char="${ch.id}">👁️ 3D Preview</button>
+                          ${
+                            unlocked
+                              ? `<button class="btn btn-sm ${active ? 'btn-primary' : 'btn-emerald'}" style="flex:1;" data-eq-char="${ch.id}">${active ? '✓ Active 3D Character' : 'Select Operator'}</button>`
+                              : `<button class="btn btn-sm btn-gold" style="flex:1;" data-buy-char="${ch.id}">🔓 Unlock (${formatPrice(ch.unlockCost, ch.currency)} • LV ${reqLv})</button>`
+                          }
+                        </div>
                       </div>
                     `;
                   }).join('')}
@@ -663,12 +721,73 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
       showToast('Tactical backpack equipped!');
       draw();
     });
+    root.querySelectorAll<HTMLElement>('[data-eq-vest]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const v = ARMOR_VESTS.find((x) => x.id === b.getAttribute('data-eq-vest'));
+        if (!v) return;
+        if (v.cost > 0 && !backend.isItemUnlocked('armor_vest', v.id)) {
+          const r = await backend.purchaseItem({ type: 'armor_vest', id: v.id, name: v.name, rarity: 'rare', cost: v.cost, currency: 'strike_coins' });
+          if (!r.ok) return showToast(r.error || 'Insufficient Strike Coins');
+        }
+        await backend.updateProfile({ armor_vest: v.id as ArmorVestId });
+        showToast(`Equipped ${v.name} (${v.damageReductionPct}% body protection)`);
+        draw();
+      })
+    );
+    root.querySelectorAll<HTMLElement>('[data-eq-helmet]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const h = HELMET_TIERS.find((x) => x.id === b.getAttribute('data-eq-helmet'));
+        if (!h) return;
+        if (h.cost > 0 && !backend.isItemUnlocked('helmet_tier', h.id)) {
+          const r = await backend.purchaseItem({ type: 'helmet_tier', id: h.id, name: h.name, rarity: 'rare', cost: h.cost, currency: 'strike_coins' });
+          if (!r.ok) return showToast(r.error || 'Insufficient Strike Coins');
+        }
+        await backend.updateProfile({ helmet_tier: h.id as HelmetLevelId });
+        showToast(`Equipped ${h.name} (-${h.headReductionPct}% headshot damage)`);
+        draw();
+      })
+    );
+    root.querySelectorAll<HTMLElement>('[data-eq-packtier]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const bp = BACKPACK_TIERS.find((x) => x.id === b.getAttribute('data-eq-packtier'));
+        if (!bp) return;
+        if (bp.cost > 0 && !backend.isItemUnlocked('backpack_tier', bp.id)) {
+          const r = await backend.purchaseItem({ type: 'backpack_tier', id: bp.id, name: bp.name, rarity: 'uncommon', cost: bp.cost, currency: 'strike_coins' });
+          if (!r.ok) return showToast(r.error || 'Insufficient Strike Coins');
+        }
+        await backend.updateProfile({ backpack_tier: bp.id as BackpackTierId });
+        showToast(`Equipped ${bp.name} (+${bp.extraGrenadeSlots} extra throwables/charges)`);
+        draw();
+      })
+    );
+    root.querySelectorAll<HTMLElement>('[data-eq-holster]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const hl = HOLSTER_TYPES.find((x) => x.id === b.getAttribute('data-eq-holster'));
+        if (!hl) return;
+        if (hl.cost > 0 && !backend.isItemUnlocked('holster_type', hl.id)) {
+          const r = await backend.purchaseItem({ type: 'holster_type', id: hl.id, name: hl.name, rarity: 'rare', cost: hl.cost, currency: 'strike_coins' });
+          if (!r.ok) return showToast(r.error || 'Insufficient Strike Coins');
+        }
+        await backend.updateProfile({ holster_type: hl.id as HolsterTypeId });
+        showToast(`Equipped ${hl.name} (${hl.swapDurationMs}ms quick swap — utility only)`);
+        draw();
+      })
+    );
+    root.querySelectorAll<HTMLElement>('[data-prev-char]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const cid = b.getAttribute('data-prev-char') as CharacterId;
+        const ch = CHARACTERS.find((x) => x.id === cid);
+        operatorScene?.setCharacter(cid, lo.secondary || lo.primary, undefined, ch?.gender);
+        showToast(`3D Previewing ${ch?.name || cid}`);
+      })
+    );
     root.querySelectorAll<HTMLElement>('[data-eq-char]').forEach((b) =>
       b.addEventListener('click', async () => {
         const cid = b.getAttribute('data-eq-char') as CharacterId;
+        const ch = CHARACTERS.find((x) => x.id === cid);
         backend.updateActiveLoadout({ character: cid });
-        await backend.updateProfile({ character_id: cid });
-        showToast('3D Character equipped!');
+        await backend.updateProfile({ character_id: cid, operator_gender: ch?.gender || 'male' });
+        showToast(`3D Operator equipped: ${ch?.name || cid}`);
         draw();
       })
     );
@@ -676,8 +795,16 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
       b.addEventListener('click', async () => {
         const ch = CHARACTERS.find((x) => x.id === b.getAttribute('data-buy-char'));
         if (!ch) return;
-        const res = await backend.purchaseItem({ type: 'character', id: ch.id, name: ch.name, rarity: ch.rarity, cost: ch.unlockCost, currency: ch.currency });
-        showToast(res.ok ? `${ch.name} unlocked!` : res.error || 'Insufficient balance');
+        const res = await backend.purchaseItem({
+          type: 'character',
+          id: ch.id,
+          name: ch.name,
+          rarity: ch.rarity,
+          cost: ch.unlockCost,
+          currency: ch.currency,
+          requiredLevel: ch.unlockLevel,
+        });
+        showToast(res.ok ? `${ch.name} unlocked!` : res.error || 'Locked');
         draw();
       })
     );
@@ -761,7 +888,7 @@ export function renderFactoryScreen(root: HTMLElement, actions: AppActions): () 
 
     root.innerHTML = `
       <div class="screen" style="background:linear-gradient(180deg,rgba(5,9,20,0.78),rgba(4,8,16,0.96)), url('art/gunsmith_bench_bg.jpg') center/cover no-repeat;">
-        ${renderTopBar('GUNSMITH • 6-Slot 3D Weapon Bench')}
+        ${renderTopBar('GUNSMITH • 8-Slot 3D Weapon Bench')}
         <div class="scroll-body">
           <div class="aaa-showcase-split">
             <!-- Left / Top Sticky 3D Gunsmith Bench Viewport -->
@@ -783,7 +910,7 @@ export function renderFactoryScreen(root: HTMLElement, actions: AppActions): () 
                     <button id="fac-zoom-out" class="aaa-zoom-btn" title="Zoom Out">−</button>
                   </div>
                   <div style="position:absolute;bottom:6px;left:8px;font-size:10px;color:#cbd5e1;">
-                    ↔ Drag 360° &bull; ${previewAttachmentId ? `Previewing: ${esc(previewAtt?.name || '')}` : 'Live 3D Build'}
+                    ↔ Drag 360° &bull; ${previewAttachmentId ? `Previewing: ${esc(previewAtt?.name || '')}` : `Optic: ${esc(baseStats.opticName || 'Iron Sights')}`}
                   </div>
                 </div>
 
@@ -807,9 +934,9 @@ export function renderFactoryScreen(root: HTMLElement, actions: AppActions): () 
                   </div>
                 </div>
 
-                <!-- Current 6-Slot Build Indicator -->
+                <!-- Current 8-Slot Build Indicator -->
                 <div style="margin-top:8px;padding:8px;border-radius:10px;background:rgba(15,23,42,0.72);border:1px solid rgba(250,204,21,0.22);font-size:11px;">
-                  <div style="font-weight:800;color:#facc15;margin-bottom:4px;">CURRENT 6-SLOT BUILD</div>
+                  <div style="font-weight:800;color:#facc15;margin-bottom:4px;">CURRENT 8-SLOT BUILD</div>
                   <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:3px 8px;color:#cbd5e1;">
                     ${GUNSMITH_SLOTS.map((sl) => {
                       const eqId = cust[sl.id];
@@ -821,10 +948,10 @@ export function renderFactoryScreen(root: HTMLElement, actions: AppActions): () 
               </div>
             </div>
 
-            <!-- Right / Bottom 6-Slot Attachments, 10 PBR Skins & Operator Cosmetics -->
+            <!-- Right / Bottom 8-Slot Attachments, 14 HD PBR Skins & Operator Cosmetics -->
             <div>
               <div class="card card-neon">
-                <div class="card-title">🔧 6-Slot Modular 3D Gunsmith (Preview Before Purchase)</div>
+                <div class="card-title">🔧 8-Slot Modular 3D Gunsmith (23 Attachments • Compatibility Checked)</div>
                 <div class="gunsmith-slot-bar">
                   ${GUNSMITH_SLOTS.map((sl) => {
                     const hasEq = Boolean(cust[sl.id]);
@@ -837,10 +964,12 @@ export function renderFactoryScreen(root: HTMLElement, actions: AppActions): () 
 
                 ${slotAttachments
                   .map((att) => {
+                    const compatible = isAttachmentCompatible(wDef.slot, wDef.category, att);
                     const owned = att.cost === 0 || backend.isItemUnlocked('attachment', att.id);
                     const equipped = cust[activeSlot] === att.id;
                     const isPreview = previewAttachmentId === att.id;
                     const statTags = [
+                      att.zoomFov ? `ADS ${att.zoomFov}° FOV` : '',
                       att.damageDelta ? `${att.damageDelta > 0 ? '+' : ''}${att.damageDelta} DMG` : '',
                       att.accuracyDelta ? `${att.accuracyDelta > 0 ? '+' : ''}${att.accuracyDelta}% ACC` : '',
                       att.ammoDelta ? `+${att.ammoDelta} MAG` : '',
@@ -849,17 +978,19 @@ export function renderFactoryScreen(root: HTMLElement, actions: AppActions): () 
                       .filter(Boolean)
                       .join(' • ');
                     return `
-                      <div class="card" style="padding:10px;background:rgba(6,11,24,0.84);border-color:${equipped ? '#10b981' : isPreview ? '#facc15' : 'rgba(148,163,184,0.18)'};">
+                      <div class="card" style="padding:10px;opacity:${compatible ? 1 : 0.55};background:rgba(6,11,24,0.84);border-color:${equipped ? '#10b981' : isPreview ? '#facc15' : 'rgba(148,163,184,0.18)'};">
                         <div class="row-between">
                           <b style="font-size:13px;color:${equipped ? '#34d399' : '#e2e8f0'};">${esc(att.name)}</b>
-                          <span class="pill ${owned ? 'pill-emerald' : 'pill-gold'}">${owned ? (equipped ? 'EQUIPPED' : 'OWNED') : `🪙 ${att.cost} SC`}</span>
+                          <span class="pill ${!compatible ? 'pill-magenta' : owned ? 'pill-emerald' : 'pill-gold'}">${!compatible ? 'RIFLES ONLY' : owned ? (equipped ? 'EQUIPPED' : 'OWNED') : `🪙 ${att.cost} SC`}</span>
                         </div>
                         <div style="font-size:11px;color:#94a3b8;margin:3px 0;">${esc(att.description)}</div>
                         <div style="font-size:11px;color:#38bdf8;font-weight:700;margin-bottom:7px;">${esc(statTags || 'Visual Tactical Upgrade')}</div>
                         <div class="row wrap" style="gap:6px;">
-                          <button class="btn btn-sm btn-ghost" data-gatt-prev="${att.id}">👁️ 3D Preview</button>
+                          <button class="btn btn-sm btn-ghost" data-gatt-prev="${att.id}" ${compatible ? '' : 'disabled'}>👁️ 3D Preview</button>
                           ${
-                            equipped
+                            !compatible
+                              ? `<span style="font-size:10px;color:#fda4af;align-self:center;">Incompatible with ${esc(wDef.slot === 'primary' ? 'Pistols' : 'this class')}</span>`
+                              : equipped
                               ? `<button class="btn btn-sm btn-danger" data-gatt-rem="${activeSlot}">✕ Remove</button>`
                               : owned
                               ? `<button class="btn btn-sm btn-emerald" data-gatt-eq="${att.id}">✓ Equip on ${esc(wDef.name.split(' ')[0])}</button>`
@@ -873,11 +1004,11 @@ export function renderFactoryScreen(root: HTMLElement, actions: AppActions): () 
               </div>
 
               <div class="card">
-                <div class="card-title">🎨 10 Real 512×512 PBR Weapon Skins (Applied Directly to 3D Mesh)</div>
+                <div class="card-title">🎨 14 Full-HD 1024×1024 PBR Weapon Skins (Applied Directly to 3D Mesh)</div>
                 <div class="skin-swatch-row" style="margin-bottom:10px;">
                   ${PBR_WEAPON_SKINS.map((sk) => {
                     const owned = sk.cost === 0 || backend.isItemUnlocked('weapon_skin', sk.id);
-                    const active = (cust.skinId || 'standard') === sk.id;
+                    const active = (cust.skinId || 'matte_black') === sk.id;
                     return `<button class="skin-swatch-btn ${active || previewSkinId === sk.id ? 'active' : ''}" data-pbr-skin="${sk.id}">
                       <span class="skin-dot" style="background:${sk.swatch};"></span>
                       <span>${owned ? '' : '🔒 '}${esc(sk.name)}${active ? ' ✓' : owned ? '' : ` (${formatPrice(sk.cost, sk.currency)})`}</span>
@@ -1463,6 +1594,14 @@ export function mountBattleScreen3D(
         </svg>
       </div>
 
+      <!-- Magnified Scope Reticle Overlay (Shown ONLY when aiming down 2x/3x/4x/6x/8x scopes) -->
+      <div id="hud-scope-overlay" style="display:none;position:absolute;inset:0;pointer-events:none;z-index:4;background:radial-gradient(circle at 50% 50%, transparent 28%, rgba(2,6,14,0.92) 32%);">
+        <div style="position:absolute;left:50%;top:50%;width:58vmin;height:58vmin;transform:translate(-50%,-50%);border:2px solid rgba(56,189,248,0.65);border-radius:50%;"></div>
+        <div style="position:absolute;left:50%;top:21%;bottom:21%;width:1px;background:rgba(56,189,248,0.55);"></div>
+        <div style="position:absolute;top:50%;left:21%;right:21%;height:1px;background:rgba(56,189,248,0.55);"></div>
+        <div id="hud-scope-label" style="position:absolute;left:50%;bottom:24%;transform:translateX(-50%);font-size:11px;font-weight:900;color:#38bdf8;letter-spacing:1.4px;text-shadow:0 1px 6px #000;">4x ACOG</div>
+      </div>
+
       <!-- Screen Damage / Flashbang Overlay -->
       <div id="hud-vignette" style="position:absolute;inset:0;pointer-events:none;z-index:3;transition:box-shadow 0.12s,background 0.12s;"></div>
 
@@ -1481,6 +1620,7 @@ export function mountBattleScreen3D(
           <div class="hud-pill-bar">
             <div style="font-size:11px;font-weight:900;color:#00f0ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" id="hud-obj">${esc(config.title)}</div>
             <div class="row" style="gap:4px;flex-shrink:0;">
+              <button class="btn btn-sm btn-emerald hud-interactive" id="hud-ar-surface" style="display:none;min-height:26px;padding:2px 7px;font-size:10px;" title="Place AR Surface Anchor">📍 AR Surface</button>
               <button class="btn btn-sm btn-ghost hud-interactive" id="hud-cam-toggle" style="min-height:26px;padding:2px 7px;font-size:10px;" title="Toggle First-Person / Third-Person (V)">👁️ ${(settings.cameraMode || 'fp').toUpperCase()}</button>
               <button class="btn btn-sm btn-ghost hud-interactive" id="hud-voice-btn" style="min-height:26px;padding:2px 7px;font-size:10px;" title="WebRTC Voice Chat (Muted / PTT / Open)">🎤 OFF</button>
               <button class="btn btn-sm btn-ghost hud-interactive" id="hud-weather-btn" style="display:none;min-height:26px;padding:2px 7px;font-size:10px;" title="Cycle Open World Weather">🌦️ DAY</button>
@@ -1513,13 +1653,19 @@ export function mountBattleScreen3D(
                 <button id="btn-retry-cam" class="btn btn-sm btn-emerald" style="min-height:24px;padding:2px 8px;font-size:10px;">📷 Enable Camera</button>
               </div>
               <div id="hud-event-banner" class="pill pill-magenta" style="display:none;font-weight:900;width:fit-content;"></div>
+              <!-- Phase 12: Live All-Connected-Players Status Panel -->
+              <div id="hud-players-panel" style="display:flex;flex-direction:column;gap:2px;max-width:210px;background:rgba(4,9,20,0.68);border:1px solid rgba(56,189,248,0.22);border-radius:8px;padding:4px 6px;"></div>
               <div id="hud-killfeed" style="font-size:11px;color:#e2e8f0;text-shadow:0 1px 4px #000;padding:0 2px;"></div>
             </div>
 
-            <!-- Live 2D Tactical Radar Mini-Map -->
-            <div class="radar-box" id="hud-radar" aria-label="Tactical Radar">
-              <div style="position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:#00f0ff;transform:translate(-50%,-50%);box-shadow:0 0 8px #00f0ff;"></div>
-              <div id="hud-radar-blips" style="position:absolute;inset:0;"></div>
+            <!-- Phase 13: Live Synchronized 2D Tactical Minimap (Tap to Expand + N-Up / Rotate toggle) -->
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;">
+              <div class="radar-box hud-interactive" id="hud-radar" aria-label="Tactical Radar" title="Tap to Expand Full Tactical Map" style="cursor:pointer;">
+                <div style="position:absolute;top:2px;left:50%;transform:translateX(-50%);font-size:8px;font-weight:900;color:#facc15;" id="hud-radar-north">N</div>
+                <div style="position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:#00f0ff;transform:translate(-50%,-50%);box-shadow:0 0 8px #00f0ff;"></div>
+                <div id="hud-radar-blips" style="position:absolute;inset:0;"></div>
+              </div>
+              <button id="hud-radar-mode" class="btn btn-sm btn-ghost hud-interactive" style="min-height:20px;padding:1px 6px;font-size:9px;">${settings.minimapNorthUp ? '🧭 N-UP' : '🔄 ROT'}</button>
             </div>
           </div>
 
@@ -1535,11 +1681,22 @@ export function mountBattleScreen3D(
         </div>
 
         <div class="hud-bottom">
-          <!-- Open World Contextual Action Prompts (Vehicles / Doors / Mission NPC / Push-to-Talk) -->
-          <div class="row wrap hud-interactive" style="justify-content:center;gap:8px;margin-bottom:6px;">
+          <!-- Phase 11: Spectator Mode Switcher Overlay (Shown when eliminated) -->
+          <div id="hud-spectator-bar" class="row hud-interactive" style="display:none;justify-content:center;gap:8px;margin-bottom:8px;padding:6px 12px;border-radius:10px;background:rgba(4,8,20,0.86);border:1px solid #facc15;width:fit-content;margin-left:auto;margin-right:auto;">
+            <button id="btn-spec-prev" class="btn btn-sm btn-ghost" style="min-height:28px;">◀ Prev</button>
+            <span style="font-size:12px;font-weight:900;color:#facc15;">👁️ SPECTATING: <b id="hud-spec-name">Survivor</b></span>
+            <button id="btn-spec-next" class="btn btn-sm btn-ghost" style="min-height:28px;">Next ▶</button>
+          </div>
+
+          <!-- Open World Contextual Action Prompts + Phase 18 Quick Tactical Radio Callout Strip -->
+          <div class="row wrap hud-interactive" style="justify-content:center;gap:6px;margin-bottom:5px;">
             <button id="hud-vehicle-btn" class="btn btn-sm btn-gold" style="display:none;min-height:36px;padding:4px 12px;font-weight:900;">🚗 DRIVE VEHICLE</button>
             <button id="hud-interact-btn" class="btn btn-sm btn-emerald" style="display:none;min-height:36px;padding:4px 12px;font-weight:900;">🚪 INTERACT</button>
             <button id="hud-ptt-btn" class="btn btn-sm btn-primary" style="display:none;min-height:36px;padding:4px 12px;font-weight:900;">🎙️ HOLD TO TALK (TEAM)</button>
+            <button class="btn btn-sm btn-ghost" data-radio="voice_cover_me" style="min-height:24px;padding:2px 7px;font-size:9px;">📻 Cover</button>
+            <button class="btn btn-sm btn-ghost" data-radio="voice_need_backup" style="min-height:24px;padding:2px 7px;font-size:9px;">📻 Backup</button>
+            <button class="btn btn-sm btn-ghost" data-radio="voice_moving" style="min-height:24px;padding:2px 7px;font-size:9px;">📻 Moving</button>
+            <button class="btn btn-sm btn-ghost" data-radio="voice_team_move" style="min-height:24px;padding:2px 7px;font-size:9px;">📻 Move Up</button>
           </div>
 
           <div id="hud-effects" class="row wrap" style="justify-content:flex-start;padding-left:2px;"></div>
@@ -1562,11 +1719,11 @@ export function mountBattleScreen3D(
 
           <div class="hud-controls ${settings.leftHanded ? 'left-handed' : ''}">
             <div class="hud-interactive" style="display:flex;flex-direction:column;gap:6px;align-items:flex-start;">
-              <!-- Bottom-Left Segmented Player Health Pod (Heart + Numerical % + 10 Segmented Pips — NO CENTER HEALTH LINE!) -->
+              <!-- Bottom-Left Segmented Player Health + Functional Vest & Helmet Durability Pod (NO CENTER HEALTH LINE!) -->
               <div id="hud-health-pod" class="hud-health-pod">
                 <div class="row-between" style="font-size:11px;font-weight:900;">
                   <span style="color:#34d399;">❤️ <b id="hud-hp-pct">100%</b></span>
-                  <span style="font-size:10px;color:#7dd3fc;">🛡️ <b id="hud-shd">60</b></span>
+                  <span style="font-size:10px;color:#7dd3fc;">🛡️ <b id="hud-shd">50</b></span>
                   <span style="font-size:10px;color:#cbd5e1;">K:<b id="hud-kills">0</b> &bull; <b id="hud-acc">100%</b></span>
                 </div>
                 <div id="hud-hp-segs" class="hp-segs" aria-label="Health Segments">
@@ -1574,6 +1731,10 @@ export function mountBattleScreen3D(
                 </div>
                 <div id="hud-shd-segs" class="shd-segs" aria-label="Shield Segments">
                   ${Array.from({ length: 6 }, () => `<span class="shd-seg on"></span>`).join('')}
+                </div>
+                <div class="row-between" style="font-size:9px;color:#cbd5e1;margin-top:2px;">
+                  <span>🦺 <b id="hud-vest-dur">60/60</b></span>
+                  <span>🪖 <b id="hud-helm-dur">45/45</b></span>
                 </div>
                 <div id="hud-team-score" style="display:none;font-size:10px;color:#facc15;font-weight:800;">A:0 - O:0</div>
               </div>
@@ -1614,7 +1775,7 @@ export function mountBattleScreen3D(
               config.spectator
                 ? `<div class="pill pill-gold hud-interactive" style="padding:10px 14px;">👁️ SPECTATOR</div>`
                 : `
-                <div class="hud-interactive" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;transform:scale(${btnScale});transform-origin:bottom right;">
+                <div class="hud-interactive" id="hud-fire-cluster" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;transform:scale(${btnScale});transform-origin:bottom right;">
                   <div class="row" style="gap:5px;transform:translateY(${settings.adsButtonOffsetY || 0}px);">
                     <button class="stance-btn" id="hud-jump" title="Jump (Space)">⬆</button>
                     <button class="stance-btn" id="hud-sprint" title="Toggle Sprint (Shift)">🏃</button>
@@ -1626,6 +1787,22 @@ export function mountBattleScreen3D(
                 `
             }
           </div>
+        </div>
+      </div>
+
+      <!-- Phase 13: Expandable Full Tactical Map Overlay -->
+      <div id="hud-map-modal" style="display:none;position:absolute;inset:0;z-index:19;background:rgba(4,8,20,0.88);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:18px;">
+        <div class="card card-neon" style="width:min(360px,90vw);text-align:center;">
+          <div class="row-between" style="margin-bottom:8px;">
+            <b style="color:#00f0ff;font-size:13px;">🗺️ EXPANDED TACTICAL MINIMAP</b>
+            <button id="btn-close-map" class="btn btn-sm btn-ghost">✕</button>
+          </div>
+          <div style="position:relative;width:100%;aspect-ratio:1/1;border-radius:12px;background:radial-gradient(circle,#0f2036 0%,#060d1a 100%);border:1.5px solid rgba(0,240,255,0.45);overflow:hidden;">
+            <div style="position:absolute;inset:25%;border:1px dashed rgba(56,189,248,0.28);border-radius:50%;"></div>
+            <div style="position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;background:#00f0ff;transform:translate(-50%,-50%);box-shadow:0 0 12px #00f0ff;"></div>
+            <div id="hud-fullmap-blips" style="position:absolute;inset:0;"></div>
+          </div>
+          <div style="font-size:10px;color:#94a3b8;margin-top:6px;">Cyan = You • Green = Squad • Red = Hostile • Gold = Boss</div>
         </div>
       </div>
 
@@ -1672,9 +1849,63 @@ export function mountBattleScreen3D(
       const hpPct = Math.max(0, Math.min(100, Math.round((h.hp / Math.max(1, h.maxHp)) * 100)));
       set('hud-hp-pct', `${hpPct}%`);
       set('hud-shd', `${h.shield}`);
+      set('hud-vest-dur', `${h.vestDurability}/${h.vestMaxDurability}`);
+      set('hud-helm-dur', `${h.helmetDurability}/${h.helmetMaxDurability}`);
       set('hud-acc', `${h.accuracy}%`);
       set('hud-kills', String(h.kills));
       set('hud-ammo', h.reloading ? `${h.weaponName} • RELOAD ${Math.round(h.reloadProgress * 100)}%` : `${h.weaponName} • ${h.ammo}/${h.maxAmmo}`);
+
+      // Phase 2A: Show AR Surface Anchor placement button ONLY in live CameraX/AR mode
+      const arSurfBtn = root.querySelector('#hud-ar-surface') as HTMLElement | null;
+      if (arSurfBtn) {
+        arSurfBtn.style.display = h.isRoomScaleAr ? 'inline-flex' : 'none';
+        arSurfBtn.textContent = h.arSurfaceLocked ? '📍 AR Locked' : '📍 Set AR Surface';
+      }
+
+      // Phase 6: Show magnified scope reticle overlay when aiming down 2x..8x optics
+      const scopeEl = root.querySelector('#hud-scope-overlay') as HTMLElement | null;
+      if (scopeEl) {
+        const showScope = h.ads && h.activeOpticZoomFov <= 38 && !h.reloading && !h.spectator;
+        scopeEl.style.display = showScope ? 'block' : 'none';
+        if (showScope) set('hud-scope-label', h.activeOpticName.toUpperCase());
+      }
+
+      // Phase 11: Spectator Bar when eliminated
+      const specBar = root.querySelector('#hud-spectator-bar') as HTMLElement | null;
+      if (specBar) {
+        specBar.style.display = h.spectator ? 'flex' : 'none';
+        if (h.spectatingName) set('hud-spec-name', h.spectatingName);
+      }
+      const fireCluster = root.querySelector('#hud-fire-cluster') as HTMLElement | null;
+      if (fireCluster) fireCluster.style.display = h.spectator ? 'none' : 'flex';
+
+      // Phase 12: Live All-Connected-Players Status Panel
+      const playersPanel = root.querySelector('#hud-players-panel') as HTMLElement | null;
+      if (playersPanel) {
+        const teamColors: Record<string, string> = {
+          alpha: '#10b981',
+          omega: '#ff2e63',
+          delta: '#facc15',
+          bravo: '#38bdf8',
+          echo: '#a855f7',
+          foxtrot: '#f97316',
+          ffa: '#cbd5e1',
+          enemy: '#ff2e63',
+        };
+        playersPanel.innerHTML = (h.connectedPlayers || [])
+          .slice(0, 6)
+          .map((cp) => {
+            const pct = Math.max(0, Math.min(100, Math.round((cp.hp / Math.max(1, cp.maxHp)) * 100)));
+            const tc = teamColors[cp.team] || '#38bdf8';
+            return `<div style="display:flex;align-items:center;gap:5px;font-size:9px;opacity:${cp.alive ? 1 : 0.45};">
+              <span style="width:6px;height:6px;border-radius:50%;background:${tc};flex-shrink:0;"></span>
+              <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:${cp.isSelf ? '#00f0ff' : '#e2e8f0'};font-weight:${cp.isSelf ? 900 : 600};">${esc(cp.name)}</span>
+              <span style="color:${cp.alive ? '#34d399' : '#f87171'};font-weight:800;">${cp.alive ? `❤️${cp.hp}` : 'DEAD'}</span>
+              <div style="width:30px;height:4px;background:rgba(148,163,184,0.22);border-radius:2px;overflow:hidden;"><div style="width:${pct}%;height:100%;background:${cp.alive ? tc : '#ef4444'};"></div></div>
+            </div>`;
+          })
+          .join('');
+      }
 
       // Compass, indoor/outdoor acoustics, swimming & Open World biome zone
       const cIdx = Math.round(h.headingDeg / 45) % 8;
@@ -1796,18 +2027,19 @@ export function mountBattleScreen3D(
         }
       }
 
-      // 2D Tactical Radar blips
+      // 2D Tactical Radar blips + Expandable Full Map blips
+      const blipHtml = h.radarBlips
+        .map((b) => {
+          const left = Math.max(8, Math.min(92, 50 + b.x * 42));
+          const top = Math.max(8, Math.min(92, 50 + b.z * 42));
+          const sz = b.isBoss ? 8 : 5;
+          return `<span style="position:absolute;left:${left.toFixed(1)}%;top:${top.toFixed(1)}%;width:${sz}px;height:${sz}px;border-radius:50%;background:${b.color};transform:translate(-50%,-50%);box-shadow:0 0 6px ${b.color};"></span>`;
+        })
+        .join('');
       const blipsEl = root.querySelector('#hud-radar-blips');
-      if (blipsEl) {
-        blipsEl.innerHTML = h.radarBlips
-          .map((b) => {
-            const left = Math.max(8, Math.min(92, 50 + b.x * 42));
-            const top = Math.max(8, Math.min(92, 50 + b.z * 42));
-            const sz = b.isBoss ? 8 : 5;
-            return `<span style="position:absolute;left:${left.toFixed(1)}%;top:${top.toFixed(1)}%;width:${sz}px;height:${sz}px;border-radius:50%;background:${b.color};transform:translate(-50%,-50%);box-shadow:0 0 6px ${b.color};"></span>`;
-          })
-          .join('');
-      }
+      if (blipsEl) blipsEl.innerHTML = blipHtml;
+      const fullBlipsEl = root.querySelector('#hud-fullmap-blips');
+      if (fullBlipsEl) fullBlipsEl.innerHTML = blipHtml;
 
       const hitx = root.querySelector('#hud-hitx');
       if (hitx) hitx.setAttribute('opacity', h.hitMarker === 'none' ? '0' : '1');
@@ -1848,6 +2080,33 @@ export function mountBattleScreen3D(
   );
 
   engine.start();
+
+  // Phase 2A, 11, 13 & 18 Interactive HUD Bindings
+  root.querySelector('#hud-ar-surface')?.addEventListener('click', () => {
+    engine.placeArSurfaceAnchor();
+    showToast('AR Surface Anchor locked in front of camera!');
+  });
+  root.querySelector('#btn-spec-prev')?.addEventListener('click', () => engine.spectateCycle(-1));
+  root.querySelector('#btn-spec-next')?.addEventListener('click', () => engine.spectateCycle(1));
+  root.querySelectorAll<HTMLElement>('[data-radio]').forEach((b) =>
+    b.addEventListener('click', () => {
+      engine.triggerRadioCallout(b.getAttribute('data-radio') as import('../audio/SoundEngine').VoiceCalloutId);
+    })
+  );
+  const mapModal = root.querySelector('#hud-map-modal') as HTMLElement | null;
+  root.querySelector('#hud-radar')?.addEventListener('click', () => {
+    if (mapModal) mapModal.style.display = 'flex';
+  });
+  root.querySelector('#btn-close-map')?.addEventListener('click', () => {
+    if (mapModal) mapModal.style.display = 'none';
+  });
+  root.querySelector('#hud-radar-mode')?.addEventListener('click', () => {
+    const next = !backend.getSettings().minimapNorthUp;
+    backend.updateSettings({ minimapNorthUp: next });
+    const btn = root.querySelector('#hud-radar-mode');
+    if (btn) btn.textContent = next ? '🧭 N-UP' : '🔄 ROT';
+    showToast(next ? 'Minimap: North-Up Fixed' : 'Minimap: Rotating with Heading');
+  });
 
   // WebRTC Voice Chat live HUD bindings (requests mic ONLY when user taps Voice button!)
   const updateVoiceUi = () => {

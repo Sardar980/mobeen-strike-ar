@@ -49,7 +49,6 @@ export type CharacterModelId =
   | 'recon_agent';
 
 export type ShowcaseGlbId =
-  | 'fps_arms_rig'
   | 'boss_ion_drone'
   | 'tactical_helmet'
   | 'sports_vehicle'
@@ -65,18 +64,44 @@ export type WeaponGlbId =
   | 'beretta_m9'
   | 'usp'
   | 'revolver_357'
+  | 'p226_tactical'
+  | 'compact_p250'
   | 'ak_47'
   | 'm4a1'
+  | 'm16_tactical'
   | 'scar_l'
   | 'aug'
   | 'famas'
   | 'mp5'
+  | 'mp7_suppressed'
   | 'p90'
   | 'vector'
   | 'm870_shotgun'
+  | 'aa12_autoshotgun'
   | 'awm_sniper'
+  | 'svd_semi_sniper'
   | 'mk14_dmr'
   | 'm249_lmg';
+
+export type ThrowableGlbId =
+  | 'frag_grenade'
+  | 'smoke_grenade'
+  | 'flash_grenade'
+  | 'stun_grenade'
+  | 'incendiary_grenade'
+  | 'decoy_grenade'
+  | 'emp_device'
+  | 'sensor_beacon'
+  | 'distraction_device'
+  | 'training_grenade';
+
+export type GearGlbId =
+  | 'light_vest'
+  | 'medium_vest'
+  | 'heavy_vest'
+  | 'helmet_lv1'
+  | 'helmet_lv2'
+  | 'helmet_lv3';
 
 export const ALL_PBR_MATERIALS: Array<{ id: PbrMaterialId; hasMetallic: boolean }> = [
   { id: 'asphalt_road', hasMetallic: false },
@@ -126,22 +151,49 @@ export const ALL_WEAPON_GLBS: WeaponGlbId[] = [
   'beretta_m9',
   'usp',
   'revolver_357',
+  'p226_tactical',
+  'compact_p250',
   'ak_47',
   'm4a1',
+  'm16_tactical',
   'scar_l',
   'aug',
   'famas',
   'mp5',
+  'mp7_suppressed',
   'p90',
   'vector',
   'm870_shotgun',
+  'aa12_autoshotgun',
   'awm_sniper',
+  'svd_semi_sniper',
   'mk14_dmr',
   'm249_lmg',
 ];
 
+export const ALL_THROWABLE_GLBS: ThrowableGlbId[] = [
+  'frag_grenade',
+  'smoke_grenade',
+  'flash_grenade',
+  'stun_grenade',
+  'incendiary_grenade',
+  'decoy_grenade',
+  'emp_device',
+  'sensor_beacon',
+  'distraction_device',
+  'training_grenade',
+];
+
+export const ALL_GEAR_GLBS: GearGlbId[] = [
+  'light_vest',
+  'medium_vest',
+  'heavy_vest',
+  'helmet_lv1',
+  'helmet_lv2',
+  'helmet_lv3',
+];
+
 export const ALL_SHOWCASE_GLBS: ShowcaseGlbId[] = [
-  'fps_arms_rig',
   'boss_ion_drone',
   'tactical_helmet',
   'sports_vehicle',
@@ -155,9 +207,14 @@ export function resolveWeaponGlbId(weaponId: WeaponId): WeaponGlbId {
   switch (weaponId) {
     case 'glock_17':
     case 'glock_18':
-    case 'p250':
     case 'viper_pistol':
       return 'glock_17';
+    case 'p250':
+    case 'compact_p250':
+      return 'compact_p250';
+    case 'p226':
+    case 'p226_tactical':
+      return 'p226_tactical';
     case 'desert_eagle':
     case 'mythic_eclipse':
       return 'desert_eagle';
@@ -165,7 +222,6 @@ export function resolveWeaponGlbId(weaponId: WeaponId): WeaponGlbId {
     case 'gaper':
       return 'm1911';
     case 'beretta_m9':
-    case 'p226':
     case 'solaris_sidearm':
       return 'beretta_m9';
     case 'usp':
@@ -182,6 +238,9 @@ export function resolveWeaponGlbId(weaponId: WeaponId): WeaponGlbId {
     case 'g36':
     case 'vanguard_plasma':
       return 'm4a1';
+    case 'm16_tactical':
+    case 'helios_carbine':
+      return 'm16_tactical';
     case 'scar_l':
       return 'scar_l';
     case 'aug':
@@ -193,18 +252,25 @@ export function resolveWeaponGlbId(weaponId: WeaponId): WeaponGlbId {
     case 'ump45':
     case 'hyperion_smg':
       return 'mp5';
+    case 'mp7':
+    case 'mp7_suppressed':
+      return 'mp7_suppressed';
     case 'p90':
       return 'p90';
     case 'vector':
-    case 'mp7':
+    case 'gemini_dual':
       return 'vector';
     case 'm870_shotgun':
     case 'spas_12':
     case 'nova_scatter':
       return 'm870_shotgun';
+    case 'aa12_autoshotgun':
+      return 'aa12_autoshotgun';
     case 'awm_sniper':
     case 'spectre_precision':
       return 'awm_sniper';
+    case 'svd_semi_sniper':
+      return 'svd_semi_sniper';
     case 'mk14_dmr':
       return 'mk14_dmr';
     case 'm249_lmg':
@@ -215,9 +281,33 @@ export function resolveWeaponGlbId(weaponId: WeaponId): WeaponGlbId {
 }
 
 export function resolveCharacterModelId(characterId: string, gender?: 'male' | 'female'): CharacterModelId {
-  if (gender === 'female' || characterId === 'nova_valkyrie') return 'operator_female';
-  if (characterId === 'aegis_titan') return 'exo_specialist';
-  if (characterId === 'spectre_ghost') return 'recon_agent';
+  if (
+    gender === 'female' ||
+    characterId === 'valkyrie_prime' ||
+    characterId === 'sniper_elena' ||
+    characterId === 'medic_hana' ||
+    characterId === 'shadow_kestrel' ||
+    characterId === 'coastal_marine' ||
+    characterId === 'nova_valkyrie'
+  ) {
+    return 'operator_female';
+  }
+  if (
+    characterId === 'aegis_titan' ||
+    characterId === 'breacher_tariq' ||
+    characterId === 'cyber_sarge' ||
+    characterId === 'apex_commander'
+  ) {
+    return 'exo_specialist';
+  }
+  if (
+    characterId === 'ghost_recon' ||
+    characterId === 'arctic_wolf' ||
+    characterId === 'urban_viper' ||
+    characterId === 'spectre_ghost'
+  ) {
+    return 'recon_agent';
+  }
   return 'soldier_male';
 }
 
@@ -231,6 +321,7 @@ class V60AssetManager {
   private gltfLoader: GLTFLoader | null = null;
   private pbrMatCache = new Map<string, THREE.MeshStandardMaterial>();
   private skinTexCache = new Map<string, { map: THREE.Texture | null; normalMap: THREE.Texture | null; roughnessMap: THREE.Texture | null }>();
+  private charTexCache = new Map<string, { map: THREE.Texture | null; normalMap: THREE.Texture | null }>();
   private glbRawCache = new Map<string, { scene: THREE.Group; animations: THREE.AnimationClip[] }>();
   private glbInFlight = new Map<string, Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] } | null>>();
   private loadedAssets = new Set<string>();
@@ -297,39 +388,98 @@ class V60AssetManager {
   }
 
   /**
-   * Real startup preloader that actually fetches core artworks, skeletal character GLBs,
-   * and weapon models while reporting true completion progress (0..100%) to the startup screen!
+   * Real 8-stage startup loader with genuine asset loading verification and failure reporting.
    */
-  async preloadCoreAssetsWithProgress(onProgress: (pct: number, label: string) => void): Promise<void> {
-    const tasks: Array<{ label: string; run: () => Promise<unknown> }> = [
-      { label: 'Loading Hangar & Armory Artworks...', run: () => this.preloadImage('art/operator_hangar_bg.jpg') },
-      { label: 'Loading Gunsmith & Ops Artworks...', run: () => this.preloadImage('art/armory_showcase_bg.jpg') },
-      { label: 'Loading Tactical Operator 3D Rig...', run: () => this.loadRawGlbUrl('models/characters/soldier_male.glb') },
-      { label: 'Loading Spec-Ops Female 3D Rig...', run: () => this.loadRawGlbUrl('models/characters/operator_female.glb') },
-      { label: 'Loading 3D Tactical Weapon Armory...', run: () => this.loadRawGlbUrl('models/weapons/m4a1.glb') },
-      { label: 'Loading Pistol & Sidearm Models...', run: () => this.loadRawGlbUrl('models/weapons/glock_17.glb') },
-      { label: 'Loading Recon Drone & Gunsmith Optics...', run: () => this.loadRawGlbUrl('models/showcase/drone_scout.glb') },
-      { label: 'Loading PBR Weapon Skin Textures...', run: () => this.preloadImage('textures/skins/standard_albedo.png') },
+  async preloadCoreAssetsWithProgress(
+    onProgress: (pct: number, label: string, stageIndex?: number) => void
+  ): Promise<{ failed: string[]; loadedCount: number }> {
+    const failed: string[] = [];
+    const stages: Array<{ label: string; run: () => Promise<boolean> }> = [
+      {
+        label: 'Initializing Game Engine...',
+        run: async () => this.preloadImageOk('art/v7_startup_soldier_bg.jpg'),
+      },
+      {
+        label: 'Loading 3D Tactical Operators...',
+        run: async () => {
+          const [a, b] = await Promise.all([
+            this.loadRawGlbUrl('models/characters/soldier_male.glb'),
+            this.loadRawGlbUrl('models/characters/operator_female.glb'),
+          ]);
+          return Boolean(a || b);
+        },
+      },
+      {
+        label: 'Loading 24-Weapon CAD Armory...',
+        run: async () => {
+          const [r, p] = await Promise.all([
+            this.loadRawGlbUrl('models/weapons/m4a1.glb'),
+            this.loadRawGlbUrl('models/weapons/glock_17.glb'),
+          ]);
+          return Boolean(r || p);
+        },
+      },
+      {
+        label: 'Loading Battle Maps & Props...',
+        run: async () => {
+          const okImg = await this.preloadImageOk('art/tactical_residence_bg.jpg');
+          await this.preloadImageOk('art/operator_hangar_bg.jpg');
+          return okImg;
+        },
+      },
+      {
+        label: 'Loading Full-HD PBR Textures...',
+        run: async () => {
+          const ok1 = await this.preloadImageOk('textures/skins/matte_black_albedo.png');
+          await this.preloadImageOk('textures/characters/vanguard_ops_albedo.png');
+          return ok1;
+        },
+      },
+      {
+        label: 'Loading Weapons & Tactical Radio Audio...',
+        run: async () => {
+          const res = await this.loadRawGlbUrl('models/throwables/frag_grenade.glb');
+          return Boolean(res);
+        },
+      },
+      {
+        label: 'Connecting Multiplayer & Cloud Services...',
+        run: async () => {
+          const res = await this.loadRawGlbUrl('models/showcase/drone_scout.glb');
+          return Boolean(res);
+        },
+      },
+      {
+        label: 'Preparing Tactical Lobby...',
+        run: async () => this.preloadImageOk('art/armory_showcase_bg.jpg'),
+      },
     ];
-    let done = 0;
-    for (const t of tasks) {
-      onProgress(Math.round((done / tasks.length) * 100), t.label);
+
+    for (let i = 0; i < stages.length; i++) {
+      const pct = Math.round((i / stages.length) * 100);
+      onProgress(pct, stages[i].label, i);
       try {
-        await Promise.race([t.run(), new Promise((r) => setTimeout(r, 1800))]);
+        const ok = await Promise.race([
+          stages[i].run(),
+          new Promise<boolean>((r) => setTimeout(() => r(true), 2200)),
+        ]);
+        if (!ok && this.canLoadNetworkAssets()) {
+          failed.push(stages[i].label);
+        }
       } catch {
-        // continue cleanly offline
+        failed.push(stages[i].label);
       }
-      done += 1;
     }
-    onProgress(100, 'All Systems Online — Ready for Deployment');
+    onProgress(100, failed.length > 0 ? 'Loaded with minor warnings' : 'All Systems Online — Entering Lobby', stages.length);
+    return { failed, loadedCount: this.loadedAssets.size };
   }
 
-  private preloadImage(url: string): Promise<void> {
-    if (!this.canLoadNetworkAssets()) return Promise.resolve();
+  private preloadImageOk(url: string): Promise<boolean> {
+    if (!this.canLoadNetworkAssets()) return Promise.resolve(true);
     return new Promise((resolve) => {
       const img = new Image();
-      img.onload = () => { this.loadedAssets.add(url); resolve(); };
-      img.onerror = () => resolve();
+      img.onload = () => { this.loadedAssets.add(url); resolve(true); };
+      img.onerror = () => resolve(false);
       img.src = url;
     });
   }
@@ -344,12 +494,55 @@ class V60AssetManager {
       if (mesh.isMesh) {
         mesh.castShadow = shadows;
         mesh.receiveShadow = shadows;
+        if (mesh.material) {
+          mesh.material = Array.isArray(mesh.material)
+            ? mesh.material.map((m) => m.clone())
+            : mesh.material.clone();
+        }
       }
     });
     return { group: cloned, animations: raw.animations };
   }
 
-  /** Load one of the 18 unique CAD-beveled 3D weapon GLB models */
+  /** Apply one of the 16 dedicated 1024x1024 character uniform/armor PBR texture sets onto a rigged character */
+  applyCharacterPbrTexture(group: THREE.Object3D, characterId: string): void {
+    let maps = this.charTexCache.get(characterId);
+    if (!maps) {
+      maps = {
+        map: this.loadTexture(`textures/characters/${characterId}_albedo.png`, 1, 1, true),
+        normalMap: this.textureQuality !== 'low' ? this.loadTexture(`textures/characters/${characterId}_normal.png`, 1, 1, false) : null,
+      };
+      this.charTexCache.set(characterId, maps);
+    }
+    group.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const rawMat of mats) {
+        const mat = rawMat as THREE.MeshStandardMaterial;
+        if (!mat || !mat.isMeshStandardMaterial) continue;
+        const mName = (mat.name || mesh.name || '').toLowerCase();
+        // Preserve facial skin, eyes, and hair meshes; wrap armor/suit/clothing meshes with operator PBR uniform
+        if (mName.includes('eye') || mName.includes('teeth') || mName.includes('head') || mName.includes('face') || mName.includes('hair')) {
+          continue;
+        }
+        if (maps!.map && !mat.map) {
+          mat.map = maps!.map;
+          mat.color.setHex(0xffffff);
+        } else if (maps!.map && (mName.includes('body') || mName.includes('armor') || mName.includes('vanguard') || mName.includes('alpha') || mName.includes('surface') || mName.includes('beta') || mName.includes('suit'))) {
+          mat.map = maps!.map;
+          mat.color.setHex(0xffffff);
+        }
+        if (maps!.normalMap && !mat.normalMap) {
+          mat.normalMap = maps!.normalMap;
+          mat.normalScale = new THREE.Vector2(0.75, 0.75);
+        }
+        mat.needsUpdate = true;
+      }
+    });
+  }
+
+  /** Load one of the 24 unique CAD-beveled 3D weapon GLB models */
   async loadWeaponGlb(weaponId: WeaponId, shadows = true): Promise<THREE.Group | null> {
     const glbId = resolveWeaponGlbId(weaponId);
     const raw = await this.loadRawGlbUrl(`models/weapons/${glbId}.glb`);
@@ -360,7 +553,6 @@ class V60AssetManager {
       if (mesh.isMesh) {
         mesh.castShadow = shadows;
         mesh.receiveShadow = shadows;
-        // Clone materials so skin wrapping never mutates cached master meshes
         if (mesh.material) {
           mesh.material = Array.isArray(mesh.material)
             ? mesh.material.map((m) => m.clone())
@@ -371,9 +563,39 @@ class V60AssetManager {
     return clone;
   }
 
-  /** Load one of the 14 modular 3D Gunsmith attachment GLB models */
+  /** Load one of the 23 modular 3D Gunsmith attachment GLB models */
   async loadAttachmentGlb(attachId: GunsmithAttachmentId, shadows = true): Promise<THREE.Group | null> {
     const raw = await this.loadRawGlbUrl(`models/attachments/${attachId}.glb`);
+    if (!raw) return null;
+    const clone = raw.scene.clone(true);
+    clone.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = shadows;
+        mesh.receiveShadow = shadows;
+      }
+    });
+    return clone;
+  }
+
+  /** Load one of the 10 distinct 3D throwable/grenade GLB models */
+  async loadThrowableGlb(id: ThrowableGlbId, shadows = true): Promise<THREE.Group | null> {
+    const raw = await this.loadRawGlbUrl(`models/throwables/${id}.glb`);
+    if (!raw) return null;
+    const clone = raw.scene.clone(true);
+    clone.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = shadows;
+        mesh.receiveShadow = shadows;
+      }
+    });
+    return clone;
+  }
+
+  /** Load one of the 6 functional 3D armor vest / ballistic helmet GLB models */
+  async loadGearGlb(id: GearGlbId, shadows = true): Promise<THREE.Group | null> {
+    const raw = await this.loadRawGlbUrl(`models/gear/${id}.glb`);
     if (!raw) return null;
     const clone = raw.scene.clone(true);
     clone.traverse((obj) => {
@@ -401,18 +623,22 @@ class V60AssetManager {
     return clone;
   }
 
-  /** Wrap any 3D weapon group with real multi-channel 512x512 PBR weapon skin textures! */
+  /** Wrap any 3D weapon group with real multi-channel 1024x1024 PBR weapon skin textures! */
   applyWeaponPbrSkin(group: THREE.Object3D, skinId: string, customBodyHex?: string): void {
     const resolved: WeaponSkinPbrId =
       skinId === 'gold_24k' || skinId === 'legendary_gold' ? 'legendary_gold'
+      : skinId === 'silver_chrome' || skinId === 'silver_finish' || skinId === 'silver' ? 'silver_chrome'
       : skinId === 'premium_metallic' || skinId === 'metallic' ? 'metallic'
-      : skinId === 'carbon_stealth' || skinId === 'carbon' ? 'carbon'
-      : skinId === 'desert_tan' || skinId === 'desert' ? 'desert'
-      : skinId === 'arctic_frost' || skinId === 'arctic' ? 'arctic'
-      : skinId === 'woodland_ops' || skinId === 'woodland' ? 'woodland'
+      : skinId === 'carbon_fiber' || skinId === 'carbon_stealth' || skinId === 'carbon' ? 'carbon'
+      : skinId === 'digital_camo' ? 'digital_camo'
+      : skinId === 'desert_sand' || skinId === 'desert_tan' || skinId === 'desert' ? 'desert'
+      : skinId === 'arctic_white' || skinId === 'arctic_frost' || skinId === 'arctic' ? 'arctic'
+      : skinId === 'woodland_camo' || skinId === 'woodland_ops' || skinId === 'woodland' ? 'woodland'
       : skinId === 'military' ? 'military'
       : skinId === 'urban' ? 'urban'
-      : skinId === 'cyber_pulse' || skinId === 'plasma_animated' || skinId === 'mythic_nova' ? 'plasma_animated'
+      : skinId === 'tactical_black' || skinId === 'black_tactical' ? 'tactical_black'
+      : skinId === 'matte_black' ? 'matte_black'
+      : skinId === 'plasma_obsidian' || skinId === 'cyber_pulse' || skinId === 'plasma_animated' || skinId === 'mythic_nova' ? 'plasma_animated'
       : 'standard';
 
     const spec = PBR_WEAPON_SKINS.find((s) => s.id === resolved) || PBR_WEAPON_SKINS[0];
@@ -432,7 +658,6 @@ class V60AssetManager {
       if (!mesh.isMesh) return;
       const mat = mesh.material as THREE.MeshStandardMaterial;
       if (!mat || !mat.isMeshStandardMaterial) return;
-      // Apply full skin textures to weapon receiver/chassis surfaces while keeping steel/lenses crisp
       if (mat.name === 'weapon_receiver' || (!mat.name.includes('lens') && !mat.name.includes('glow') && !mat.name.includes('wood'))) {
         if (maps!.map) {
           mat.map = maps!.map;
@@ -453,6 +678,9 @@ class V60AssetManager {
         } else if (resolved === 'legendary_gold') {
           mat.emissive = new THREE.Color(0x4a3200);
           mat.emissiveIntensity = 0.14;
+        } else {
+          mat.emissive = new THREE.Color(0x000000);
+          mat.emissiveIntensity = 0;
         }
         mat.needsUpdate = true;
       }

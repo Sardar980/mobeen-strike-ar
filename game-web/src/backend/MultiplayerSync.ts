@@ -143,17 +143,17 @@ export class MultiplayerSync {
     await this.leaveRoom();
     this.pendingApproval = null;
 
-    const clampedMax = Math.max(2, Math.min(24, Math.round(opts.maxPlayers || 4)));
+    const clampedMax = Math.max(2, Math.min(24, Math.round(opts.maxPlayers || 12)));
     const roomCode = generateRoomCode(opts.codeLength || 6);
     const isFfa = opts.gameMode === 'ffa';
     const resolvedTeamCount = isFfa
       ? 0
       : opts.teamCount
-      ? Math.max(2, Math.min(4, opts.teamCount))
+      ? Math.max(2, Math.min(6, opts.teamCount))
       : opts.gameMode === '2v2v2' || opts.gameMode === '3v3v2'
       ? 3
       : 2;
-    const resolvedMap = opts.mapId || opts.customRules.mapId || 'open_world';
+    const resolvedMap = opts.mapId || opts.customRules.mapId || 'tactical_residence';
     const resolvedBotDiff = opts.botDifficulty || opts.customRules.botDifficulty || 'normal';
     const mergedRules: RoomRules = {
       ...opts.customRules,
@@ -556,9 +556,9 @@ export class MultiplayerSync {
     const mode = this.activeRoom.game_mode;
     const humans = this.activeRoom.participants.filter((p) => !p.is_bot);
     const needed = Math.max(0, this.activeRoom.max_players - humans.length);
-    const activeTeams: Array<RoomParticipant['team']> = (['alpha', 'omega', 'delta', 'bravo'] as const).slice(
+    const activeTeams: Array<RoomParticipant['team']> = (['alpha', 'omega', 'delta', 'bravo', 'echo', 'foxtrot'] as const).slice(
       0,
-      Math.max(2, Math.min(4, this.activeRoom.team_count || (mode === '2v2v2' || mode === '3v3v2' ? 3 : 2)))
+      Math.max(2, Math.min(6, this.activeRoom.team_count || (mode === '2v2v2' || mode === '3v3v2' ? 3 : 2)))
     );
     const names = [
       '[BOT] Viper',
@@ -596,6 +596,30 @@ export class MultiplayerSync {
         is_bot: true,
       });
     }
+  }
+
+  /** Evenly distribute connected players across active teams (2..6 teams) */
+  autoBalanceTeams(): void {
+    if (!this.activeRoom || this.activeRoom.game_mode === 'ffa') return;
+    const count = Math.max(2, Math.min(6, this.activeRoom.team_count || 2));
+    const activeTeams: Array<RoomParticipant['team']> = (['alpha', 'omega', 'delta', 'bravo', 'echo', 'foxtrot'] as const).slice(0, count);
+    const players = this.activeRoom.participants.filter((p) => p.team !== 'spectator');
+    players.forEach((p, idx) => {
+      p.team = activeTeams[idx % activeTeams.length];
+    });
+    const prof = backend.getProfile();
+    if (prof) {
+      this.broadcast({
+        type: 'room_meta',
+        senderId: prof.id,
+        senderName: prof.username,
+        payload: {
+          balancedTeams: players.map((p) => ({ user_id: p.user_id, team: p.team })),
+        },
+        ts: Date.now(),
+      });
+    }
+    this.emit();
   }
 
   private async trackPresence(): Promise<void> {

@@ -4,7 +4,7 @@
 // 3D plasma projectiles, explosions, companion drones & tactical equipment over the live CameraX rear camera.
 
 import * as THREE from 'three';
-import { soundEngine } from '../audio/SoundEngine';
+import { soundEngine, type VoiceCalloutId } from '../audio/SoundEngine';
 import { backend } from '../backend/GameBackend';
 import { multiplayerSync, type NetCombatEvent } from '../backend/MultiplayerSync';
 import {
@@ -19,6 +19,12 @@ import {
   OUTFIT_SKINS,
   VEHICLE_SKINS,
 } from '../data/catalog';
+import {
+  ARMOR_VESTS,
+  BACKPACK_TIERS,
+  HELMET_TIERS,
+  HOLSTER_TYPES,
+} from '../data/gunsmithCatalog';
 import { nativeBridge } from '../native/NativeBridge';
 import type {
   AbilityId,
@@ -46,7 +52,7 @@ interface Entity3D {
   id: string;
   name: string;
   type: EnemyType;
-  team: 'alpha' | 'omega' | 'delta' | 'bravo' | 'enemy';
+  team: 'alpha' | 'omega' | 'delta' | 'bravo' | 'echo' | 'foxtrot' | 'enemy';
   mesh: THREE.Group;
   coreMesh: THREE.Mesh;
   shieldMesh?: THREE.Mesh;
@@ -68,6 +74,7 @@ interface Entity3D {
   hitFlashUntil: number;
   isRemotePlayer?: boolean;
   targetPos?: THREE.Vector3;
+  yaw?: number;
 }
 
 interface Bolt3D {
@@ -90,17 +97,36 @@ interface Pickup3D {
   expiresAt: number;
 }
 
+export interface ConnectedPlayerHudStatus {
+  id: string;
+  name: string;
+  avatar: string;
+  hp: number;
+  maxHp: number;
+  team: string;
+  alive: boolean;
+  isSelf?: boolean;
+}
+
 export interface HudSnapshot3D {
   hp: number;
   maxHp: number;
   shield: number;
   maxShield: number;
+  vestName: string;
+  vestDurability: number;
+  vestMaxDurability: number;
+  helmetName: string;
+  helmetDurability: number;
+  helmetMaxDurability: number;
   ammo: number;
   maxAmmo: number;
   reloading: boolean;
   reloadProgress: number;
   weaponName: string;
   weaponId: WeaponId;
+  activeOpticName: string;
+  activeOpticZoomFov: number;
   activeSlot: 'primary' | 'secondary' | 'special';
   slotNames: { primary: string; secondary: string; special: string };
   kills: number;
@@ -122,7 +148,10 @@ export interface HudSnapshot3D {
   abilityCharges: Record<AbilityId, number>;
   activeEffects: string[];
   killFeed: string[];
-  radarBlips: Array<{ x: number; z: number; color: string; isBoss?: boolean }>;
+  radarBlips: Array<{ x: number; z: number; color: string; isBoss?: boolean; label?: string }>;
+  connectedPlayers: ConnectedPlayerHudStatus[];
+  spectatingName?: string;
+  arSurfaceLocked?: boolean;
   arModeLabel: string;
   coverStatus: string;
   cameraFailed: boolean;
@@ -256,11 +285,27 @@ export class ThreeAREngine {
   private lastTouchX = 0;
   private lastTouchY = 0;
 
-  // Player Combat State
+  // Player Combat State (Phase 8: 100 HP base + Functional Armor Vest & Helmet Durability + Backpack + Holster)
   private hp = 100;
   private maxHp = 100;
   private shield = 60;
   private maxShield = 60;
+  private vestName = 'Light Tactical Vest';
+  private vestReduction = 0.2;
+  private vestDurability = 60;
+  private vestMaxDurability = 60;
+  private helmetName = 'Lv.1 Kevlar Helmet';
+  private helmetReduction = 0.2;
+  private helmetDurability = 45;
+  private helmetMaxDurability = 45;
+  private holsterSwapMs = 340;
+  private eliminatedSpectator = false;
+  private spectateIndex = 0;
+  private lastEnemySpottedMs = 0;
+  private arPlacementRing: THREE.Mesh | null = null;
+  private arSurfaceAnchor = new THREE.Vector3(0, 0, -5);
+  private arSurfaceLocked = false;
+  private activeHazardZones: Array<{ kind: 'fire' | 'smoke' | 'sensor'; pos: THREE.Vector3; radius: number; expiresAt: number; mesh: THREE.Object3D; nextTickAt: number }> = [];
   private lastDamagedAt = 0;
   private damageFlashUntil = 0;
   private hitMarkerUntil = 0;
@@ -366,7 +411,8 @@ export class ThreeAREngine {
 
     this.scene = new THREE.Scene();
     applyTacticalEnvironment(this.renderer, this.scene);
-    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 140);
+    // Phase 1 Fix: near = 0.04 prevents weapon/arm near-plane clipping polygons!
+    this.camera = new THREE.PerspectiveCamera(62, 1, 0.04, 180);
     this.scene.add(this.camera);
 
     this.hemiLight = new THREE.HemisphereLight(0xc8dcf5, 0x262d36, 0.92);
@@ -393,11 +439,27 @@ export class ThreeAREngine {
     this.muzzleLight.position.set(0.25, -0.18, -1.1);
     this.camera.add(this.muzzleLight);
 
+    // Phase 8 & 11: Every player starts at exactly 100 HP; functional Armor Vest & Helmet absorb damage with real durability!
     const prof = backend.getProfile();
-    this.maxHp = 100 + ((prof?.armor_level || 1) - 1) * 14;
-    this.maxShield = 60 + ((prof?.shield_level || 1) - 1) * 12 + (prof?.character_id === 'aegis_titan' ? 15 : 0);
-    this.hp = this.maxHp;
-    this.shield = this.maxShield;
+    const vestDef = ARMOR_VESTS.find((v) => v.id === (prof?.armor_vest || 'light_vest')) || ARMOR_VESTS[0];
+    const helmetDef = HELMET_TIERS.find((h) => h.id === (prof?.helmet_tier || 'helmet_lv1')) || HELMET_TIERS[0];
+    const packDef = BACKPACK_TIERS.find((b) => b.id === (prof?.backpack_tier || 'pack_small')) || BACKPACK_TIERS[0];
+    const holsterDef = HOLSTER_TYPES.find((h) => h.id === (prof?.holster_type || 'standard_holster')) || HOLSTER_TYPES[0];
+
+    this.maxHp = 100;
+    this.hp = 100;
+    this.vestName = vestDef.name;
+    this.vestReduction = vestDef.damageReductionPct / 100;
+    this.vestMaxDurability = Math.round(vestDef.maxDurability * (prof?.character_id === 'aegis_titan' ? 1.1 : 1));
+    this.vestDurability = this.vestMaxDurability;
+    this.helmetName = helmetDef.name;
+    this.helmetReduction = helmetDef.headReductionPct / 100;
+    this.helmetMaxDurability = helmetDef.maxDurability;
+    this.helmetDurability = helmetDef.maxDurability;
+    this.holsterSwapMs = holsterDef.swapDurationMs;
+
+    this.maxShield = 50 + ((prof?.shield_level || 1) - 1) * 10;
+    this.shield = this.config.room ? 0 : this.maxShield; // Multiplayer uses real HP + Armor Vest/Helmet directly
 
     const loadout = backend.getActiveLoadout();
     this.ammoMap.primary = backend.getWeaponStats(loadout.primary).ammoCapacity;
@@ -405,7 +467,7 @@ export class ThreeAREngine {
     this.ammoMap.special = backend.getWeaponStats(loadout.special || loadout.primary).ammoCapacity;
 
     for (const eq of EQUIPMENT) {
-      this.abilityCharges[eq.id] = eq.maxChargesPerMatch;
+      this.abilityCharges[eq.id] = eq.maxChargesPerMatch + packDef.extraGrenadeSlots;
     }
 
     if (config.mission) {
@@ -445,7 +507,7 @@ export class ThreeAREngine {
       this.scene.remove(this.playerThirdPersonMesh);
       this.playerThirdPersonMesh = null;
     }
-    if (this.config.spectator) return;
+    if (this.config.spectator || this.eliminatedSpectator) return;
     const p = backend.getProfile();
     const jacket = JACKET_SKINS.find((j) => j.id === p?.jacket_skin) || JACKET_SKINS[0];
     const outfit = OUTFIT_SKINS.find((o) => o.id === p?.outfit_skin) || OUTFIT_SKINS[0];
@@ -473,9 +535,9 @@ export class ThreeAREngine {
   toggleCameraMode(): CameraMode {
     this.cameraMode = this.cameraMode === 'fp' ? 'tp' : 'fp';
     backend.updateSettings({ cameraMode: this.cameraMode });
-    this.weaponPivot.visible = this.cameraMode === 'fp' && !this.activeVehicle;
+    this.weaponPivot.visible = this.cameraMode === 'fp' && !this.activeVehicle && !this.eliminatedSpectator;
     if (this.playerThirdPersonMesh) {
-      this.playerThirdPersonMesh.visible = this.cameraMode === 'tp' && !this.activeVehicle;
+      this.playerThirdPersonMesh.visible = this.cameraMode === 'tp' && !this.activeVehicle && !this.eliminatedSpectator;
     }
     this.pushHud(performance.now());
     return this.cameraMode;
@@ -483,6 +545,63 @@ export class ThreeAREngine {
 
   getCameraMode(): CameraMode {
     return this.cameraMode;
+  }
+
+  /** Phase 2A: Place/lock AR surface anchor directly in front of player in real CameraX/ARCore mode (NO fake furniture!) */
+  placeArSurfaceAnchor(): void {
+    if (!this.cameraActive) return;
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    dir.y = 0;
+    if (dir.lengthSq() < 0.01) dir.set(0, 0, -1);
+    dir.normalize();
+    this.arSurfaceAnchor.copy(this.camera.position).addScaledVector(dir, 5.5);
+    this.arSurfaceAnchor.y = -1.25;
+    this.arSurfaceLocked = true;
+    this.calibrated = true;
+    if (this.arPlacementRing) {
+      this.arPlacementRing.position.copy(this.arSurfaceAnchor);
+      (this.arPlacementRing.material as THREE.MeshBasicMaterial).color.setHex(0x22c55e);
+    }
+    soundEngine.playUiClick();
+    this.killFeed = ['📍 AR Surface Anchor locked — enemies positioned on your floor plane', ...this.killFeed].slice(0, 4);
+    this.pushHud(performance.now());
+  }
+
+  /** Phase 11: Switch spectator camera target among surviving players */
+  spectateCycle(delta: number): void {
+    if (!this.eliminatedSpectator && !this.config.spectator) return;
+    const aliveList = this.entities.filter((e) => e.hp > 0);
+    if (aliveList.length === 0) return;
+    this.spectateIndex = (this.spectateIndex + delta + aliveList.length) % aliveList.length;
+    soundEngine.playUiClick();
+    this.pushHud(performance.now());
+  }
+
+  /** Phase 18: Manual tactical radio voice callout (Cover Me, Need Backup, Moving, Team Move) */
+  triggerRadioCallout(id: VoiceCalloutId): void {
+    soundEngine.playVoiceCallout(id, true);
+    const labelMap: Partial<Record<VoiceCalloutId, string>> = {
+      voice_cover_me: '📻 RADIO: "Cover me!"',
+      voice_need_backup: '📻 RADIO: "Need backup!"',
+      voice_moving: '📻 RADIO: "Moving to position!"',
+      voice_team_move: '📻 RADIO: "Squad, move up!"',
+    };
+    const msg = labelMap[id];
+    if (msg) {
+      this.killFeed = [msg, ...this.killFeed].slice(0, 4);
+      const prof = backend.getProfile();
+      if (this.config.room && prof) {
+        multiplayerSync.broadcast({
+          type: 'chat',
+          senderId: prof.id,
+          senderName: prof.username,
+          payload: { text: msg },
+          ts: Date.now(),
+        });
+      }
+      this.pushHud(performance.now());
+    }
   }
 
   recenterArOrigin(): void {
@@ -544,9 +663,8 @@ export class ThreeAREngine {
   }
 
   toggleVehicle(): boolean {
-    if (!this.openWorld) return false;
+    if (!this.openWorld || this.eliminatedSpectator) return false;
     if (this.activeVehicle) {
-      // Exit vehicle cleanly to driver-side clear ground
       const exitX = this.activeVehicle.position.x + Math.cos(this.activeVehicle.yaw) * 2.6;
       const exitZ = this.activeVehicle.position.z - Math.sin(this.activeVehicle.yaw) * 2.6;
       this.playerPos.set(exitX, 1.68, exitZ);
@@ -582,8 +700,7 @@ export class ThreeAREngine {
   }
 
   interactWorld(): boolean {
-    if (!this.openWorld) return false;
-    // 1. Check nearby interactive building doors
+    if (!this.openWorld || this.eliminatedSpectator) return false;
     for (const door of this.openWorld.doors) {
       const d = Math.hypot(door.position.x - this.playerPos.x, door.position.z - this.playerPos.z);
       if (d < 4.8) {
@@ -593,13 +710,13 @@ export class ThreeAREngine {
         return true;
       }
     }
-    // 2. Check Mission Command NPC
     const npcDist = Math.hypot(this.openWorld.missionNpcPos.x - this.playerPos.x, this.openWorld.missionNpcPos.z - this.playerPos.z);
     if (npcDist < 5.5) {
       const lo = backend.getActiveLoadout();
       this.ammoMap.primary = backend.getWeaponStats(lo.primary).ammoCapacity;
       this.ammoMap.secondary = backend.getWeaponStats(lo.secondary).ammoCapacity;
       this.hp = Math.min(this.maxHp, this.hp + 35);
+      this.vestDurability = this.vestMaxDurability;
       this.shield = this.maxShield;
       const msg = this.npcTalkedOnce
         ? 'Commander Relay: Full ammo & armor resupplied! Clear Syndicate zones.'
@@ -626,16 +743,18 @@ export class ThreeAREngine {
     this.weaponModelGroup = null;
     this.weaponBoltGroup = null;
     this.weaponMagGroup = null;
-    if (this.config.spectator) return;
+    if (this.config.spectator || this.eliminatedSpectator) return;
 
     const wId = this.getActiveWeaponId();
+    const def = getWeaponById(wId);
+    const isPistol = def.slot === 'primary';
     const custom = backend.getWeaponCustomization(wId);
     const built = buildWeapon3D(wId, custom, true);
     const leftSign = this.settings.leftHanded ? -1 : 1;
     built.group.scale.setScalar(0.56);
-    this.weaponBasePos.set(leftSign * 0.25, -0.26, -0.56);
+    this.weaponBasePos.set(leftSign * 0.25, -0.25, -0.58);
     built.group.position.copy(this.weaponBasePos);
-    built.group.rotation.set(0.03, leftSign * 0.06, 0);
+    built.group.rotation.set(0.02, leftSign * 0.04, 0);
     this.weaponPivot.add(built.group);
     this.weaponPivot.visible = this.cameraMode === 'fp' && !this.activeVehicle;
     this.weaponModelGroup = built.group;
@@ -644,50 +763,61 @@ export class ThreeAREngine {
     this.weaponBoltRestZ = built.boltGroup.position.z;
     this.weaponMagRestY = built.magazineGroup.position.y;
     this.weaponMuzzleLocal.set(leftSign * 0.22, -0.19, -0.84 + built.muzzlePos.z * 0.35);
-    this.muzzleLight.color = new THREE.Color(custom.energyColor || getWeaponById(wId).beamColor);
+    this.muzzleLight.color = new THREE.Color(custom.energyColor || def.beamColor);
 
-    // Upgrade first-person weapon asynchronously with our v6.0 CAD-beveled weapon GLB, PBR skin, Gunsmith attachments & fps_arms_rig
+    // Phase 1 Fix: Load clean CAD-beveled weapon GLB facing straight down -Z (rotation.y = 0!),
+    // remove fps_arms_rig (which caused giant brown clipping polygon), and hide fallback gun body to stop black z-fighting lines!
     const token = ++this.weaponLoadToken;
-    Promise.all([
-      assetManager.loadWeaponGlb(wId, false),
-      assetManager.loadShowcaseGlb('fps_arms_rig', false),
-    ]).then(([weaponGlb, armsGlb]) => {
-      if (token !== this.weaponLoadToken || !this.weaponModelGroup) return;
-      if (weaponGlb) {
-        assetManager.applyWeaponPbrSkin(weaponGlb, custom.skinId || 'standard');
-        const holder = new THREE.Group();
-        weaponGlb.rotation.y = Math.PI / 2;
-        weaponGlb.scale.setScalar(0.92);
-        weaponGlb.position.set(0, 0.02, -0.05);
-        holder.add(weaponGlb);
-
-        // Mount equipped 6-slot Gunsmith attachments onto the FP weapon
-        const slotOffsets: Array<[string | null | undefined, [number, number, number]]> = [
-          [custom.optic, [0, 0.14, 0.04]],
-          [custom.muzzle, [0, 0.04, -0.56]],
-          [custom.barrel, [0, 0.04, -0.36]],
-          [custom.handguard, [0, 0.01, -0.20]],
-          [custom.magazine, [0, -0.16, -0.02]],
-          [custom.stock, [0, 0.02, 0.38]],
-        ];
-        for (const [attId, pos] of slotOffsets) {
-          if (!attId) continue;
-          assetManager.loadAttachmentGlb(attId as Parameters<typeof assetManager.loadAttachmentGlb>[0], false).then((attGlb) => {
-            if (!attGlb || token !== this.weaponLoadToken) return;
-            attGlb.rotation.y = Math.PI / 2;
-            attGlb.position.set(pos[0], pos[1], pos[2]);
-            holder.add(attGlb);
-          }).catch(() => {});
+    assetManager.loadWeaponGlb(wId, false).then((weaponGlb) => {
+      if (token !== this.weaponLoadToken || !this.weaponModelGroup || !weaponGlb) return;
+      // Hide procedural fallback weapon parts while keeping tactical gloved hands clean
+      for (const child of this.weaponModelGroup.children) {
+        const nm = (child.name || '').toLowerCase();
+        if (!nm.includes('hand') && !nm.includes('arm') && !nm.includes('glove')) {
+          child.visible = false;
         }
-        if (armsGlb) {
-          armsGlb.scale.setScalar(0.32);
-          armsGlb.position.set(0, -0.42, 0.42);
-          armsGlb.rotation.y = Math.PI;
-          holder.add(armsGlb);
-        }
-        // Keep hands visible from built.group while swapping the core weapon body to the sculpted GLB
-        this.weaponModelGroup.add(holder);
       }
+
+      assetManager.applyWeaponPbrSkin(weaponGlb, custom.skinId || 'matte_black');
+      const box = new THREE.Box3().setFromObject(weaponGlb);
+      const sz = new THREE.Vector3();
+      box.getSize(sz);
+      const maxDim = Math.max(sz.x, sz.y, sz.z, 0.1);
+      const targetLen = isPistol ? 0.56 : 1.05;
+      weaponGlb.scale.setScalar(targetLen / maxDim);
+      const cBox = new THREE.Box3().setFromObject(weaponGlb);
+      const ctr = new THREE.Vector3();
+      cBox.getCenter(ctr);
+      weaponGlb.position.sub(ctr);
+
+      const holder = new THREE.Group();
+      holder.name = 'v7_cad_weapon_holder';
+      holder.position.set(0, 0.04, -0.08);
+      // Barrel points cleanly straight ahead along -Z (NEVER sideways Math.PI/2!)
+      holder.rotation.set(0, 0, 0);
+      holder.add(weaponGlb);
+
+      // Mount all 8 Gunsmith slots onto the FP weapon cleanly aligned along -Z
+      const slotOffsets: Array<[string | null | undefined, [number, number, number], number]> = [
+        [custom.optic, [0, isPistol ? 0.10 : 0.12, isPistol ? -0.02 : -0.05], isPistol ? 0.85 : 0.78],
+        [custom.muzzle, [0, isPistol ? 0.05 : 0.05, isPistol ? -0.32 : -0.56], 0.78],
+        [custom.barrel, [0, isPistol ? 0.05 : 0.05, isPistol ? -0.22 : -0.40], 0.78],
+        [custom.handguard && !isPistol ? custom.handguard : null, [0, 0.03, -0.20], 0.78],
+        [custom.underbarrel && !isPistol ? custom.underbarrel : null, [0, -0.06, -0.22], 0.75],
+        [custom.magazine, [0, -0.10, isPistol ? 0.08 : -0.06], 0.75],
+        [custom.stock && !isPistol ? custom.stock : null, [0, 0.03, 0.30], 0.78],
+        [custom.rail, [isPistol ? 0 : 0.05, isPistol ? 0.01 : 0.04, isPistol ? -0.18 : -0.28], 0.72],
+      ];
+      for (const [attId, pos, sc] of slotOffsets) {
+        if (!attId) continue;
+        assetManager.loadAttachmentGlb(attId as Parameters<typeof assetManager.loadAttachmentGlb>[0], false).then((attGlb) => {
+          if (!attGlb || token !== this.weaponLoadToken) return;
+          attGlb.scale.setScalar(sc);
+          attGlb.position.set(pos[0], pos[1], pos[2]);
+          holder.add(attGlb);
+        }).catch(() => {});
+      }
+      this.weaponModelGroup.add(holder);
     }).catch(() => { /* keep procedural weapon fallback */ });
   }
 
@@ -703,7 +833,11 @@ export class ThreeAREngine {
 
   private buildNonArFallbackRoom(): void {
     if (this.tacticalArena || this.openWorld) return;
-    const mapId = this.config.mapId || this.config.room?.map_id || this.config.customRules?.mapId || (this.config.mode === 'open_world' ? 'open_world' : 'urban_outpost');
+    if (this.arPlacementRing) {
+      this.scene.remove(this.arPlacementRing);
+      this.arPlacementRing = null;
+    }
+    const mapId = this.config.mapId || this.config.room?.map_id || this.config.customRules?.mapId || (this.config.mode === 'open_world' ? 'open_world' : 'tactical_residence');
     if (mapId === 'open_world' || this.config.mode === 'open_world') {
       const p = backend.getProfile();
       const vSkin = VEHICLE_SKINS.find((v) => v.id === p?.vehicle_skin) || VEHICLE_SKINS[0];
@@ -721,13 +855,20 @@ export class ThreeAREngine {
     this.sunLight.color.setHex(this.tacticalArena.sunColor);
     this.sunLight.intensity = this.tacticalArena.sunIntensity;
     this.hemiLight.intensity = this.tacticalArena.ambientIntensity;
-    this.playerPos.set(0, 1.68, mapId === 'indoor_cqb' ? 11.5 : 9.5);
+    this.playerPos.set(0, 1.68, mapId === 'indoor_cqb' || mapId === 'tactical_residence' ? 10.5 : 9.5);
     this.camera.position.copy(this.playerPos);
   }
 
   private isFriendly(e: Entity3D): boolean {
     if (this.config.mode === 'ffa') return false;
-    if (this.myTeam === 'alpha' || this.myTeam === 'omega' || this.myTeam === 'delta' || this.myTeam === 'bravo') {
+    if (
+      this.myTeam === 'alpha' ||
+      this.myTeam === 'omega' ||
+      this.myTeam === 'delta' ||
+      this.myTeam === 'bravo' ||
+      this.myTeam === 'echo' ||
+      this.myTeam === 'foxtrot'
+    ) {
       return e.team === this.myTeam;
     }
     return false;
@@ -825,6 +966,17 @@ export class ThreeAREngine {
     if (camStarted) {
       this.arTrackingState = 'ROOM-SCALE 6DOF ACTIVE';
       this.removeNonArFallbackRoom();
+      // Phase 2A: Subtle translucent cyan floor placement ring ONLY in live CameraX/AR mode (ZERO opaque walls or fake furniture!)
+      if (!this.arPlacementRing) {
+        const ringGeo = new THREE.RingGeometry(0.45, 0.58, 36);
+        ringGeo.rotateX(-Math.PI / 2);
+        this.arPlacementRing = new THREE.Mesh(
+          ringGeo,
+          new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+        );
+        this.arPlacementRing.position.copy(this.arSurfaceAnchor);
+        this.scene.add(this.arPlacementRing);
+      }
     } else {
       this.arTrackingState = 'NORMAL 3D FPS MODE';
       this.buildNonArFallbackRoom();
@@ -903,11 +1055,12 @@ export class ThreeAREngine {
   }
 
   selectWeaponSlot(slot: 'primary' | 'secondary' | 'special'): void {
-    if (this.config.spectator || this.paused || this.activeSlot === slot) return;
+    if (this.config.spectator || this.eliminatedSpectator || this.paused || this.activeSlot === slot) return;
     this.reloading = false;
     this.adsActive = false;
     this.activeSlot = slot;
-    this.switchAnimUntil = performance.now() + 340;
+    // Phase 8: Quick-Draw Holster speeds secondary/primary weapon swap ONLY (never bullet damage!)
+    this.switchAnimUntil = performance.now() + this.holsterSwapMs;
     this.rebuildFirstPersonWeapon();
     this.buildThirdPersonOperator();
     soundEngine.playWeaponSwitch();
@@ -952,14 +1105,16 @@ export class ThreeAREngine {
     nativeBridge.triggerHaptic('ui', this.settings.hapticsEnabled);
   }
 
+  // Phase 1 Fix: Always use full physical window/viewport dimensions + setViewport(0, 0, w, h) so NO half-screen cutoff occurs!
   private resize = (): void => {
     const rect = this.canvas.getBoundingClientRect();
-    const w = Math.max(240, rect.width);
-    const h = Math.max(240, rect.height);
+    const w = Math.max(240, Math.round(rect.width || window.innerWidth));
+    const h = Math.max(240, Math.round(rect.height || window.innerHeight));
     this.renderer.setSize(w, h, false);
+    this.renderer.setViewport(0, 0, w, h);
     this.camera.aspect = w / h;
     this.baseFov = w > h ? 58 : 66;
-    this.camera.fov = this.baseFov;
+    if (!this.adsActive) this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
   };
 
@@ -1041,7 +1196,7 @@ export class ThreeAREngine {
   }
 
   triggerJump(): void {
-    if (this.paused || !this.isGrounded || (!this.tacticalArena && !this.openWorld)) return;
+    if (this.paused || this.eliminatedSpectator || !this.isGrounded || (!this.tacticalArena && !this.openWorld)) return;
     this.crouching = false;
     this.isGrounded = false;
     this.jumpVelY = 6.2;
@@ -1049,7 +1204,7 @@ export class ThreeAREngine {
   }
 
   toggleSprint(): boolean {
-    if (this.paused) return this.sprinting;
+    if (this.paused || this.eliminatedSpectator) return this.sprinting;
     this.sprinting = !this.sprinting;
     if (this.sprinting) {
       this.crouching = false;
@@ -1060,7 +1215,7 @@ export class ThreeAREngine {
   }
 
   toggleCrouch(): boolean {
-    if (this.paused) return this.crouching;
+    if (this.paused || this.eliminatedSpectator) return this.crouching;
     this.crouching = !this.crouching;
     if (this.crouching) this.sprinting = false;
     soundEngine.playUiClick();
@@ -1069,7 +1224,7 @@ export class ThreeAREngine {
   }
 
   toggleAds(): boolean {
-    if (this.config.spectator || this.paused) return this.adsActive;
+    if (this.config.spectator || this.eliminatedSpectator || this.paused) return this.adsActive;
     this.adsActive = !this.adsActive;
     if (this.adsActive) this.sprinting = false;
     soundEngine.playUiClick();
@@ -1078,7 +1233,7 @@ export class ThreeAREngine {
   }
 
   setFiringHeld(held: boolean): void {
-    if (this.config.spectator || this.paused) return;
+    if (this.config.spectator || this.eliminatedSpectator || this.paused) return;
     this.isFiringHeld = held;
     if (held) {
       this.sprinting = false;
@@ -1087,7 +1242,7 @@ export class ThreeAREngine {
   }
 
   triggerReload(): void {
-    if (this.config.spectator || this.paused || this.reloading) return;
+    if (this.config.spectator || this.eliminatedSpectator || this.paused || this.reloading) return;
     const stats = backend.getWeaponStats(this.getActiveWeaponId());
     if (this.ammoMap[this.activeSlot] >= stats.ammoCapacity) return;
     this.reloading = true;
@@ -1096,18 +1251,19 @@ export class ThreeAREngine {
     this.reloadStartMs = performance.now();
     this.reloadDurationMs = stats.reloadMs;
     soundEngine.playMagOut();
+    soundEngine.playVoiceCallout('voice_reloading');
     nativeBridge.triggerHaptic('ui', this.settings.hapticsEnabled);
   }
 
   swapWeapon(): void {
-    if (this.config.spectator || this.paused) return;
+    if (this.config.spectator || this.eliminatedSpectator || this.paused) return;
     const order: Array<'primary' | 'secondary' | 'special'> = ['primary', 'secondary', 'special'];
     const next = order[(order.indexOf(this.activeSlot) + 1) % order.length];
     this.selectWeaponSlot(next);
   }
 
   triggerAbility(id: AbilityId): void {
-    if (this.config.spectator) return;
+    if (this.config.spectator || this.eliminatedSpectator) return;
     const now = performance.now();
     if ((this.abilityReadyAt[id] || 0) > now) return;
     if ((this.abilityCharges[id] || 0) <= 0) return;
@@ -1120,6 +1276,14 @@ export class ThreeAREngine {
     soundEngine.playAbility();
     nativeBridge.triggerHaptic('hit', this.settings.hapticsEnabled);
 
+    const forward = new THREE.Vector3();
+    this.camera.getWorldDirection(forward);
+    forward.y = 0;
+    if (forward.lengthSq() < 0.01) forward.set(0, 0, -1);
+    forward.normalize();
+    const throwPos = this.camera.position.clone().addScaledVector(forward, 6.2);
+    throwPos.y = Math.max(0.15, this.camera.position.y - 1.35);
+
     switch (id) {
       case 'frag_grenade':
       case 'energy_grenade':
@@ -1130,15 +1294,54 @@ export class ThreeAREngine {
           this.damageEntity(e, id === 'frag_grenade' ? 135 : 120, false, now);
         }
         break;
-      case 'smoke_grenade':
+      case 'incendiary_grenade': {
+        soundEngine.playEquipmentFoley('sfx_incendiary');
+        const fireGroup = new THREE.Group();
+        const fireRing = new THREE.Mesh(
+          new THREE.CircleGeometry(2.8, 24),
+          new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.52, side: THREE.DoubleSide })
+        );
+        fireRing.rotation.x = -Math.PI / 2;
+        fireGroup.add(fireRing);
+        for (let i = 0; i < 6; i++) {
+          const flame = new THREE.Mesh(
+            new THREE.ConeGeometry(0.32, 1.15, 7),
+            new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfb923c : 0xfacc15, transparent: true, opacity: 0.85 })
+          );
+          const ang = (i / 6) * Math.PI * 2;
+          flame.position.set(Math.cos(ang) * 1.1, 0.55, Math.sin(ang) * 1.1);
+          fireGroup.add(flame);
+        }
+        fireGroup.position.copy(throwPos);
+        this.scene.add(fireGroup);
+        this.activeHazardZones.push({ kind: 'fire', pos: throwPos, radius: 3.4, expiresAt: now + def.durationSec * 1000, mesh: fireGroup, nextTickAt: now + 300 });
+        this.killFeed = ['🔥 Thermite Incendiary ignited burning area denial zone!', ...this.killFeed].slice(0, 4);
+        break;
+      }
+      case 'smoke_grenade': {
+        soundEngine.playEquipmentFoley('sfx_smoke_hiss');
         this.tempShieldUntil = now + def.durationSec * 1000;
+        const smokeGroup = new THREE.Group();
+        for (let i = 0; i < 5; i++) {
+          const puff = new THREE.Mesh(
+            new THREE.SphereGeometry(1.15 + (i % 2) * 0.4, 12, 10),
+            new THREE.MeshStandardMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.62, roughness: 1 })
+          );
+          puff.position.set((Math.random() - 0.5) * 2.2, 0.9 + (i % 2) * 0.5, (Math.random() - 0.5) * 2.2);
+          smokeGroup.add(puff);
+        }
+        smokeGroup.position.copy(throwPos);
+        this.scene.add(smokeGroup);
+        this.activeHazardZones.push({ kind: 'smoke', pos: throwPos, radius: 3.6, expiresAt: now + def.durationSec * 1000, mesh: smokeGroup, nextTickAt: now + 99999 });
         this.killFeed = ['💨 M18 Tactical Smoke deployed — enemy accuracy disrupted!', ...this.killFeed].slice(0, 4);
         for (const e of this.entities) {
-          if (!this.isFriendly(e)) {
-            e.slowUntil = now + def.durationSec * 1000;
-            this.spawnExplosion3D(e.mesh.position, 0x94a3b8, 10);
-          }
+          if (!this.isFriendly(e)) e.slowUntil = now + def.durationSec * 1000;
         }
+        break;
+      }
+      case 'training_grenade':
+        this.spawnExplosion3D(throwPos, 0x3b82f6, 12);
+        this.killFeed = ['🔵 Blue Training Grenade chalk-marked target zone (non-lethal)', ...this.killFeed].slice(0, 4);
         break;
       case 'stun_grenade':
       case 'flashbang':
@@ -1161,6 +1364,26 @@ export class ThreeAREngine {
           }
         }
         break;
+      case 'sensor_beacon': {
+        soundEngine.playEquipmentFoley('sfx_beacon_ping');
+        this.scannerUntil = now + def.durationSec * 1000;
+        const beaconMesh = new THREE.Mesh(
+          new THREE.RingGeometry(0.3, 0.55, 24),
+          new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+        );
+        beaconMesh.rotation.x = -Math.PI / 2;
+        beaconMesh.position.copy(throwPos);
+        this.scene.add(beaconMesh);
+        this.activeHazardZones.push({ kind: 'sensor', pos: throwPos, radius: 12, expiresAt: now + def.durationSec * 1000, mesh: beaconMesh, nextTickAt: now + 1500 });
+        this.killFeed = ['📡 Sensor Beacon deployed — enemies pinged on Minimap!', ...this.killFeed].slice(0, 4);
+        break;
+      }
+      case 'distraction_device':
+        soundEngine.playEquipmentFoley('sfx_beacon_ping');
+        this.decoyUntil = now + def.durationSec * 1000;
+        this.spawnExplosion3D(throwPos, 0xeab308, 10);
+        this.killFeed = ['🔊 Acoustic Distraction Charge deployed — baiting hostiles!', ...this.killFeed].slice(0, 4);
+        break;
       case 'shield_device':
         this.tempShieldUntil = now + def.durationSec * 1000;
         this.shield = Math.min(this.maxShield, this.shield + 45);
@@ -1168,12 +1391,13 @@ export class ThreeAREngine {
         break;
       case 'repair_module':
         this.hp = Math.min(this.maxHp, this.hp + 48);
-        this.shield = Math.min(this.maxShield, this.shield + 30);
-        this.killFeed = ['💚 Repair Module restored +48 HP', ...this.killFeed].slice(0, 4);
+        this.vestDurability = Math.min(this.vestMaxDurability, this.vestDurability + 30);
+        this.killFeed = ['💚 Combat Medkit restored +48 HP & repaired Vest', ...this.killFeed].slice(0, 4);
         break;
       case 'tactical_scanner':
+        soundEngine.playEquipmentFoley('sfx_beacon_ping');
         this.scannerUntil = now + def.durationSec * 1000;
-        this.killFeed = ['📡 Tactical AR Scanner active (+25% DMG)', ...this.killFeed].slice(0, 4);
+        this.killFeed = ['🔍 Tactical Recon Scanner active (+25% DMG)', ...this.killFeed].slice(0, 4);
         break;
       case 'drone_disruptor':
         this.killFeed = ['🧲 Drone Disruptor slowed targets by 65%', ...this.killFeed].slice(0, 4);
@@ -1185,9 +1409,9 @@ export class ThreeAREngine {
         this.decoyUntil = now + def.durationSec * 1000;
         if (this.decoyMesh) this.scene.remove(this.decoyMesh);
         this.decoyMesh = buildDrone3D('virtual_opponent', '#ec4899', false).group;
-        this.decoyMesh.position.set(2.5, -0.3, -7);
+        this.decoyMesh.position.copy(throwPos);
         this.scene.add(this.decoyMesh);
-        this.killFeed = ['👤 Hologram Decoy deployed', ...this.killFeed].slice(0, 4);
+        this.killFeed = ['👤 Tactical Decoy deployed', ...this.killFeed].slice(0, 4);
         break;
     }
   }
@@ -1243,7 +1467,7 @@ export class ThreeAREngine {
       return;
     }
 
-    // Multiplayer modes (FFA 2-24, 1v1..12v12, TDM, Ranked, Casual, Private)
+    // Multiplayer modes (FFA 2-12+, 2..6 Teams, Private Rooms — ZERO auto-bots unless host enabled bots!)
     const room = this.config.room;
     const myId = backend.getProfile()?.id;
     const ops = room?.participants.filter((p) => p.user_id !== myId && p.team !== 'spectator') || [];
@@ -1252,7 +1476,7 @@ export class ThreeAREngine {
         const entityTeam: Entity3D['team'] =
           this.config.mode === 'ffa'
             ? 'enemy'
-            : op.team === 'alpha' || op.team === 'omega' || op.team === 'delta' || op.team === 'bravo'
+            : op.team === 'alpha' || op.team === 'omega' || op.team === 'delta' || op.team === 'bravo' || op.team === 'echo' || op.team === 'foxtrot'
             ? op.team
             : 'omega';
         this.spawnEnemy('virtual_opponent', {
@@ -1272,7 +1496,7 @@ export class ThreeAREngine {
         });
       }
     } else {
-      this.killFeed = ['📡 Synced room active — waiting for friends to appear in arena...', ...this.killFeed].slice(0, 4);
+      this.killFeed = ['📡 Synced room active — waiting for friends (Bots disabled)', ...this.killFeed].slice(0, 4);
     }
   }
 
@@ -1339,7 +1563,7 @@ export class ThreeAREngine {
 
   private spawnEnemy(
     type: EnemyType,
-    override?: { id?: string; name?: string; team?: 'alpha' | 'omega' | 'delta' | 'bravo' | 'enemy'; isRemote?: boolean }
+    override?: { id?: string; name?: string; team?: Entity3D['team']; isRemote?: boolean }
   ): void {
     const palette = COLORBLIND_PALETTES[this.settings.colorblindMode];
     const teamColor =
@@ -1349,6 +1573,10 @@ export class ThreeAREngine {
         ? '#f59e0b'
         : override?.team === 'bravo'
         ? '#a855f7'
+        : override?.team === 'echo'
+        ? '#10b981'
+        : override?.team === 'foxtrot'
+        ? '#ec4899'
         : palette.enemy;
     const specs: Record<EnemyType, { name: string; hp: number; shield: number; speed: number; color: string; radius: number }> = {
       practice_target: { name: 'Holo Target 3D', hp: 55, shield: 0, speed: 1.0, color: '#00f0ff', radius: 1.05 },
@@ -1653,6 +1881,7 @@ export class ThreeAREngine {
         if (vicRec) vicRec.deaths += 1;
       }
       soundEngine.playKill();
+      soundEngine.playVoiceCallout('voice_enemy_down');
       nativeBridge.triggerHaptic('kill', this.settings.hapticsEnabled);
     }
 
@@ -1809,15 +2038,35 @@ export class ThreeAREngine {
     }
   }
 
-  private applyPlayerDamage(rawDmg: number, attacker: string): void {
-    if (this.config.spectator || this.paused) return;
+  private applyPlayerDamage(rawDmg: number, attacker: string, isHeadshot = false): void {
+    if (this.config.spectator || this.eliminatedSpectator || this.paused) return;
     const now = performance.now();
     if (now < this.decoyUntil && Math.random() < 0.72) return;
-    const dmg = now < this.tempShieldUntil ? Math.round(rawDmg * 0.3) : rawDmg;
+    let dmg = now < this.tempShieldUntil ? Math.round(rawDmg * 0.3) : rawDmg;
     this.lastDamagedAt = now;
     this.damageFlashUntil = now + 220;
     soundEngine.playDamage();
+    soundEngine.playVoiceCallout('voice_taking_fire');
     nativeBridge.triggerHaptic('damage', this.settings.hapticsEnabled);
+
+    // Phase 8: Functional Helmet (headshots) & Armor Vest (body hits) damage reduction + real durability degradation
+    if (isHeadshot && this.helmetDurability > 0) {
+      const blocked = Math.max(1, Math.round(dmg * this.helmetReduction));
+      this.helmetDurability = Math.max(0, this.helmetDurability - blocked);
+      dmg = Math.max(1, dmg - blocked);
+      if (this.helmetDurability === 0) {
+        soundEngine.playEquipmentFoley('sfx_armor_break');
+        this.killFeed = [`🪖 ${this.helmetName} shattered!`, ...this.killFeed].slice(0, 4);
+      }
+    } else if (!isHeadshot && this.vestDurability > 0) {
+      const blocked = Math.max(1, Math.round(dmg * this.vestReduction));
+      this.vestDurability = Math.max(0, this.vestDurability - blocked);
+      dmg = Math.max(1, dmg - blocked);
+      if (this.vestDurability === 0) {
+        soundEngine.playEquipmentFoley('sfx_armor_break');
+        this.killFeed = [`🦺 ${this.vestName} broken!`, ...this.killFeed].slice(0, 4);
+      }
+    }
 
     let rem = dmg;
     if (this.shield > 0) {
@@ -1827,6 +2076,7 @@ export class ThreeAREngine {
     }
     this.hp = Math.max(0, this.hp - rem);
 
+    // Phase 11: Persistent HP (NO automatic reset mid-round!) — at 0 HP player is eliminated and becomes Spectator!
     if (this.hp <= 0) {
       this.deaths += 1;
       if (this.myTeam === 'omega') this.scoreAlpha += 1;
@@ -1838,7 +2088,8 @@ export class ThreeAREngine {
         if (myRec) myRec.deaths = this.deaths;
       }
 
-      this.killFeed = [`💥 ${attacker} downed you`, ...this.killFeed].slice(0, 4);
+      soundEngine.playVoiceCallout('voice_player_eliminated', true);
+      this.killFeed = [`💀 ${attacker} eliminated you — Spectator Mode active`, ...this.killFeed].slice(0, 4);
       if (
         this.config.mode === 'solo' ||
         this.config.mode === 'drone_survival' ||
@@ -1849,10 +2100,20 @@ export class ThreeAREngine {
       ) {
         this.finishMatch('loss');
       } else {
-        this.hp = this.maxHp;
-        this.shield = this.maxShield;
+        // Enter Spectator Mode — dead player cannot move or fire, observes surviving players!
+        this.eliminatedSpectator = true;
+        this.isFiringHeld = false;
+        this.adsActive = false;
+        this.reloading = false;
+        this.weaponPivot.visible = false;
+        if (this.playerThirdPersonMesh) this.playerThirdPersonMesh.visible = false;
+        this.spectateIndex = 0;
         const limit = this.config.customRules?.scoreLimit || 15;
-        if (this.config.mode !== 'ffa' && (this.scoreAlpha >= limit || this.scoreOmega >= limit)) {
+        const aliveOpponents = this.entities.filter((e) => e.hp > 0);
+        if (
+          aliveOpponents.length === 0 ||
+          (this.config.mode !== 'ffa' && (this.scoreAlpha >= limit || this.scoreOmega >= limit))
+        ) {
           this.broadcastMatchEnd();
           this.finishMatch(this.resolveMultiplayerOutcome());
         }
@@ -1864,14 +2125,14 @@ export class ThreeAREngine {
     const myId = backend.getProfile()?.id;
     if (!myId || ev.senderId === myId) return;
 
-    // 1. Synchronized remote player 3D movement, position, health & score
+    // 1. Synchronized remote player 3D movement, position, health & score across up to 6 teams
     if (ev.type === 'state') {
       let ent = this.entities.find((x) => x.id === ev.senderId);
       const rawTeam = String(ev.payload.team || '');
       const remoteTeam: Entity3D['team'] =
         this.config.mode === 'ffa'
           ? 'enemy'
-          : rawTeam === 'alpha' || rawTeam === 'omega' || rawTeam === 'delta' || rawTeam === 'bravo'
+          : rawTeam === 'alpha' || rawTeam === 'omega' || rawTeam === 'delta' || rawTeam === 'bravo' || rawTeam === 'echo' || rawTeam === 'foxtrot'
           ? rawTeam
           : 'omega';
       if (!ent && this.config.room) {
@@ -1891,6 +2152,7 @@ export class ThreeAREngine {
           if (!ent.targetPos) ent.targetPos = new THREE.Vector3();
           ent.targetPos.set(rx, ry, rz);
         }
+        if (typeof ev.payload.yaw === 'number') ent.yaw = ev.payload.yaw;
         if (typeof ev.payload.hp === 'number') ent.hp = Math.max(0, ev.payload.hp);
         if (typeof ev.payload.shield === 'number') ent.shield = Math.max(0, ev.payload.shield);
       }
@@ -2307,15 +2569,56 @@ export class ThreeAREngine {
       this.camera.lookAt(this.playerPos.x, this.playerPos.y - 0.1, this.playerPos.z - 8);
     }
 
-    // Smooth ADS + Sprint FOV zoom
-    this.adsBlend += ((this.adsActive && !this.reloading ? 1 : 0) - this.adsBlend) * Math.min(1, dt * 12);
-    const desiredFov = this.baseFov - this.adsBlend * 16 + (activeSprint ? 5 : 0);
+    // Smooth ADS zoom driven by actual equipped Gunsmith optic zoomFov (Red Dot 50° down to 8x Sniper 14°)
+    this.adsBlend += ((this.adsActive && !this.reloading && !this.eliminatedSpectator ? 1 : 0) - this.adsBlend) * Math.min(1, dt * 12);
+    const activeWeaponStats = backend.getWeaponStats(this.getActiveWeaponId());
+    const targetAdsFov = activeWeaponStats.adsZoomFov || 46;
+    const desiredFov = THREE.MathUtils.lerp(this.baseFov + (activeSprint ? 5 : 0), targetAdsFov, this.adsBlend);
     if (Math.abs(this.camera.fov - desiredFov) > 0.05) {
       this.camera.fov += (desiredFov - this.camera.fov) * Math.min(1, dt * 12);
       this.camera.updateProjectionMatrix();
     }
 
-    if (this.isFiringHeld) this.tryFire(now);
+    // Tick active 3D throwable hazard zones (Incendiary fire DoT, Volumetric smoke, Sensor Beacon pings)
+    for (let zi = this.activeHazardZones.length - 1; zi >= 0; zi--) {
+      const z = this.activeHazardZones[zi];
+      if (now >= z.expiresAt) {
+        this.scene.remove(z.mesh);
+        this.activeHazardZones.splice(zi, 1);
+        continue;
+      }
+      if (z.kind === 'fire') {
+        z.mesh.rotation.y += dt * 2.6;
+        if (now >= z.nextTickAt) {
+          z.nextTickAt = now + 550;
+          for (const e of [...this.entities]) {
+            if (this.isFriendly(e)) continue;
+            const d = Math.hypot(e.mesh.position.x - z.pos.x, e.mesh.position.z - z.pos.z);
+            if (d <= z.radius + 1.4) {
+              this.damageEntity(e, 18, false, now);
+            }
+          }
+        }
+      } else if (z.kind === 'smoke') {
+        z.mesh.rotation.y += dt * 0.45;
+      } else if (z.kind === 'sensor') {
+        const pulse = 1 + ((now % 1200) / 1200) * 3.2;
+        z.mesh.scale.setScalar(pulse);
+      }
+    }
+
+    // Phase 11: Spectator follow camera when eliminated
+    if (this.eliminatedSpectator || this.config.spectator) {
+      const aliveList = this.entities.filter((e) => e.hp > 0);
+      if (aliveList.length > 0) {
+        const target = aliveList[this.spectateIndex % aliveList.length];
+        const tp = target.mesh.position;
+        this.camera.position.lerp(new THREE.Vector3(tp.x + 2.8, tp.y + 3.2, tp.z + 4.4), Math.min(1, dt * 6));
+        this.camera.lookAt(tp.x, tp.y + 1.1, tp.z);
+      }
+    }
+
+    if (this.isFiringHeld && !this.eliminatedSpectator) this.tryFire(now);
     this.updatePickups3D(now, dt);
 
     // 3-Stage Realistic Reload Animation (Tilt -> Drop Mag -> Insert Mag -> Rack Bolt)
@@ -2793,21 +3096,77 @@ export class ThreeAREngine {
         ? `Est. Cover: ${this.coverFrame.centerCoverType.replace(/_/g, ' ')}`
         : 'Live Rear Camera';
 
-    const cosY = Math.cos(-this.camera.rotation.y);
-    const sinY = Math.sin(-this.camera.rotation.y);
+    const northUp = Boolean(this.settings.minimapNorthUp);
+    const cosY = northUp ? 1 : Math.cos(-this.camera.rotation.y);
+    const sinY = northUp ? 0 : Math.sin(-this.camera.rotation.y);
     const radarRange = this.openWorld ? 65 : 18;
-    const radarBlips = this.entities.map((e) => {
-      const dx = e.mesh.position.x - this.camera.position.x;
-      const dz = e.mesh.position.z - this.camera.position.z;
-      const rx = dx * cosY - dz * sinY;
-      const rz = dx * sinY + dz * cosY;
-      return {
-        x: Math.max(-1, Math.min(1, rx / radarRange)),
-        z: Math.max(-1, Math.min(1, rz / radarRange)),
-        color: this.isFriendly(e) ? '#10b981' : e.isBoss ? '#facc15' : '#ff2e63',
-        isBoss: e.isBoss,
-      };
-    });
+    const radarBlips = this.entities
+      .filter((e) => e.hp > 0)
+      .map((e) => {
+        const dx = e.mesh.position.x - this.camera.position.x;
+        const dz = e.mesh.position.z - this.camera.position.z;
+        const rx = dx * cosY - dz * sinY;
+        const rz = dx * sinY + dz * cosY;
+        return {
+          x: Math.max(-1, Math.min(1, rx / radarRange)),
+          z: Math.max(-1, Math.min(1, rz / radarRange)),
+          color: this.isFriendly(e) ? '#10b981' : e.isBoss ? '#facc15' : '#ff2e63',
+          isBoss: e.isBoss,
+          label: e.name.slice(0, 8),
+        };
+      });
+
+    // Phase 12: Live All-Connected-Players HUD status list (Self + all room participants/opponents!)
+    const myProf = backend.getProfile();
+    const connectedPlayers: ConnectedPlayerHudStatus[] = [];
+    if (myProf) {
+      connectedPlayers.push({
+        id: myProf.id,
+        name: myProf.username,
+        avatar: myProf.avatar_id || 'cyber_striker',
+        hp: Math.round(this.hp),
+        maxHp: this.maxHp,
+        team: this.myTeam,
+        alive: !this.eliminatedSpectator && this.hp > 0,
+        isSelf: true,
+      });
+    }
+    if (this.config.room) {
+      for (const p of this.config.room.participants) {
+        if (p.user_id === myProf?.id || p.team === 'spectator') continue;
+        const ent = this.entities.find((e) => e.id === p.user_id);
+        connectedPlayers.push({
+          id: p.user_id,
+          name: p.username,
+          avatar: p.avatar_id || 'cyber_striker',
+          hp: ent ? Math.round(ent.hp) : 0,
+          maxHp: ent ? ent.maxHp : 100,
+          team: p.team,
+          alive: Boolean(ent && ent.hp > 0),
+        });
+      }
+    } else {
+      // Solo/Survival: show nearby active combat units clearly (max 4)
+      for (const e of this.entities.slice(0, 4)) {
+        connectedPlayers.push({
+          id: e.id,
+          name: e.name,
+          avatar: e.isBoss ? 'boss' : 'drone',
+          hp: Math.round(e.hp),
+          maxHp: e.maxHp,
+          team: e.team,
+          alive: e.hp > 0,
+        });
+      }
+    }
+
+    const aliveSpectateList = this.entities.filter((e) => e.hp > 0);
+    const spectatingName =
+      this.eliminatedSpectator || this.config.spectator
+        ? aliveSpectateList.length > 0
+          ? aliveSpectateList[this.spectateIndex % aliveSpectateList.length].name
+          : 'Arena Overview'
+        : undefined;
 
     // Compass heading (0-359 deg)
     const headingDeg = ((Math.round((-this.camera.rotation.y * 180) / Math.PI) % 360) + 360) % 360;
@@ -2832,6 +3191,10 @@ export class ThreeAREngine {
       }
     }
     if (locked) {
+      if (now - this.lastEnemySpottedMs > 16000) {
+        this.lastEnemySpottedMs = now;
+        soundEngine.playVoiceCallout('voice_enemy_spotted');
+      }
       const topWorld = locked.mesh.position.clone();
       topWorld.y += locked.type === 'virtual_opponent' ? 2.2 : 1.15;
       const proj = topWorld.project(this.camera);
@@ -2854,12 +3217,20 @@ export class ThreeAREngine {
       maxHp: this.maxHp,
       shield: Math.round(this.shield),
       maxShield: this.maxShield,
+      vestName: this.vestName,
+      vestDurability: Math.round(this.vestDurability),
+      vestMaxDurability: this.vestMaxDurability,
+      helmetName: this.helmetName,
+      helmetDurability: Math.round(this.helmetDurability),
+      helmetMaxDurability: this.helmetMaxDurability,
       ammo: this.ammoMap[this.activeSlot],
       maxAmmo: stats.ammoCapacity,
       reloading: this.reloading,
       reloadProgress: this.reloading ? Math.min(1, (now - this.reloadStartMs) / Math.max(1, this.reloadDurationMs)) : 0,
       weaponName: def.name,
       weaponId: wId,
+      activeOpticName: stats.opticName || 'Iron Sights',
+      activeOpticZoomFov: stats.adsZoomFov || 54,
       activeSlot: this.activeSlot,
       slotNames: {
         primary: getWeaponById(lo.primary).name.split(' ')[0],
@@ -2886,6 +3257,9 @@ export class ThreeAREngine {
       activeEffects: effects,
       killFeed: this.killFeed,
       radarBlips,
+      connectedPlayers,
+      spectatingName,
+      arSurfaceLocked: this.arSurfaceLocked,
       arModeLabel,
       coverStatus,
       cameraFailed: !this.cameraActive,
@@ -2896,7 +3270,7 @@ export class ThreeAREngine {
       hitMarker: now < this.hitMarkerUntil ? (this.hitMarkerPrecision ? 'precision' : 'normal') : 'none',
       damageFlash: now < this.damageFlashUntil,
       flashbangActive: now < this.flashbangUntil,
-      spectator: Boolean(this.config.spectator),
+      spectator: Boolean(this.config.spectator || this.eliminatedSpectator),
       crouching: this.crouching,
       sprinting: this.sprinting,
       ads: this.adsActive,
@@ -2922,6 +3296,8 @@ export class ThreeAREngine {
 
   private finishMatch(outcome: 'win' | 'loss' | 'draw'): void {
     if (!this.running) return;
+    if (outcome === 'win') soundEngine.playVoiceCallout('voice_victory', true);
+    else if (outcome === 'loss') soundEngine.playVoiceCallout('voice_defeat', true);
     this.stop(true);
     const durationSec = Math.max(1, Math.round((performance.now() - this.startTimeMs - this.pausedAccumMs) / 1000));
     const acc = this.shotsFired > 0 ? (this.shotsHit / this.shotsFired) * 100 : 0;
