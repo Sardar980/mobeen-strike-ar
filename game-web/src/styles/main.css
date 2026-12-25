@@ -842,3 +842,123 @@ body.ar-camera-active .battle-root {
   color: #fef08a;
   box-shadow: 0 0 12px rgba(250, 204, 21, 0.28);
 }
+
+/* v4.0 Premium Currencies (Diamond, Blue/Platinum P-Badge, Tactical Points) */
+.pill-diamond {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(14, 165, 233, 0.16));
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.52);
+}
+
+.pill-platinum {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.24), rgba(148, 163, 184, 0.22));
+  color: #e0f2fe;
+  border-color: rgba(96, 165, 250, 0.58);
+}
+
+.plat-p {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #38bdf8 0%, #2563eb 55%, #e2e8f0 100%);
+  color: #03101e;
+  font-weight: 900;
+  font-size: 10px;
+  line-height: 1;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
+}
+
+.pill-pt {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(6, 78, 59, 0.25));
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.48);
+}
+
+/* v4.0 Top Compass Strip & Target-Locked Enemy Nameplate (NEVER obscures center reticle) */
+.hud-compass {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(5, 10, 24, 0.72);
+  border: 1px solid rgba(0, 240, 255, 0.32);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #e2e8f0;
+  backdrop-filter: blur(4px);
+}
+
+.hud-enemy-tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  z-index: 6;
+  min-width: 112px;
+  max-width: 160px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(8, 13, 28, 0.82);
+  border: 1px solid rgba(255, 46, 99, 0.55);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+/* v4.0 Bottom-Left Segmented Player Health Pod (ZERO center health line!) */
+.hud-health-pod {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 158px;
+  max-width: 210px;
+  padding: 6px 9px;
+  border-radius: 11px;
+  background: rgba(6, 11, 24, 0.78);
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  backdrop-filter: blur(5px);
+}
+
+.hp-segs, .shd-segs {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.hp-seg {
+  flex: 1;
+  height: 7px;
+  border-radius: 2px;
+  background: rgba(148, 163, 184, 0.22);
+  transition: background 0.14s ease, opacity 0.14s ease;
+}
+
+.hp-seg.on {
+  background: linear-gradient(180deg, #34d399, #10b981);
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.45);
+}
+
+.hp-seg.warn {
+  background: linear-gradient(180deg, #facc15, #f59e0b);
+}
+
+.hp-seg.crit {
+  background: linear-gradient(180deg, #fb7185, #ff2e63);
+  box-shadow: 0 0 6px rgba(255, 46, 99, 0.55);
+}
+
+.shd-seg {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(148, 163, 184, 0.18);
+}
+
+.shd-seg.on {
+  background: linear-gradient(90deg, #38bdf8, #00f0ff);
+  box-shadow: 0 0 5px rgba(0, 240, 255, 0.4);
+}
+

@@ -117,6 +117,10 @@ export class MultiplayerSync {
   async createRoom(opts: {
     roomName: string;
     gameMode: GameModeId;
+    mapId?: import('../types/game').MapId;
+    teamCount?: number;
+    teamSizes?: string;
+    botDifficulty?: import('../types/game').BotDifficulty;
     isPrivate: boolean;
     requireHostApproval?: boolean;
     botsEnabled?: boolean;
@@ -135,6 +139,23 @@ export class MultiplayerSync {
     const clampedMax = Math.max(2, Math.min(24, Math.round(opts.maxPlayers || 4)));
     const roomCode = generateRoomCode();
     const isFfa = opts.gameMode === 'ffa';
+    const resolvedTeamCount = isFfa
+      ? 0
+      : opts.teamCount
+      ? Math.max(2, Math.min(4, opts.teamCount))
+      : opts.gameMode === '2v2v2' || opts.gameMode === '3v3v2'
+      ? 3
+      : 2;
+    const resolvedMap = opts.mapId || opts.customRules.mapId || 'urban_outpost';
+    const resolvedBotDiff = opts.botDifficulty || opts.customRules.botDifficulty || 'normal';
+    const mergedRules: RoomRules = {
+      ...opts.customRules,
+      mapId: resolvedMap,
+      teamCount: resolvedTeamCount,
+      teamSizes: opts.teamSizes || opts.gameMode,
+      botDifficulty: resolvedBotDiff,
+    };
+
     const selfPart: RoomParticipant = {
       user_id: profile.id,
       username: profile.username,
@@ -185,7 +206,7 @@ export class MultiplayerSync {
           password_hash: passwordHash,
           max_players: clampedMax,
           allow_spectators: opts.allowSpectators,
-          custom_rules: opts.customRules,
+          custom_rules: mergedRules,
           status: 'waiting',
         })
         .select('id')
@@ -207,14 +228,18 @@ export class MultiplayerSync {
       host_id: profile.id,
       room_name: opts.roomName.trim() || `${profile.username}'s Arena`,
       game_mode: opts.gameMode,
+      map_id: resolvedMap,
+      team_count: resolvedTeamCount,
+      team_sizes: opts.teamSizes || opts.gameMode,
       is_private: opts.isPrivate,
       has_password: Boolean(opts.password?.trim()),
       require_host_approval: Boolean(opts.requireHostApproval),
       bots_enabled: useBots,
+      bot_difficulty: resolvedBotDiff,
       expires_at: expiresAt,
       max_players: clampedMax,
       allow_spectators: opts.allowSpectators,
-      custom_rules: opts.customRules,
+      custom_rules: mergedRules,
       status: 'waiting',
       transport: opts.transport,
       lan_ip: lanIp,
@@ -228,9 +253,7 @@ export class MultiplayerSync {
         id: `sys_${Date.now()}`,
         sender_id: 'system',
         sender_name: 'COMMAND',
-        body: `FREE Room ${roomCode} created (${isFfa ? 'Free-for-All Individual' : opts.gameMode.toUpperCase()} • Max ${clampedMax} Players • ${
-          opts.requireHostApproval ? 'Host Approval ON' : 'Open Code Join'
-        }).`,
+        body: `FREE Room ${roomCode} created (${isFfa ? 'Free-for-All Individual' : `${opts.gameMode.toUpperCase()} • ${resolvedTeamCount} Teams`} • Map: ${resolvedMap.replace(/_/g, ' ')} • Max ${clampedMax} Players).`,
         created_at: new Date().toISOString(),
       },
     ];
@@ -255,15 +278,17 @@ export class MultiplayerSync {
     if (!this.activeRoom) return '';
     const r = this.activeRoom;
     const webLink = `https://mobeen-strike-ar.vercel.app/?join=${r.room_code}`;
-    const appLink = `com.sardarmobeen.mobeenstrikear://room/${r.room_code}`;
-    const modeLabel = r.game_mode === 'ffa' ? `FREE-FOR-ALL (Up to ${r.max_players} Players)` : `${r.game_mode.toUpperCase()} TEAM BATTLE`;
+    const modeLabel =
+      r.game_mode === 'ffa'
+        ? `FREE-FOR-ALL (Up to ${r.max_players} Players)`
+        : `${r.game_mode.toUpperCase()} (${r.team_count || 2} Teams • Up to ${r.max_players} Players)`;
     return [
       `⚡ MOBEEN STRIKE AR — FREE PRIVATE ROOM INVITE`,
       `Mode: ${modeLabel}`,
+      `Map: ${(r.map_id || 'urban_outpost').replace(/_/g, ' ').toUpperCase()}`,
       `Room: ${r.room_name}`,
       `Room Code: ${r.room_code}`,
-      r.lan_ip ? `Wi-Fi LAN Host: ${r.lan_ip}:${r.lan_port}` : `Tap to Join: ${webLink}`,
-      `Open in Android App: ${appLink}`,
+      r.lan_ip ? `Wi-Fi LAN Host: ${r.lan_ip}:${r.lan_port}` : `Tap to Open in Mobeen Strike AR: ${webLink}`,
     ].join('\n');
   }
 
@@ -387,10 +412,14 @@ export class MultiplayerSync {
       host_id: r.host_id,
       room_name: r.room_name,
       game_mode: r.game_mode,
+      map_id: r.custom_rules?.mapId || 'urban_outpost',
+      team_count: isFfa ? 0 : r.custom_rules?.teamCount || (r.game_mode === '2v2v2' || r.game_mode === '3v3v2' ? 3 : 2),
+      team_sizes: r.custom_rules?.teamSizes || r.game_mode,
       is_private: r.is_private,
       has_password: Boolean(r.password_hash),
       require_host_approval: Boolean(r.require_host_approval),
       bots_enabled: false,
+      bot_difficulty: r.custom_rules?.botDifficulty || 'normal',
       expires_at: r.expires_at,
       max_players: r.max_players,
       allow_spectators: r.allow_spectators,
@@ -482,6 +511,10 @@ export class MultiplayerSync {
     const mode = this.activeRoom.game_mode;
     const humans = this.activeRoom.participants.filter((p) => !p.is_bot);
     const needed = Math.max(0, this.activeRoom.max_players - humans.length);
+    const activeTeams: Array<RoomParticipant['team']> = (['alpha', 'omega', 'delta', 'bravo'] as const).slice(
+      0,
+      Math.max(2, Math.min(4, this.activeRoom.team_count || (mode === '2v2v2' || mode === '3v3v2' ? 3 : 2)))
+    );
     const names = [
       '[BOT] Viper',
       '[BOT] Onyx',
@@ -497,9 +530,14 @@ export class MultiplayerSync {
       '[BOT] Recon',
     ];
     for (let i = 0; i < needed; i++) {
-      const alphaCount = this.activeRoom.participants.filter((p) => p.team === 'alpha').length;
-      const omegaCount = this.activeRoom.participants.filter((p) => p.team === 'omega').length;
-      const botTeam: RoomParticipant['team'] = mode === 'ffa' ? 'ffa' : alphaCount <= omegaCount ? 'alpha' : 'omega';
+      let botTeam: RoomParticipant['team'] = 'ffa';
+      if (mode !== 'ffa') {
+        botTeam = activeTeams.reduce((smallest, candidate) => {
+          const cCount = this.activeRoom!.participants.filter((p) => p.team === candidate).length;
+          const sCount = this.activeRoom!.participants.filter((p) => p.team === smallest).length;
+          return cCount < sCount ? candidate : smallest;
+        }, activeTeams[0]);
+      }
       this.activeRoom.participants.push({
         user_id: `bot_${i + 1}`,
         username: `${names[i % names.length]}${i >= names.length ? ` #${i + 1}` : ''}`,
@@ -773,8 +811,8 @@ export class MultiplayerSync {
   switchTeam(team: RoomParticipant['team']): void {
     const p = backend.getProfile();
     if (!this.activeRoom || !p) return;
-    // Never force Free-for-All into Alpha/Omega teams
-    if (this.activeRoom.game_mode === 'ffa' && (team === 'alpha' || team === 'omega')) {
+    // Never force Free-for-All into Alpha/Omega/Delta/Bravo teams
+    if (this.activeRoom.game_mode === 'ffa' && (team === 'alpha' || team === 'omega' || team === 'delta' || team === 'bravo')) {
       return;
     }
     const me = this.activeRoom.participants.find((x) => x.user_id === p.id);

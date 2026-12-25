@@ -419,33 +419,53 @@ export function buildWeapon3D(
   return { group, energyMats, muzzlePos: new THREE.Vector3(0, 0.02, muzzleZ), boltGroup, magazineGroup };
 }
 
+export interface CharacterOutfitOptions {
+  gender?: 'male' | 'female';
+  jacketColor?: string;
+  pantColor?: string;
+  bootColor?: string;
+  maskColor?: string;
+  backpackColor?: string;
+}
+
 /**
- * Builds a realistic tactical military 3D character operator:
- * - FAST Ballistic Helmet with ARC side rails, comms ear-cups, NVG shroud & reflective ballistic visor
- * - MOLLE Plate Carrier Vest with 3 front rifle mag pouches, shoulder comms radio & whip antenna
- * - Multi-segment articulated combat pants, armored knee pads, tactical holster & heavy tread boots
- * - Holding their equipped realistic 3D weapon
+ * Builds a realistic tactical military 3D character operator with separately selectable:
+ * - Male / Female athletic operator silhouette
+ * - Tactical Jacket (torso + sleeves) & Combat Uniform Trousers + Boots
+ * - FAST Ballistic Helmet, Comms Ear-Cups, NVG mount, Reflective Visor & Mask
+ * - MOLLE Plate Carrier + Mag Pouches + Tactical Backpack + Equipped 3D Weapon
  */
 export function buildCharacter3D(
   characterId: CharacterId,
   armorAccentHex: string,
-  equippedWeaponId: WeaponId
+  equippedWeaponId: WeaponId,
+  outfit?: CharacterOutfitOptions
 ): THREE.Group {
   const def = CHARACTERS.find((c) => c.id === characterId) || CHARACTERS[0];
   const group = new THREE.Group();
+  const isFemale = outfit?.gender === 'female';
+  const torsoW = isFemale ? 0.38 : 0.44;
+  const shoulderX = isFemale ? 0.265 : 0.3;
 
-  const fabricTex = getTacticalFabricTexture('#27302d', '#181e1c');
+  const jacketTex = getTacticalFabricTexture(outfit?.jacketColor || '#3b4736', '#1b211a');
+  const pantTex = getTacticalFabricTexture(outfit?.pantColor || '#2c342b', '#171b17');
   const brushedBump = getBrushedMetalBump();
   const gripBump = getPolymerGripBump();
 
+  const jacketMat = new THREE.MeshStandardMaterial({
+    map: jacketTex,
+    metalness: 0.08,
+    roughness: 0.84,
+  });
+
   const uniformMat = new THREE.MeshStandardMaterial({
-    map: fabricTex,
+    map: pantTex,
     metalness: 0.06,
     roughness: 0.88,
   });
 
   const armorPlateMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(def.primaryColor).lerp(new THREE.Color(0x1f2630), 0.55),
+    color: new THREE.Color(def.primaryColor).lerp(new THREE.Color(0x1f2630), 0.58),
     metalness: 0.68,
     roughness: 0.36,
     bumpMap: brushedBump,
@@ -460,8 +480,22 @@ export function buildCharacter3D(
     bumpScale: 0.012,
   });
 
+  const packMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(outfit?.backpackColor || '#2b3329'),
+    metalness: 0.14,
+    roughness: 0.82,
+    bumpMap: gripBump,
+    bumpScale: 0.01,
+  });
+
+  const maskMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(outfit?.maskColor || '#181b20'),
+    metalness: 0.15,
+    roughness: 0.76,
+  });
+
   const bootMat = new THREE.MeshStandardMaterial({
-    color: 0x14161a,
+    color: new THREE.Color(outfit?.bootColor || '#14161a'),
     metalness: 0.12,
     roughness: 0.82,
   });
@@ -469,7 +503,7 @@ export function buildCharacter3D(
   const visorMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(armorAccentHex || def.visorColor),
     emissive: new THREE.Color(armorAccentHex || def.visorColor),
-    emissiveIntensity: 0.55,
+    emissiveIntensity: 0.48,
     metalness: 0.92,
     roughness: 0.12,
   });
@@ -481,116 +515,114 @@ export function buildCharacter3D(
   });
 
   // 1. Articulated Tactical Legs, Knee Pads, Drop-Leg Holster & Combat Boots
-  for (const sx of [-0.155, 0.155]) {
-    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.082, 0.44, 12), uniformMat);
+  for (const sx of [-0.15, 0.15]) {
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(isFemale ? 0.088 : 0.095, 0.08, 0.44, 12), uniformMat);
     thigh.position.set(sx, 0.66, 0);
     thigh.castShadow = true;
 
-    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.068, 0.4, 12), uniformMat);
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.066, 0.4, 12), uniformMat);
     shin.position.set(sx, 0.28, -0.01);
     shin.castShadow = true;
 
-    const kneePad = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.14, 0.09), armorPlateMat);
-    kneePad.position.set(sx, 0.47, 0.068);
+    const kneePad = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.14, 0.088), armorPlateMat);
+    kneePad.position.set(sx, 0.47, 0.066);
 
-    const bootUpper = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.11, 0.24), bootMat);
+    const bootUpper = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.11, 0.24), bootMat);
     bootUpper.position.set(sx, 0.08, 0.03);
-    const bootSole = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.035, 0.26), steelMat);
+    const bootSole = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.035, 0.26), steelMat);
     bootSole.position.set(sx, 0.018, 0.035);
 
     group.add(thigh, shin, kneePad, bootUpper, bootSole);
   }
-  // Drop-leg sidearm holster on right thigh
   const holster = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.18, 0.11), vestMat);
-  holster.position.set(0.24, 0.64, 0.01);
+  holster.position.set(0.235, 0.64, 0.01);
   group.add(holster);
 
   // 2. Pelvis, Tactical Utility Belt & Pouches
-  const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.17, 0.24), uniformMat);
+  const pelvis = new THREE.Mesh(new THREE.BoxGeometry(isFemale ? 0.39 : 0.42, 0.17, 0.24), uniformMat);
   pelvis.position.set(0, 0.88, 0);
-  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.075, 0.27), vestMat);
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(isFemale ? 0.43 : 0.46, 0.075, 0.27), vestMat);
   belt.position.set(0, 0.94, 0);
   const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.065, 0.03), steelMat);
   buckle.position.set(0, 0.94, 0.145);
   group.add(pelvis, belt, buckle);
 
-  // 3. Torso + MOLLE Ballistic Plate Carrier + Mag Pouches + Tactical Radio
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.56, 0.25), uniformMat);
+  // 3. Tactical Jacket Torso + Collar + MOLLE Ballistic Plate Carrier + Mag Pouches + Backpack
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(torsoW, 0.56, 0.25), jacketMat);
   torso.position.set(0, 1.24, 0);
   torso.castShadow = true;
 
-  const frontPlate = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.075), armorPlateMat);
-  frontPlate.position.set(0, 1.26, 0.14);
-  const backPlate = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.44, 0.085), armorPlateMat);
-  backPlate.position.set(0, 1.26, -0.14);
-  const hydroPack = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.1), vestMat);
-  hydroPack.position.set(0, 1.27, -0.22);
+  const jacketCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.135, 0.09, 12), jacketMat);
+  jacketCollar.position.set(0, 1.52, 0);
 
-  // 3 Front Rifle Magazine Pouches on Plate Carrier
-  for (const px of [-0.105, 0, 0.105]) {
-    const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.15, 0.052), vestMat);
+  const frontPlate = new THREE.Mesh(new THREE.BoxGeometry(torsoW * 0.82, 0.42, 0.075), armorPlateMat);
+  frontPlate.position.set(0, 1.26, 0.14);
+  const backPlate = new THREE.Mesh(new THREE.BoxGeometry(torsoW * 0.82, 0.44, 0.085), armorPlateMat);
+  backPlate.position.set(0, 1.26, -0.14);
+  const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.38, 0.14), packMat);
+  backpack.position.set(0, 1.27, -0.24);
+  const packPouch = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.16, 0.06), vestMat);
+  packPouch.position.set(0, 1.18, -0.32);
+
+  for (const px of [-0.1, 0, 0.1]) {
+    const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.15, 0.052), vestMat);
     pouch.position.set(px, 1.13, 0.195);
     group.add(pouch);
   }
 
-  // Chest Comms Radio + Whip Antenna
   const radio = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.13, 0.045), steelMat);
-  radio.position.set(-0.17, 1.33, 0.165);
+  radio.position.set(-0.16, 1.33, 0.165);
   const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.36, 6), steelMat);
-  antenna.position.set(-0.185, 1.54, 0.165);
-  const ledStatus = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.014, 0.015), visorMat);
-  ledStatus.position.set(0.12, 1.4, 0.185);
-  group.add(torso, frontPlate, backPlate, hydroPack, radio, antenna, ledStatus);
+  antenna.position.set(-0.175, 1.54, 0.165);
+  group.add(torso, jacketCollar, frontPlate, backPlate, backpack, packPouch, radio, antenna);
 
-  // 4. Sculpted Arms, Shoulder Armor, Elbow Pads & Gloved Hands
+  // 4. Sculpted Tactical Jacket Sleeves, Shoulder Pads & Gloved Hands
   for (const sx of [-1, 1]) {
-    const shoulder = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.22), armorPlateMat);
-    shoulder.position.set(sx * 0.3, 1.43, 0);
-    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.064, 0.3, 10), uniformMat);
-    upperArm.position.set(sx * 0.31, 1.24, 0.04);
+    const shoulder = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.17, 0.21), armorPlateMat);
+    shoulder.position.set(sx * shoulderX, 1.43, 0);
+    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(isFemale ? 0.064 : 0.072, 0.06, 0.3, 10), jacketMat);
+    upperArm.position.set(sx * (shoulderX + 0.01), 1.24, 0.04);
     upperArm.rotation.x = -0.35;
-    const foreArm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.28, 10), uniformMat);
-    foreArm.position.set(sx * 0.27, 1.1, sx === 1 ? 0.22 : 0.25);
+    const foreArm = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.048, 0.28, 10), jacketMat);
+    foreArm.position.set(sx * (shoulderX - 0.03), 1.1, sx === 1 ? 0.22 : 0.25);
     foreArm.rotation.x = -1.15;
     foreArm.rotation.z = sx * 0.24;
-    const glove = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.095), bootMat);
-    glove.position.set(sx === 1 ? 0.19 : -0.05, 1.07, sx === 1 ? 0.36 : 0.44);
+    const glove = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.074, 0.092), bootMat);
+    glove.position.set(sx === 1 ? 0.185 : -0.05, 1.07, sx === 1 ? 0.36 : 0.44);
     group.add(shoulder, upperArm, foreArm, glove);
   }
 
-  // 5. Neck, Balaclava Head, FAST Ballistic Helmet, Comms Headset & Reflective Goggles
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.088, 0.11, 10), bootMat);
+  // 5. Head, Tactical Mask/Respirator, FAST Ballistic Helmet, Comms Ear-Cups & Ballistic Goggles
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.084, 0.11, 10), maskMat);
   neck.position.set(0, 1.56, 0);
-  const balaclava = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 16), bootMat);
-  balaclava.position.set(0, 1.69, 0);
+  const headMask = new THREE.Mesh(new THREE.SphereGeometry(0.132, 16, 16), maskMat);
+  headMask.position.set(0, 1.69, 0);
+  const respirator = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.065, 0.07), steelMat);
+  respirator.position.set(0, 1.635, 0.105);
 
-  // Sculpted high-cut FAST Helmet dome
   const helmetDome = new THREE.Mesh(
-    new THREE.SphereGeometry(0.162, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    new THREE.SphereGeometry(0.16, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
     armorPlateMat
   );
   helmetDome.position.set(0, 1.71, -0.005);
   helmetDome.castShadow = true;
 
-  // NVG Shroud Mount on forehead
   const nvgMount = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.065, 0.032), steelMat);
   nvgMount.position.set(0, 1.77, 0.155);
 
-  // Dual Tactical Comms Ear-Cups
   for (const sx of [-1, 1]) {
     const earCup = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.042, 12), steelMat);
     earCup.rotation.z = Math.PI / 2;
-    earCup.position.set(sx * 0.152, 1.69, 0.0);
+    earCup.position.set(sx * 0.15, 1.69, 0.0);
     group.add(earCup);
   }
 
-  // Wrap-around Reflective Ballistic Visor Goggles
-  const goggleFrame = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.075, 0.08), steelMat);
+  const goggleFrame = new THREE.Mesh(new THREE.BoxGeometry(0.215, 0.072, 0.08), steelMat);
   goggleFrame.position.set(0, 1.705, 0.105);
-  const visorLens = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.056, 0.025), visorMat);
+  const visorLens = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.054, 0.025), visorMat);
   visorLens.position.set(0, 1.705, 0.145);
 
-  group.add(neck, balaclava, helmetDome, nvgMount, goggleFrame, visorLens);
+  group.add(neck, headMask, respirator, helmetDome, nvgMount, goggleFrame, visorLens);
 
   // 6. Equipped Realistic 3D Weapon held at low-ready across chest
   const { group: weapon } = buildWeapon3D(equippedWeaponId);
@@ -602,125 +634,196 @@ export function buildCharacter3D(
   return group;
 }
 
+export interface BuiltDrone3D {
+  group: THREE.Group;
+  coreMesh: THREE.Mesh;
+  shieldMesh?: THREE.Mesh;
+  ringMesh?: THREE.Mesh;
+  rotors: THREE.Object3D[];
+}
+
 /**
- * Builds realistic 3D Combat Drones, Multi-Phase Tactical Mechs/Bosses, or Realistic Remote Tactical Operators
+ * Builds realistic multi-rotor tactical 3D UAV drones (Small Recon Quadcopter, Medium Tactical Surveillance/Attack Quadcopter,
+ * Large Heavy Industrial Hexacopter & Boss UAV) with spinning propellers, brushless motors, landing skids, and camera gimbals,
+ * OR realistic tactical 3D operators for multiplayer opponents.
  */
 export function buildDrone3D(
   type: EnemyType,
   colorHex: string,
   isBoss = false
-): { group: THREE.Group; coreMesh: THREE.Mesh; shieldMesh?: THREE.Mesh; ringMesh?: THREE.Mesh } {
+): BuiltDrone3D {
   const group = new THREE.Group();
+  const rotors: THREE.Object3D[] = [];
   const accentColor = new THREE.Color(colorHex);
-
-  const coreMat = new THREE.MeshStandardMaterial({
-    color: 0xfacc15,
-    emissive: 0xfacc15,
-    emissiveIntensity: 1.6,
-    metalness: 0.4,
-    roughness: 0.2,
-  });
 
   // REALISTIC TACTICAL 3D OPPONENT OPERATOR (used for real multiplayer friends & tactical bots)
   if (type === 'virtual_opponent') {
     const op = buildCharacter3D('vanguard_ops', colorHex, 'vanguard_plasma');
-    op.position.y = -1.05;
-    op.scale.setScalar(1.05);
-    // Precision weakpoint sensor core mounted on helmet/chest for crisp headshot/crit raycasts
-    const coreMesh = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 12), new THREE.MeshStandardMaterial({
-      color: accentColor,
-      emissive: accentColor,
-      emissiveIntensity: 0.9,
-      transparent: true,
-      opacity: 0.35,
-    }));
-    coreMesh.position.set(0, 0.72, 0.12);
+    op.position.y = 0;
+    op.scale.setScalar(1.0);
+    // Invisible precision head-hitbox reference mesh for crisp headshot raycasts
+    const coreMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 10, 10),
+      new THREE.MeshBasicMaterial({ color: accentColor, transparent: true, opacity: 0.0 })
+    );
+    coreMesh.position.set(0, 1.7, 0.02);
     group.add(op, coreMesh);
-    return { group, coreMesh };
+    return { group, coreMesh, rotors };
   }
 
-  // Realistic Military Armored Quad/Turbine Combat Drone or Boss Mech
-  const hullMat = new THREE.MeshStandardMaterial({
-    color: isBoss ? 0x1a1f28 : 0x242c37,
-    metalness: 0.86,
-    roughness: 0.28,
+  // Realistic Carbon-Fiber & Brushed Aluminum Multi-Rotor UAV Materials
+  const carbonMat = new THREE.MeshStandardMaterial({
+    color: isBoss ? 0x181c24 : type === 'scout_drone' ? 0x262d36 : 0x1e242c,
+    metalness: 0.55,
+    roughness: 0.36,
     map: getSteelPlateTexture(1),
     bumpMap: getBrushedMetalBump(),
-    bumpScale: 0.01,
+    bumpScale: 0.008,
   });
-  const accentMat = new THREE.MeshStandardMaterial({
-    color: accentColor,
-    emissive: accentColor,
-    emissiveIntensity: 1.25,
-    metalness: 0.45,
-    roughness: 0.2,
+  const aluminumMat = new THREE.MeshStandardMaterial({
+    color: 0x3b4450,
+    metalness: 0.85,
+    roughness: 0.28,
   });
-  const darkMetal = new THREE.MeshStandardMaterial({
-    color: 0x11151b,
+  const motorMat = new THREE.MeshStandardMaterial({
+    color: 0x12161c,
     metalness: 0.88,
-    roughness: 0.35,
+    roughness: 0.25,
   });
+  const rotorMat = new THREE.MeshStandardMaterial({
+    color: 0x161a20,
+    metalness: 0.4,
+    roughness: 0.45,
+    transparent: true,
+    opacity: 0.88,
+  });
+  const lensMat = new THREE.MeshStandardMaterial({
+    color: 0x0b2538,
+    emissive: accentColor,
+    emissiveIntensity: 0.45,
+    metalness: 0.95,
+    roughness: 0.08,
+  });
+  const navRed = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const navGreen = new THREE.MeshBasicMaterial({ color: 0x22c55e });
 
-  const scale = isBoss ? 1.75 : type === 'heavy_shield_drone' ? 1.22 : 1.0;
+  const isHex = isBoss || type === 'heavy_shield_drone';
+  const armCount = isHex ? 6 : 4;
+  const scale = isBoss ? 1.65 : type === 'heavy_shield_drone' ? 1.25 : type === 'scout_drone' ? 0.78 : 0.96;
+  const armLength = isHex ? 0.74 : 0.58;
 
-  // Armored angular fuselage chassis
-  const fuselage = new THREE.Mesh(
-    isBoss ? new THREE.BoxGeometry(1.15, 0.65, 1.05) : new THREE.BoxGeometry(0.72, 0.36, 0.68),
-    hullMat
+  // 1. Sleek Carbon-Fiber Central Avionics Fuselage & Top Battery/GPS Module
+  const chassisMain = new THREE.Mesh(
+    new THREE.BoxGeometry(isHex ? 0.62 : 0.44, isHex ? 0.22 : 0.16, isHex ? 0.72 : 0.54),
+    carbonMat
   );
-  fuselage.castShadow = true;
-  group.add(fuselage);
+  chassisMain.castShadow = true;
+  const batteryDeck = new THREE.Mesh(
+    new THREE.BoxGeometry(isHex ? 0.46 : 0.32, 0.09, isHex ? 0.48 : 0.36),
+    aluminumMat
+  );
+  batteryDeck.position.set(0, isHex ? 0.15 : 0.11, -0.02);
+  const gpsMast = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.012, 0.14, 8), motorMat);
+  gpsMast.position.set(0, isHex ? 0.25 : 0.19, -0.08);
+  const gpsPuck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.025, 12), carbonMat);
+  gpsPuck.position.set(0, isHex ? 0.32 : 0.26, -0.08);
+  group.add(chassisMain, batteryDeck, gpsMast, gpsPuck);
 
-  // Top sensor radome + twin under-slung plasma cannons
-  const radome = new THREE.Mesh(new THREE.CylinderGeometry(isBoss ? 0.32 : 0.18, isBoss ? 0.42 : 0.24, 0.14, 12), darkMetal);
-  radome.position.y = isBoss ? 0.38 : 0.22;
-  group.add(radome);
+  // 2. Multi-Rotor Tubular Carbon Arms, Brushless Motors, Guards & Animated Spinning Propellers
+  for (let i = 0; i < armCount; i++) {
+    const angle = (i / armCount) * Math.PI * 2 + (armCount === 4 ? Math.PI / 4 : 0);
+    const dirX = Math.cos(angle);
+    const dirZ = Math.sin(angle);
 
-  for (const sx of [-1, 1]) {
-    // Swept armored rotor/thruster pylons
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(isBoss ? 0.85 : 0.56, 0.08, 0.16), darkMetal);
-    arm.position.set(sx * (isBoss ? 0.82 : 0.54), 0.06, 0);
-    // Shrouded turbine ring
-    const shroud = new THREE.Mesh(new THREE.TorusGeometry(isBoss ? 0.32 : 0.21, 0.042, 8, 20), hullMat);
-    shroud.rotation.x = Math.PI / 2;
-    shroud.position.set(sx * (isBoss ? 1.2 : 0.78), 0.06, 0);
-    const thrusterGlow = new THREE.Mesh(new THREE.CircleGeometry(isBoss ? 0.22 : 0.14, 12), accentMat);
-    thrusterGlow.rotation.x = Math.PI / 2;
-    thrusterGlow.position.set(sx * (isBoss ? 1.2 : 0.78), 0.02, 0);
-    // Twin underslung weapon barrels
-    const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, isBoss ? 0.68 : 0.42, 10), darkMetal);
-    gun.rotation.x = Math.PI / 2;
-    gun.position.set(sx * (isBoss ? 0.42 : 0.24), -0.22, 0.26);
-    group.add(arm, shroud, thrusterGlow, gun);
+    const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, armLength, 8), carbonMat);
+    boom.rotation.z = Math.PI / 2;
+    boom.rotation.y = -angle;
+    boom.position.set(dirX * armLength * 0.52, 0.04, dirZ * armLength * 0.52);
+    group.add(boom);
+
+    const tipX = dirX * armLength;
+    const tipZ = dirZ * armLength;
+
+    // Brushless motor bell
+    const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.075, 12), motorMat);
+    motor.position.set(tipX, 0.075, tipZ);
+    group.add(motor);
+
+    // Subtle navigation LED under each arm tip (red port / green starboard)
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), dirX < 0 ? navRed : navGreen);
+    led.position.set(tipX, 0.015, tipZ);
+    group.add(led);
+
+    // Protective carbon rotor shroud on tactical/heavy drones
+    if (isHex || type === 'striker_drone' || type === 'emp_disruptor') {
+      const guard = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.012, 6, 18), aluminumMat);
+      guard.rotation.x = Math.PI / 2;
+      guard.position.set(tipX, 0.11, tipZ);
+      group.add(guard);
+    }
+
+    // Animated Dual-Blade Propeller Assembly
+    const rotorPivot = new THREE.Group();
+    rotorPivot.position.set(tipX, 0.12, tipZ);
+    const bladeA = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.008, 0.036), rotorMat);
+    const bladeB = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.008, 0.42), rotorMat);
+    const spinner = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.028, 8), aluminumMat);
+    // Subtle high-speed rotor blur disc
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(0.21, 14),
+      new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
+    );
+    disc.rotation.x = -Math.PI / 2;
+    rotorPivot.add(bladeA, bladeB, spinner, disc);
+    group.add(rotorPivot);
+    rotors.push(rotorPivot);
   }
 
-  // Rotating gyroscopic optical ring
-  const ringMesh = new THREE.Mesh(
-    new THREE.TorusGeometry(isBoss ? 0.52 : 0.28, isBoss ? 0.035 : 0.02, 8, 24),
-    accentMat
-  );
-  ringMesh.position.z = isBoss ? 0.54 : 0.36;
-  group.add(ringMesh);
+  // 3. Carbon Landing Skids
+  for (const sx of [-1, 1]) {
+    const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 6), motorMat);
+    leg1.position.set(sx * (isHex ? 0.28 : 0.2), -0.18, 0.14);
+    leg1.rotation.z = sx * 0.22;
+    const leg2 = leg1.clone();
+    leg2.position.z = -0.14;
+    const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, isHex ? 0.64 : 0.48, 6), motorMat);
+    skid.rotation.x = Math.PI / 2;
+    skid.position.set(sx * (isHex ? 0.31 : 0.23), -0.31, 0);
+    group.add(leg1, leg2, skid);
+  }
 
-  // Precision optical sensor core weakpoint
-  const coreMesh = new THREE.Mesh(new THREE.SphereGeometry(isBoss ? 0.22 : 0.13, 14, 14), coreMat);
-  coreMesh.position.z = isBoss ? 0.56 : 0.37;
-  group.add(coreMesh);
+  // 4. Underslung 3-Axis Optical Camera Gimbal (Targetable Precision Core!) + Fictional Tactical Emitter Pod
+  const gimbalBracket = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), aluminumMat);
+  gimbalBracket.position.set(0, -0.13, 0.18);
+  const coreMesh = new THREE.Mesh(new THREE.SphereGeometry(isBoss ? 0.13 : 0.095, 14, 14), motorMat);
+  coreMesh.position.set(0, -0.18, 0.24);
+  const camLens = new THREE.Mesh(new THREE.CircleGeometry(isBoss ? 0.075 : 0.055, 14), lensMat);
+  camLens.position.set(0, -0.18, 0.338);
+  group.add(gimbalBracket, coreMesh, camLens);
+
+  if (type !== 'scout_drone' && type !== 'practice_target') {
+    for (const sx of [-1, 1]) {
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, isBoss ? 0.48 : 0.3, 8), motorMat);
+      pod.rotation.x = Math.PI / 2;
+      pod.position.set(sx * (isBoss ? 0.22 : 0.15), -0.15, 0.16);
+      group.add(pod);
+    }
+  }
 
   let shieldMesh: THREE.Mesh | undefined;
   if (isBoss || type === 'heavy_shield_drone' || type === 'emp_disruptor') {
     const shieldMat = new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
       emissive: 0x0ea5e9,
-      emissiveIntensity: 0.55,
+      emissiveIntensity: 0.4,
       transparent: true,
-      opacity: 0.18,
+      opacity: 0.12,
       wireframe: true,
     });
-    shieldMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(isBoss ? 1.38 : 0.85, 1), shieldMat);
+    shieldMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(isBoss ? 1.15 : 0.78, 1), shieldMat);
     group.add(shieldMesh);
   }
 
   group.scale.setScalar(scale);
-  return { group, coreMesh, shieldMesh, ringMesh };
+  return { group, coreMesh, shieldMesh, rotors };
 }

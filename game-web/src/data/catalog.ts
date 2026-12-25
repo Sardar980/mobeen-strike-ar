@@ -873,3 +873,90 @@ export const COLORBLIND_PALETTES = {
   deuteranopia: { hit: '#60a5fa', precision: '#facc15', damage: '#ec4899', friendly: '#38bdf8', enemy: '#f97316' },
   tritanopia: { hit: '#22d3ee', precision: '#fb7185', damage: '#ef4444', friendly: '#2dd4bf', enemy: '#f43f5e' },
 };
+
+export interface PlayableMapDef {
+  id: 'urban_outpost' | 'industrial_facility' | 'desert_outpost' | 'forest_tactical' | 'indoor_cqb' | 'night_ops';
+  name: string;
+  environment: string;
+  lighting: string;
+  description: string;
+  accentColor: string;
+}
+
+export const PLAYABLE_MAPS: PlayableMapDef[] = [
+  {
+    id: 'urban_outpost',
+    name: 'Urban Outpost',
+    environment: 'Modern Street & Interiors',
+    lighting: 'Dusk Daylight',
+    description: 'Two-story concrete command building with walkable interior, watch-house bunker, armored APC & Jersey barriers.',
+    accentColor: '#38bdf8',
+  },
+  {
+    id: 'industrial_facility',
+    name: 'Industrial Facility',
+    environment: 'Steel Foundry & Containers',
+    lighting: 'Overcast Industrial',
+    description: 'Walkable steel warehouse bay, stacked freight containers, industrial silos & catwalk cover.',
+    accentColor: '#f59e0b',
+  },
+  {
+    id: 'desert_outpost',
+    name: 'Desert Military Outpost',
+    environment: 'Arid FOB Compound',
+    lighting: 'Bright Desert Sun',
+    description: 'Sandstone compound walls, concrete FOB operations room, armored Humvee & fortified sandbag bunkers.',
+    accentColor: '#eab308',
+  },
+  {
+    id: 'forest_tactical',
+    name: 'Forest Tactical Compound',
+    environment: 'Woodland Recon Sector',
+    lighting: 'Misty Woodland',
+    description: 'Dense pine woodland cover, timber/concrete ranger outpost with walkable interior & tactical boulders.',
+    accentColor: '#22c55e',
+  },
+  {
+    id: 'indoor_cqb',
+    name: 'Indoor CQB Breach House',
+    environment: 'Close-Quarters Interior',
+    lighting: 'Fluorescent Tactical',
+    description: 'Multi-room enclosed breach facility with interconnected corridors, doorways, pillars & indoor reverb acoustics.',
+    accentColor: '#60a5fa',
+  },
+  {
+    id: 'night_ops',
+    name: 'Night Operation Base',
+    environment: 'Moonlit Airfield',
+    lighting: 'Night Floodlights',
+    description: 'Stealth night-ops compound under moonlight, tactical floodlight pools & fortified hangar cover.',
+    accentColor: '#a855f7',
+  },
+];
+
+export const JACKET_SKINS: Array<{ id: string; name: string; color: string; trim: string; rarity: RarityTier; cost: number }> = [
+  { id: 'field_olive', name: 'Field Olive Tactical Jacket', color: '#3b4736', trim: '#1e261b', rarity: 'common', cost: 0 },
+  { id: 'urban_slate', name: 'Urban Slate Softshell', color: '#334155', trim: '#0f172a', rarity: 'uncommon', cost: 280 },
+  { id: 'desert_tan', name: 'Desert Coyote Combat Jacket', color: '#8f7a5a', trim: '#524533', rarity: 'rare', cost: 420 },
+  { id: 'midnight_ops', name: 'Midnight Stealth Parka', color: '#181c24', trim: '#38bdf8', rarity: 'epic', cost: 680 },
+  { id: 'apex_platinum', name: 'Apex Platinum Recon Coat', color: '#475569', trim: '#60a5fa', rarity: 'legendary', cost: 1100 },
+];
+
+export const OUTFIT_SKINS: Array<{ id: string; name: string; pantColor: string; bootColor: string; rarity: RarityTier; cost: number }> = [
+  { id: 'ranger_bdu', name: 'Ranger BDU Uniform', pantColor: '#2c342b', bootColor: '#1f1c18', rarity: 'common', cost: 0 },
+  { id: 'swat_charcoal', name: 'SWAT Charcoal Ripstop', pantColor: '#1e242c', bootColor: '#111317', rarity: 'uncommon', cost: 260 },
+  { id: 'arid_multicam', name: 'Arid Patrol Trousers', pantColor: '#78684e', bootColor: '#4a3d2b', rarity: 'rare', cost: 390 },
+  { id: 'arctic_spec', name: 'Arctic Spec-Ops Kit', pantColor: '#94a3b8', bootColor: '#334155', rarity: 'epic', cost: 620 },
+];
+
+export const MASK_SKINS: Array<{ id: string; name: string; color: string; rarity: RarityTier; cost: number }> = [
+  { id: 'balaclava_black', name: 'Tactical Balaclava', color: '#181b20', rarity: 'common', cost: 0 },
+  { id: 'respirator_pro', name: 'Dual-Filter Respirator', color: '#2b323c', rarity: 'rare', cost: 340 },
+  { id: 'ballistic_half', name: 'Carbon Half-Face Mask', color: '#111827', rarity: 'epic', cost: 520 },
+];
+
+export const BACKPACK_SKINS: Array<{ id: string; name: string; color: string; rarity: RarityTier; cost: number }> = [
+  { id: 'assault_pack', name: 'MOLLE Assault Pack', color: '#2b3329', rarity: 'common', cost: 0 },
+  { id: 'comms_pack', name: 'Recon Comms Radio Pack', color: '#1f2937', rarity: 'rare', cost: 360 },
+  { id: 'drone_carrier', name: 'UAV Drone Deployment Pack', color: '#334155', rarity: 'epic', cost: 580 },
+];

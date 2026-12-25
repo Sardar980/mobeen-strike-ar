@@ -218,6 +218,25 @@ class MainActivity : AppCompatActivity() {
             } else {
                 deliverOAuthCallback(data.toString())
             }
+            return
+        }
+        if (data.scheme == "https" && data.host == "mobeen-strike-ar.vercel.app") {
+            val joinParam = data.getQueryParameter("join")?.trim()?.uppercase()
+            if (!joinParam.isNullOrBlank()) {
+                deliverRoomInvite(joinParam)
+                return
+            }
+            val path = data.path ?: ""
+            if (path.startsWith("/room/")) {
+                val code = data.pathSegments.getOrNull(1)?.trim()?.uppercase()
+                if (!code.isNullOrBlank()) {
+                    deliverRoomInvite(code)
+                    return
+                }
+            }
+            if (path.startsWith("/auth") || data.getQueryParameter("code") != null || data.getQueryParameter("token_hash") != null || data.fragment?.contains("access_token=") == true) {
+                deliverOAuthCallback(data.toString())
+            }
         }
     }
 
@@ -431,6 +450,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (webPageLoaded) {
+            dispatchToJs("native:appResumed", JSONObject().put("ts", System.currentTimeMillis()))
+        }
         if (resumeCameraOnForeground && hasCameraPermission()) {
             cameraController.startCamera(lastCameraQuality)
             sensorTracker.start()

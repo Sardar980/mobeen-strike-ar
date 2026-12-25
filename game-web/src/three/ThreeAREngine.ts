@@ -25,18 +25,25 @@ import type {
   WeaponId,
 } from '../types/game';
 import { applyTacticalEnvironment } from './PbrMaterials';
-import { buildTacticalArena, resolveArenaCollision, type TacticalArena } from './TacticalArenaBuilder';
+import {
+  buildTacticalArena,
+  isPointInsideZones,
+  resolveArenaCollision,
+  type TacticalArena,
+} from './TacticalArenaBuilder';
 import { buildDrone3D, buildWeapon3D } from './ThreeAssetFactory';
+import type { TeamId } from '../types/game';
 
 interface Entity3D {
   id: string;
   name: string;
   type: EnemyType;
-  team: 'alpha' | 'omega' | 'enemy';
+  team: 'alpha' | 'omega' | 'delta' | 'bravo' | 'enemy';
   mesh: THREE.Group;
   coreMesh: THREE.Mesh;
   shieldMesh?: THREE.Mesh;
   ringMesh?: THREE.Mesh;
+  rotors?: THREE.Object3D[];
   anchorPos: THREE.Vector3;
   velocity: THREE.Vector3;
   hp: number;
@@ -115,6 +122,15 @@ export interface HudSnapshot3D {
   sprinting: boolean;
   ads: boolean;
   isTacticalMap: boolean;
+  headingDeg: number;
+  indoor: boolean;
+  targetedEnemy?: {
+    name: string;
+    hpPct: number;
+    shieldPct: number;
+    screenX: number;
+    screenY: number;
+  };
 }
 
 export interface MatchSummaryPayload3D {
@@ -140,6 +156,8 @@ export class ThreeAREngine {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
+  private sunLight: THREE.DirectionalLight;
+  private hemiLight: THREE.HemisphereLight;
   private config: MatchLaunchConfig;
   private settings: GameSettings;
   private onHudUpdate: (hud: HudSnapshot3D) => void;
@@ -156,11 +174,16 @@ export class ThreeAREngine {
   private weaponMuzzleLocal = new THREE.Vector3(0.28, -0.22, -0.95);
   private muzzleLight = new THREE.PointLight(0xffb74d, 0, 5.5);
   private companionMesh = new THREE.Group();
+  private companionRotors: THREE.Object3D[] = [];
   private decoyMesh: THREE.Group | null = null;
   private tacticalArena: TacticalArena | null = null;
 
-  // FPS Movement, Stance, ADS & Audio Timing
+  // FPS Movement, Jump, Stance, ADS & Audio Timing
   private playerPos = new THREE.Vector3(0, 1.68, 9.5);
+  private jumpOffsetY = 0;
+  private jumpVelY = 0;
+  private isGrounded = true;
+  private isIndoor = false;
   private moveInput = { x: 0, y: 0 };
   private keysPressed = new Set<string>();
   private sprinting = false;
@@ -248,7 +271,7 @@ export class ThreeAREngine {
   private timeLimitSec = 180;
   private killFeed: string[] = [];
 
-  private myTeam: 'alpha' | 'omega' | 'ffa' | 'spectator' = 'alpha';
+  private myTeam: TeamId = 'alpha';
   private playerScores = new Map<string, { id: string; username: string; kills: number; deaths: number; team: string }>();
   private entities: Entity3D[] = [];
   private bolts: Bolt3D[] = [];
@@ -295,21 +318,22 @@ export class ThreeAREngine {
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 140);
     this.scene.add(this.camera);
 
-    this.scene.add(new THREE.HemisphereLight(0xc8dcf5, 0x262d36, 0.92));
-    const sun = new THREE.DirectionalLight(0xfff1dc, 2.2);
-    sun.position.set(14, 22, 12);
+    this.hemiLight = new THREE.HemisphereLight(0xc8dcf5, 0x262d36, 0.92);
+    this.scene.add(this.hemiLight);
+    this.sunLight = new THREE.DirectionalLight(0xfff1dc, 2.2);
+    this.sunLight.position.set(14, 22, 12);
     if (enableShadows) {
-      sun.castShadow = true;
+      this.sunLight.castShadow = true;
       const sSize = this.settings.graphics === 'ultra' ? 1024 : 512;
-      sun.shadow.mapSize.set(sSize, sSize);
-      sun.shadow.camera.near = 2;
-      sun.shadow.camera.far = 65;
-      sun.shadow.camera.left = -24;
-      sun.shadow.camera.right = 24;
-      sun.shadow.camera.top = 24;
-      sun.shadow.camera.bottom = -24;
+      this.sunLight.shadow.mapSize.set(sSize, sSize);
+      this.sunLight.shadow.camera.near = 2;
+      this.sunLight.shadow.camera.far = 65;
+      this.sunLight.shadow.camera.left = -24;
+      this.sunLight.shadow.camera.right = 24;
+      this.sunLight.shadow.camera.top = 24;
+      this.sunLight.shadow.camera.bottom = -24;
     }
-    this.scene.add(sun);
+    this.scene.add(this.sunLight);
     const rim = new THREE.DirectionalLight(0x6bb7e8, 0.85);
     rim.position.set(-12, 8, -14);
     this.scene.add(rim);
@@ -392,25 +416,30 @@ export class ThreeAREngine {
   private buildCompanionDrone(): void {
     const prof = backend.getProfile();
     const comp = COMPANIONS.find((c) => c.id === (prof?.active_companion || 'scout_orb')) || COMPANIONS[0];
-    const { group } = buildDrone3D('scout_drone', comp.color, false);
-    group.scale.setScalar(0.24);
+    const { group, rotors } = buildDrone3D('scout_drone', comp.color, false);
+    group.scale.setScalar(0.32);
     this.companionMesh = group;
+    this.companionRotors = rotors;
     this.scene.add(this.companionMesh);
   }
 
   private buildNonArFallbackRoom(): void {
     if (this.tacticalArena) return;
-    this.tacticalArena = buildTacticalArena(this.settings.graphics);
+    const mapId = this.config.mapId || this.config.room?.map_id || this.config.customRules?.mapId || 'urban_outpost';
+    this.tacticalArena = buildTacticalArena(this.settings.graphics, mapId);
     this.scene.add(this.tacticalArena.group);
-    this.scene.fog = new THREE.FogExp2(0x182538, 0.017);
-    this.renderer.setClearColor(0x182538, 1);
-    this.playerPos.set(0, 1.68, 9.5);
+    this.scene.fog = new THREE.FogExp2(this.tacticalArena.fogColor, this.tacticalArena.fogDensity);
+    this.renderer.setClearColor(this.tacticalArena.skyColor, 1);
+    this.sunLight.color.setHex(this.tacticalArena.sunColor);
+    this.sunLight.intensity = this.tacticalArena.sunIntensity;
+    this.hemiLight.intensity = this.tacticalArena.ambientIntensity;
+    this.playerPos.set(0, 1.68, mapId === 'indoor_cqb' ? 11.5 : 9.5);
     this.camera.position.copy(this.playerPos);
   }
 
   private isFriendly(e: Entity3D): boolean {
     if (this.config.mode === 'ffa') return false;
-    if (this.myTeam === 'alpha' || this.myTeam === 'omega') {
+    if (this.myTeam === 'alpha' || this.myTeam === 'omega' || this.myTeam === 'delta' || this.myTeam === 'bravo') {
       return e.team === this.myTeam;
     }
     return false;
@@ -424,6 +453,7 @@ export class ThreeAREngine {
     this.scene.fog = null;
     this.renderer.setClearColor(0x000000, 0);
     this.camera.position.set(0, 0, 0);
+    soundEngine.setIndoorAcoustics(false);
   }
 
   async retryCamera(): Promise<boolean> {
@@ -454,7 +484,7 @@ export class ThreeAREngine {
     this.lastFrameMs = nowPerf;
     this.nextDynamicEventAt = nowPerf + 24000;
 
-    // Resolve actual player team in room (FFA = 'ffa', Team modes = 'alpha' or 'omega')
+    // Resolve actual player team in room (FFA = 'ffa', Team modes = alpha/omega/delta/bravo)
     const prof = backend.getProfile();
     if (this.config.room && prof) {
       const me = this.config.room.participants.find((p) => p.user_id === prof.id);
@@ -556,7 +586,7 @@ export class ThreeAREngine {
     this.adsActive = false;
     this.activeSlot = slot;
     this.rebuildFirstPersonWeapon();
-    soundEngine.playUiClick();
+    soundEngine.playWeaponSwitch();
     nativeBridge.triggerHaptic('ui', this.settings.hapticsEnabled);
     this.pushHud(performance.now());
   }
@@ -575,6 +605,7 @@ export class ThreeAREngine {
     this.unsubCover?.();
     this.unsubNet?.();
     soundEngine.stopAmbientPulse();
+    soundEngine.setIndoorAcoustics(false);
     nativeBridge.stopCamera();
     // Restore menu orientation preference cleanly when leaving combat
     nativeBridge.setOrientationMode(this.settings.orientationMode || 'auto_rotate');
@@ -625,18 +656,19 @@ export class ThreeAREngine {
     this.keysPressed.add(code);
     if (code === 'ShiftLeft' || code === 'ShiftRight') this.sprinting = true;
     if (code === 'KeyC') this.toggleCrouch();
+    if (code === 'Space') this.triggerJump();
     if (code === 'KeyR') this.triggerReload();
     if (code === 'Digit1') this.selectWeaponSlot('primary');
     if (code === 'Digit2') this.selectWeaponSlot('secondary');
     if (code === 'Digit3') this.selectWeaponSlot('special');
-    if (code === 'Space') this.setFiringHeld(true);
+    if (code === 'KeyF') this.setFiringHeld(true);
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
     const code = e.code;
     this.keysPressed.delete(code);
     if (code === 'ShiftLeft' || code === 'ShiftRight') this.sprinting = false;
-    if (code === 'Space') this.setFiringHeld(false);
+    if (code === 'KeyF') this.setFiringHeld(false);
   };
 
   private onDown = (e: PointerEvent): void => {
@@ -674,6 +706,14 @@ export class ThreeAREngine {
   setMoveInput(x: number, y: number): void {
     this.moveInput.x = Math.max(-1, Math.min(1, x));
     this.moveInput.y = Math.max(-1, Math.min(1, y));
+  }
+
+  triggerJump(): void {
+    if (this.paused || !this.isGrounded || !this.tacticalArena) return;
+    this.crouching = false;
+    this.isGrounded = false;
+    this.jumpVelY = 6.2;
+    soundEngine.playJump();
   }
 
   toggleSprint(): boolean {
@@ -862,7 +902,11 @@ export class ThreeAREngine {
     if (ops.length > 0) {
       for (const op of ops) {
         const entityTeam: Entity3D['team'] =
-          this.config.mode === 'ffa' ? 'enemy' : op.team === 'alpha' ? 'alpha' : 'omega';
+          this.config.mode === 'ffa'
+            ? 'enemy'
+            : op.team === 'alpha' || op.team === 'omega' || op.team === 'delta' || op.team === 'bravo'
+            ? op.team
+            : 'omega';
         this.spawnEnemy('virtual_opponent', {
           id: op.user_id,
           name: op.is_bot && !op.username.includes('[BOT]') ? `[BOT] ${op.username}` : op.username,
@@ -927,6 +971,7 @@ export class ThreeAREngine {
       coreMesh: built.coreMesh,
       shieldMesh: built.shieldMesh,
       ringMesh: built.ringMesh,
+      rotors: built.rotors,
       anchorPos: pos.clone(),
       velocity: new THREE.Vector3(bossKey === 'cyber_valkyrie' ? 2.4 : 1.3, 0.45, 0),
       hp: def.maxHp,
@@ -946,17 +991,25 @@ export class ThreeAREngine {
 
   private spawnEnemy(
     type: EnemyType,
-    override?: { id?: string; name?: string; team?: 'alpha' | 'omega' | 'enemy'; isRemote?: boolean }
+    override?: { id?: string; name?: string; team?: 'alpha' | 'omega' | 'delta' | 'bravo' | 'enemy'; isRemote?: boolean }
   ): void {
     const palette = COLORBLIND_PALETTES[this.settings.colorblindMode];
+    const teamColor =
+      override?.team === 'alpha'
+        ? palette.friendly
+        : override?.team === 'delta'
+        ? '#f59e0b'
+        : override?.team === 'bravo'
+        ? '#a855f7'
+        : palette.enemy;
     const specs: Record<EnemyType, { name: string; hp: number; shield: number; speed: number; color: string; radius: number }> = {
       practice_target: { name: 'Holo Target 3D', hp: 55, shield: 0, speed: 1.0, color: '#00f0ff', radius: 1.05 },
-      scout_drone: { name: 'Scout Drone', hp: 70, shield: 20, speed: 1.7, color: '#38bdf8', radius: 1.0 },
-      striker_drone: { name: 'Striker Drone', hp: 100, shield: 40, speed: 2.0, color: palette.enemy, radius: 1.1 },
-      heavy_shield_drone: { name: 'Heavy Shield Drone', hp: 165, shield: 120, speed: 0.95, color: '#f97316', radius: 1.35 },
-      emp_disruptor: { name: 'EMP Disruptor', hp: 115, shield: 65, speed: 1.85, color: '#a855f7', radius: 1.1 },
-      stealth_assassin: { name: 'Stealth Assassin', hp: 95, shield: 30, speed: 2.5, color: '#ec4899', radius: 1.0 },
-      virtual_opponent: { name: `Unit-${Math.floor(10 + Math.random() * 89)}`, hp: 115, shield: 55, speed: 1.65, color: override?.team === 'alpha' ? palette.friendly : palette.enemy, radius: 1.15 },
+      scout_drone: { name: 'Recon Quadcopter', hp: 70, shield: 20, speed: 1.7, color: '#38bdf8', radius: 1.0 },
+      striker_drone: { name: 'Tactical Surveillance UAV', hp: 100, shield: 40, speed: 2.0, color: palette.enemy, radius: 1.1 },
+      heavy_shield_drone: { name: 'Heavy Industrial Hexacopter', hp: 165, shield: 120, speed: 0.95, color: '#f97316', radius: 1.35 },
+      emp_disruptor: { name: 'EMP Jammer Drone', hp: 115, shield: 65, speed: 1.85, color: '#a855f7', radius: 1.1 },
+      stealth_assassin: { name: 'Stealth Recon UAV', hp: 95, shield: 30, speed: 2.5, color: '#ec4899', radius: 1.0 },
+      virtual_opponent: { name: `Operator-${Math.floor(10 + Math.random() * 89)}`, hp: 115, shield: 55, speed: 1.65, color: teamColor, radius: 1.15 },
       boss_omega: { name: 'Omega Sentinel', hp: 950, shield: 380, speed: 1.4, color: '#ff2e63', radius: 2.1 },
       boss_leviathan: { name: 'Plasma Leviathan', hp: 1300, shield: 520, speed: 1.1, color: '#f97316', radius: 2.2 },
       boss_valkyrie: { name: 'Cyber Valkyrie', hp: 1100, shield: 450, speed: 2.2, color: '#a855f7', radius: 2.0 },
@@ -966,16 +1019,14 @@ export class ThreeAREngine {
     const built = buildDrone3D(type, s.color, false);
     let pos: THREE.Vector3;
     if (this.tacticalArena) {
-      const openSpots: Array<[number, number]> = [
-        [-2.2, -3.0],
-        [1.2, -6.5],
-        [-3.2, -1.2],
-        [2.2, -10.5],
-        [-8.8, -11.5], // inside command building
-        [10.8, -11.5], // inside watch-house
-        [0.4, -1.5],
-        [-5.2, 0.8],
-      ];
+      const openSpots = this.tacticalArena.spawnPoints.length > 0
+        ? this.tacticalArena.spawnPoints
+        : ([
+            [-2.2, -3.0],
+            [1.2, -6.5],
+            [-3.2, -1.2],
+            [2.2, -10.5],
+          ] as Array<[number, number]>);
       const pick = openSpots[Math.floor(Math.random() * openSpots.length)];
       const jitterX = (Math.random() - 0.5) * 1.4;
       const jitterZ = (Math.random() - 0.5) * 1.4;
@@ -998,6 +1049,7 @@ export class ThreeAREngine {
       coreMesh: built.coreMesh,
       shieldMesh: built.shieldMesh,
       ringMesh: built.ringMesh,
+      rotors: built.rotors,
       anchorPos: pos.clone(),
       velocity: new THREE.Vector3(
         (Math.random() > 0.5 ? 1 : -1) * s.speed,
@@ -1221,6 +1273,9 @@ export class ThreeAREngine {
     }
 
     this.spawnExplosion3D(e.mesh.position, new THREE.Color(e.color).getHex(), this.settings.graphics === 'low' ? 12 : 24);
+    if (e.type !== 'virtual_opponent') {
+      soundEngine.playExplosion(this.computeSpatialPan(e.mesh.position));
+    }
     this.killFeed = [`⚡ Neutralized ${e.name}`, ...this.killFeed].slice(0, 4);
 
     if (this.config.room && prof && byLocalPlayer) {
@@ -1402,11 +1457,12 @@ export class ThreeAREngine {
     // 1. Synchronized remote player 3D movement, position, health & score
     if (ev.type === 'state') {
       let ent = this.entities.find((x) => x.id === ev.senderId);
+      const rawTeam = String(ev.payload.team || '');
       const remoteTeam: Entity3D['team'] =
         this.config.mode === 'ffa'
           ? 'enemy'
-          : ev.payload.team === 'alpha'
-          ? 'alpha'
+          : rawTeam === 'alpha' || rawTeam === 'omega' || rawTeam === 'delta' || rawTeam === 'bravo'
+          ? rawTeam
           : 'omega';
       if (!ent && this.config.room) {
         this.spawnEnemy('virtual_opponent', {
@@ -1601,16 +1657,38 @@ export class ThreeAREngine {
         this.playerPos.x = resolved.x;
         this.playerPos.z = resolved.z;
 
-        this.bobPhase += dt * (activeSprint ? 13 : this.crouching ? 6.5 : 9.2);
-        if (now >= this.nextFootstepMs) {
-          this.nextFootstepMs = now + (activeSprint ? 330 : this.crouching ? 620 : 480);
-          soundEngine.playFootstep(activeSprint);
+        if (this.isGrounded) {
+          this.bobPhase += dt * (activeSprint ? 13 : this.crouching ? 6.5 : 9.2);
+          if (now >= this.nextFootstepMs) {
+            this.nextFootstepMs = now + (activeSprint ? 330 : this.crouching ? 620 : 480);
+            soundEngine.playFootstep(activeSprint);
+          }
         }
       }
+
+      // Jump gravity & grounded landing SFX
+      if (!this.isGrounded) {
+        this.jumpVelY -= 18 * dt;
+        this.jumpOffsetY += this.jumpVelY * dt;
+        if (this.jumpOffsetY <= 0) {
+          this.jumpOffsetY = 0;
+          this.jumpVelY = 0;
+          this.isGrounded = true;
+          soundEngine.playLanding();
+        }
+      }
+
+      // Dynamic indoor vs. outdoor acoustics
+      const indoorNow = isPointInsideZones(this.playerPos.x, this.playerPos.z, this.tacticalArena.indoorZones);
+      if (indoorNow !== this.isIndoor) {
+        this.isIndoor = indoorNow;
+        soundEngine.setIndoorAcoustics(indoorNow);
+      }
+
       const targetEyeY = this.crouching ? 1.08 : 1.68;
       this.playerPos.y += (targetEyeY - this.playerPos.y) * Math.min(1, dt * 10);
-      const headBob = isMoving ? Math.sin(this.bobPhase) * (activeSprint ? 0.055 : 0.028) : 0;
-      this.camera.position.set(this.playerPos.x, this.playerPos.y + headBob, this.playerPos.z);
+      const headBob = isMoving && this.isGrounded ? Math.sin(this.bobPhase) * (activeSprint ? 0.055 : 0.028) : 0;
+      this.camera.position.set(this.playerPos.x, this.playerPos.y + this.jumpOffsetY + headBob, this.playerPos.z);
 
       // Drift atmospheric dust/weather particles smoothly
       this.tacticalArena.weatherParticles.rotation.y += dt * 0.015;
@@ -1719,6 +1797,9 @@ export class ThreeAREngine {
       this.camera.position.z - 4.2
     );
     this.companionMesh.rotation.y = now * 0.002;
+    this.companionRotors.forEach((r, idx) => {
+      r.rotation.y += dt * 36 * (idx % 2 === 0 ? 1 : -1);
+    });
 
     if (!this.config.spectator && now >= this.companionNextShot && this.entities.length > 0) {
       const target = this.entities.find((e) => !this.isFriendly(e));
@@ -1729,9 +1810,24 @@ export class ThreeAREngine {
       }
     }
 
+    const botDiff = this.config.botDifficulty || this.config.room?.bot_difficulty || 'normal';
+    const diffMult = botDiff === 'easy' ? 1.45 : botDiff === 'hard' ? 0.72 : 1.0;
+
     for (const e of this.entities) {
       if (e.ringMesh) e.ringMesh.rotation.z += dt * 2.2;
       if (e.shieldMesh) e.shieldMesh.rotation.y += dt * 1.1;
+      if (e.rotors && e.rotors.length > 0) {
+        const spinRate = e.isBoss ? 26 : 34;
+        e.rotors.forEach((r, idx) => {
+          r.rotation.y += dt * spinRate * (idx % 2 === 0 ? 1 : -1);
+        });
+        if (Math.random() < dt * 0.55) {
+          const distToCam = e.mesh.position.distanceTo(this.camera.position);
+          if (distToCam < 16) {
+            soundEngine.playDroneRotor(this.computeSpatialPan(e.mesh.position), Boolean(e.isBoss || e.type === 'heavy_shield_drone'));
+          }
+        }
+      }
 
       if (e.hp < e.maxHp * 0.45 && e.type !== 'virtual_opponent') {
         e.mesh.rotation.z = Math.sin(now * 0.025) * 0.14;
@@ -1769,7 +1865,7 @@ export class ThreeAREngine {
       }
 
       if (e.type !== 'practice_target' && !e.isRemotePlayer && !this.isFriendly(e) && now >= e.nextShotAt) {
-        e.nextShotAt = now + (e.isBoss ? 1450 : 2100) + Math.random() * 1400;
+        e.nextShotAt = now + ((e.isBoss ? 1450 : 2100) + Math.random() * 1400) * diffMult;
         const origin = e.mesh.position.clone();
         if (e.type === 'virtual_opponent') origin.y += 1.3;
         const dir = this.camera.position.clone().sub(origin).normalize();
@@ -1897,7 +1993,7 @@ export class ThreeAREngine {
 
     const coverStatus =
       this.arMode === 'practice_fallback'
-        ? 'Urban Outpost (Non-AR)'
+        ? `${(this.tacticalArena?.mapId || 'urban_outpost').replace(/_/g, ' ').toUpperCase()} (Non-AR)`
         : this.coverFrame && this.coverFrame.centerCoverType !== 'clear'
         ? `Est. Cover: ${this.coverFrame.centerCoverType.replace(/_/g, ' ')}`
         : 'Live Rear Camera';
@@ -1916,6 +2012,47 @@ export class ThreeAREngine {
         isBoss: e.isBoss,
       };
     });
+
+    // Compass heading (0-359 deg)
+    const headingDeg = ((Math.round((-this.camera.rotation.y * 180) / Math.PI) % 360) + 360) % 360;
+
+    // Project target-locked enemy nameplate + mini HP bar ABOVE the targeted hostile (NEVER in center reticle!)
+    let targetedEnemy: HudSnapshot3D['targetedEnemy'] = undefined;
+    const camDir = new THREE.Vector3();
+    this.camera.getWorldDirection(camDir);
+    let bestAngle = 0.24; // ~14 deg cone
+    let locked: Entity3D | null = null;
+    for (const e of this.entities) {
+      if (this.isFriendly(e) || e.isBoss) continue;
+      const toE = e.mesh.position.clone();
+      if (e.type === 'virtual_opponent') toE.y += 1.1;
+      toE.sub(this.camera.position);
+      const dist = toE.length();
+      if (dist < 0.8 || dist > 45) continue;
+      const ang = camDir.angleTo(toE.normalize());
+      if (ang < bestAngle) {
+        bestAngle = ang;
+        locked = e;
+      }
+    }
+    if (locked) {
+      const topWorld = locked.mesh.position.clone();
+      topWorld.y += locked.type === 'virtual_opponent' ? 2.2 : 1.15;
+      const proj = topWorld.project(this.camera);
+      if (proj.z < 1) {
+        const sx = Math.max(14, Math.min(86, (proj.x * 0.5 + 0.5) * 100));
+        let sy = Math.max(14, Math.min(72, (-proj.y * 0.5 + 0.5) * 100));
+        // Keep center aiming area completely unobstructed
+        if (Math.abs(sx - 50) < 16 && sy > 36 && sy < 62) sy = 34;
+        targetedEnemy = {
+          name: locked.name,
+          hpPct: Math.max(0, Math.round((locked.hp / Math.max(1, locked.maxHp)) * 100)),
+          shieldPct: locked.maxShield > 0 ? Math.max(0, Math.round((locked.shield / locked.maxShield) * 100)) : 0,
+          screenX: Math.round(sx * 10) / 10,
+          screenY: Math.round(sy * 10) / 10,
+        };
+      }
+    }
 
     this.onHudUpdate({
       hp: Math.round(this.hp),
@@ -1969,6 +2106,9 @@ export class ThreeAREngine {
       sprinting: this.sprinting,
       ads: this.adsActive,
       isTacticalMap: Boolean(this.tacticalArena),
+      headingDeg,
+      indoor: this.isIndoor,
+      targetedEnemy,
     });
   }
 

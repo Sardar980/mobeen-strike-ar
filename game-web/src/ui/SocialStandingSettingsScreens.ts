@@ -518,7 +518,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
                   <div class="field"><label>Texture Quality</label><select class="select" id="g-tex"><option value="low" ${s.textureQuality === 'low' ? 'selected' : ''}>Low</option><option value="medium" ${s.textureQuality === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${s.textureQuality === 'high' ? 'selected' : ''}>High</option></select></div>
                   <div class="field"><label>Shadow Quality</label><select class="select" id="g-shd"><option value="off" ${s.shadowQuality === 'off' ? 'selected' : ''}>Off</option><option value="low" ${s.shadowQuality === 'low' ? 'selected' : ''}>Low</option><option value="high" ${s.shadowQuality === 'high' ? 'selected' : ''}>High</option></select></div>
                   <div class="field"><label>Effects Quality</label><select class="select" id="g-fx"><option value="low" ${s.effectsQuality === 'low' ? 'selected' : ''}>Low</option><option value="medium" ${s.effectsQuality === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${s.effectsQuality === 'high' ? 'selected' : ''}>High</option></select></div>
-                  <div class="field"><label>Camera Quality</label><select class="select" id="g-cam"><option value="low" ${s.cameraQuality === 'low' ? 'selected' : ''}>Low (480p)</option><option value="medium" ${s.cameraQuality === 'medium' ? 'selected' : ''}>Medium (540p)</option><option value="high" ${s.cameraQuality === 'high' ? 'selected' : ''}>High (720p)</option></select></div>
+                  <div class="field"><label>Camera Quality</label><select class="select" id="g-cam"><option value="low" ${s.cameraQuality === 'low' ? 'selected' : ''}>Low (540p Sharp)</option><option value="medium" ${s.cameraQuality === 'medium' ? 'selected' : ''}>Medium (720p HD)</option><option value="high" ${s.cameraQuality === 'high' ? 'selected' : ''}>High (1080p Full HD)</option></select></div>
                   <div class="field"><label>Orientation Mode</label><select class="select" id="g-orient"><option value="auto_rotate" ${s.orientationMode === 'auto_rotate' ? 'selected' : ''}>Auto Rotate</option><option value="landscape_lock" ${s.orientationMode === 'landscape_lock' ? 'selected' : ''}>Landscape Lock</option><option value="portrait_menu" ${s.orientationMode === 'portrait_menu' ? 'selected' : ''}>Portrait Menu</option></select></div>
                   <div class="field"><label>HUD Layout</label><select class="select" id="g-hudl"><option value="standard" ${s.hudLayout === 'standard' ? 'selected' : ''}>Standard</option><option value="compact" ${s.hudLayout === 'compact' ? 'selected' : ''}>Compact</option><option value="claw" ${s.hudLayout === 'claw' ? 'selected' : ''}>4-Finger Claw</option></select></div>
                   <div class="field"><label>Crosshair</label><select class="select" id="g-xh"><option value="tactical_cross" ${s.crosshairStyle === 'tactical_cross' ? 'selected' : ''}>Tactical Cross</option><option value="cyber_dot" ${s.crosshairStyle === 'cyber_dot' ? 'selected' : ''}>Cyber Dot</option><option value="ring_pulse" ${s.crosshairStyle === 'ring_pulse' ? 'selected' : ''}>Ring Pulse</option><option value="chevron" ${s.crosshairStyle === 'chevron' ? 'selected' : ''}>Chevron</option></select></div>
@@ -531,7 +531,16 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
                 <div class="field"><label>Aim Sensitivity (${s.aimSensitivity.toFixed(1)}x)</label><input type="range" id="g-asens" min="0.4" max="2.5" step="0.1" value="${s.aimSensitivity}" style="width:100%;" /></div>
                 <div class="field"><label>ADS Sensitivity (${s.adsSensitivity.toFixed(1)}x)</label><input type="range" id="g-adssens" min="0.3" max="2.0" step="0.1" value="${s.adsSensitivity}" style="width:100%;" /></div>
                 <div class="field"><label>HUD Opacity (${Math.round(s.hudOpacity * 100)}%)</label><input type="range" id="g-hud" min="0.4" max="1" step="0.05" value="${s.hudOpacity}" style="width:100%;" /></div>
-                <div class="field"><label>Master Volume (${Math.round(s.masterVolume * 100)}%)</label><input type="range" id="g-vol" min="0" max="1" step="0.05" value="${s.masterVolume}" style="width:100%;" /></div>
+                <div class="card" style="background:rgba(6,11,24,0.75);margin:8px 0;">
+                  <div class="row-between" style="margin-bottom:6px;">
+                    <b style="font-size:12px;color:#00f0ff;">🔊 Audio Mixer (Spatial SFX • Independent Music)</b>
+                    <button type="button" id="btn-mute-all" class="btn btn-sm ${s.masterVolume === 0 ? 'btn-danger' : 'btn-ghost'}" style="min-height:28px;">${s.masterVolume === 0 ? '🔇 Unmute All' : '🔊 Mute All'}</button>
+                  </div>
+                  <div class="field"><label>Master Volume (${Math.round(s.masterVolume * 100)}%)</label><input type="range" id="g-vol" min="0" max="1" step="0.05" value="${s.masterVolume}" style="width:100%;" /></div>
+                  <div class="field"><label>Weapon &amp; Combat Effects (${Math.round(s.sfxVolume * 100)}%)</label><input type="range" id="g-sfx" min="0" max="1" step="0.05" value="${s.sfxVolume}" style="width:100%;" /></div>
+                  <div class="field"><label>Music &amp; Ambience (${Math.round(s.musicVolume * 100)}%)</label><input type="range" id="g-mus" min="0" max="1" step="0.05" value="${s.musicVolume}" style="width:100%;" /></div>
+                  <div class="field" style="margin-bottom:0;"><label>Voice Volume (${Math.round((s.voiceVolume ?? 0.85) * 100)}%)</label><input type="range" id="g-vvol" min="0" max="1" step="0.05" value="${s.voiceVolume ?? 0.85}" style="width:100%;" /></div>
+                </div>
                 <div class="row wrap" style="font-size:12px;">
                   <label class="row"><input type="checkbox" id="g-gyro" ${s.gyroEnabled ? 'checked' : ''} /> Gyroscope Aim</label>
                   <label class="row"><input type="checkbox" id="g-dynres" ${s.dynamicResolution ? 'checked' : ''} /> Dynamic Res</label>
@@ -630,7 +639,15 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
     });
 
     // Game listeners
-    root.querySelectorAll('#g-gfx,#g-fps,#g-tex,#g-shd,#g-fx,#g-cam,#g-orient,#g-hudl,#g-xh,#g-cb,#g-vc,#g-lang,#g-res,#g-csens,#g-asens,#g-adssens,#g-hud,#g-vol,#g-gyro,#g-dynres,#g-vib,#g-rot,#g-lh,#g-batt').forEach((el) =>
+    root.querySelector('#btn-mute-all')?.addEventListener('click', () => {
+      const cur = backend.getSettings();
+      const nextVol = cur.masterVolume === 0 ? 0.85 : 0;
+      const next = backend.updateSettings({ masterVolume: nextVol });
+      soundEngine.configure(next.masterVolume, next.sfxVolume, next.musicVolume, next.voiceVolume);
+      showToast(nextVol === 0 ? 'All Audio Muted' : 'Audio Unmuted');
+      draw();
+    });
+    root.querySelectorAll('#g-gfx,#g-fps,#g-tex,#g-shd,#g-fx,#g-cam,#g-orient,#g-hudl,#g-xh,#g-cb,#g-vc,#g-lang,#g-res,#g-csens,#g-asens,#g-adssens,#g-hud,#g-vol,#g-sfx,#g-mus,#g-vvol,#g-gyro,#g-dynres,#g-vib,#g-rot,#g-lh,#g-batt').forEach((el) =>
       el.addEventListener('change', () => {
         const next = backend.updateSettings({
           graphics: (root.querySelector('#g-gfx') as HTMLSelectElement).value as GraphicsPreset,
@@ -651,6 +668,9 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           adsSensitivity: Number((root.querySelector('#g-adssens') as HTMLInputElement).value),
           hudOpacity: Number((root.querySelector('#g-hud') as HTMLInputElement).value),
           masterVolume: Number((root.querySelector('#g-vol') as HTMLInputElement).value),
+          sfxVolume: Number((root.querySelector('#g-sfx') as HTMLInputElement).value),
+          musicVolume: Number((root.querySelector('#g-mus') as HTMLInputElement).value),
+          voiceVolume: Number((root.querySelector('#g-vvol') as HTMLInputElement).value),
           gyroEnabled: (root.querySelector('#g-gyro') as HTMLInputElement).checked,
           dynamicResolution: (root.querySelector('#g-dynres') as HTMLInputElement).checked,
           hapticsEnabled: (root.querySelector('#g-vib') as HTMLInputElement).checked,
@@ -658,7 +678,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           leftHanded: (root.querySelector('#g-lh') as HTMLInputElement).checked,
           batterySaver: (root.querySelector('#g-batt') as HTMLInputElement).checked,
         });
-        soundEngine.configure(next.masterVolume, next.sfxVolume, next.musicVolume);
+        soundEngine.configure(next.masterVolume, next.sfxVolume, next.musicVolume, next.voiceVolume);
         nativeBridge.setCameraQuality(next.cameraQuality);
         nativeBridge.setOrientationMode(next.orientationMode);
         showToast('Game settings saved!');

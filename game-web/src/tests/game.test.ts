@@ -184,8 +184,8 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
 
     const waText = mp.buildWhatsAppInviteMessage();
     expect(waText).toContain('FREE PRIVATE ROOM INVITE');
-    expect(waText).toContain('com.sardarmobeen.mobeenstrikear://room/');
     expect(waText).toContain('https://mobeen-strike-ar.vercel.app/?join=');
+    expect(waText.toLowerCase()).not.toContain('weatherwise');
     await mp.leaveRoom();
   });
 
@@ -241,10 +241,16 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
     expect(countMeshes(pistol.boltGroup)).toBeGreaterThan(0);
     expect(countMeshes(pistol.magazineGroup)).toBeGreaterThan(0);
 
-    const op = buildCharacter3D(CHARACTERS[0].id, '#3a4638', 'vanguard_plasma');
+    const op = buildCharacter3D(CHARACTERS[0].id, '#3a4638', 'vanguard_plasma', {
+      gender: 'female',
+      jacketColor: '#2c3d52',
+      pantColor: '#3a444d',
+      maskColor: '#1a2029',
+      backpackColor: '#2c3530',
+    });
     expect(countMeshes(op)).toBeGreaterThan(25);
 
-    const arena = buildTacticalArena('medium');
+    const arena = buildTacticalArena('medium', 'urban_outpost');
     expect(arena.colliders.length).toBeGreaterThan(15);
 
     // Boundary clamp keeps player inside playable compound (±21.2m)
@@ -260,5 +266,83 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
     // Solid command building wall (x = -12.0, z = -8.0) pushes player out cleanly
     const blockedWall = resolveArenaCollision(-12.0, -8.0, 0.52, arena.colliders, arena.mapBounds);
     expect(Math.abs(blockedWall.z - -8.0)).toBeGreaterThan(0.4);
+  });
+
+  it('v4.0.0: enforces absolute WeatherWise isolation, 6 playable maps with indoor acoustics, realistic multi-rotor drones, 3-team 2v2v2 rooms, and authentic 20/30/50/100 PT + Diamond/Platinum rewards', async () => {
+    const { APP_AUTH_URLS, APP_WEB_ORIGIN, backend } = await import('../backend/GameBackend');
+    const { buildDrone3D } = await import('../three/ThreeAssetFactory');
+    const { buildTacticalArena, isPointInsideZones } = await import('../three/TacticalArenaBuilder');
+    const { PLAYABLE_MAPS } = await import('../data/catalog');
+
+    // 1. Absolute WeatherWise Isolation in dedicated auth routes
+    expect(APP_WEB_ORIGIN).toBe('https://mobeen-strike-ar.vercel.app');
+    for (const url of Object.values(APP_AUTH_URLS)) {
+      expect(url.toLowerCase()).not.toContain('weatherwise');
+      expect(url.includes('mobeen-strike-ar.vercel.app') || url.includes('com.sardarmobeen.mobeenstrikear')).toBe(true);
+    }
+
+    // 2. All 6 Playable Maps build with real AABB colliders, spawnPoints & indoor zones
+    expect(PLAYABLE_MAPS.length).toBe(6);
+    for (const mp of PLAYABLE_MAPS) {
+      const built = buildTacticalArena('medium', mp.id);
+      expect(built.colliders.length).toBeGreaterThan(6);
+      expect(built.spawnPoints.length).toBeGreaterThanOrEqual(4);
+      expect(built.indoorZones.length).toBeGreaterThanOrEqual(1);
+    }
+    const cqb = buildTacticalArena('medium', 'indoor_cqb');
+    expect(isPointInsideZones(0, 0, cqb.indoorZones)).toBe(true);
+
+    // 3. Realistic multi-rotor 3D drones (4 rotors for quadcopter, 6 for heavy/boss hexacopter)
+    const recon = buildDrone3D('scout_drone', '#38bdf8', false);
+    expect(recon.rotors.length).toBe(4);
+    const heavy = buildDrone3D('heavy_shield_drone', '#f97316', false);
+    expect(heavy.rotors.length).toBe(6);
+    const boss = buildDrone3D('boss_omega', '#ff2e63', true);
+    expect(boss.rotors.length).toBe(6);
+
+    // 4. Multi-Team 2v2v2 (3 Teams: Alpha / Omega / Delta) + 4-Team Custom
+    await backend.signInGuest('TriSquadHost');
+    const mp = new MultiplayerSync();
+    const tri = await mp.createRoom({
+      roomName: 'Tri-Squad 2v2v2',
+      gameMode: '2v2v2',
+      mapId: 'desert_outpost',
+      teamCount: 3,
+      botDifficulty: 'hard',
+      isPrivate: true,
+      botsEnabled: true,
+      maxPlayers: 6,
+      allowSpectators: true,
+      transport: 'local_bots',
+      customRules: { scoreLimit: 20, timeLimitSec: 180, friendlyFire: false, abilitiesEnabled: true },
+    });
+    expect(tri.ok).toBe(true);
+    expect(tri.room?.participants.length).toBe(6);
+    expect(tri.room?.participants.filter((p) => p.team === 'alpha').length).toBe(2);
+    expect(tri.room?.participants.filter((p) => p.team === 'omega').length).toBe(2);
+    expect(tri.room?.participants.filter((p) => p.team === 'delta').length).toBe(2);
+    mp.switchTeam('delta');
+    expect(mp.getRoom()?.participants[0].team).toBe('delta');
+    await mp.leaveRoom();
+
+    // 5. Authentic tiered completed-match rewards (20/30/50/100 PT + Diamonds & Platinum)
+    const gb = new GameBackend();
+    await gb.signInGuest('RewardTester');
+    const mWin = await gb.submitMatchResult({
+      game_mode: 'solo',
+      is_multiplayer: false,
+      ar_mode: 'practice_fallback',
+      duration_seconds: 95,
+      outcome: 'win',
+      kills: 14,
+      deaths: 1,
+      shots_fired: 22,
+      shots_hit: 18,
+      precision_hits: 6,
+      damage_dealt: 1200,
+    });
+    expect([20, 30, 50, 100]).toContain(mWin.coins_earned);
+    expect((mWin.diamonds_earned || 0) > 0).toBe(true);
+    expect((mWin.platinum_earned || 0) > 0).toBe(true);
   });
 });

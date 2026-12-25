@@ -1,0 +1,18 @@
+{
+  "outputDirectory": "android/app/src/main/assets/www",
+  "headers": [
+    {
+      "source": "/.well-known/assetlinks.json",
+      "headers": [
+        { "key": "Content-Type", "value": "application/json" },
+        { "key": "Cache-Control", "value": "public, max-age=300" }
+      ]
+    }
+  ],
+  "rewrites": [
+    { "source": "/auth/callback", "destination": "/index.html" },
+    { "source": "/auth/confirm", "destination": "/index.html" },
+    { "source": "/auth/reset-password", "destination": "/index.html" },
+    { "source": "/room/:code", "destination": "/index.html" }
+  ]
+}

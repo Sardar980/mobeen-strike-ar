@@ -1,22 +1,43 @@
-// Mobeen Strike AR — Zero-Asset Procedural Futuristic WebAudio Synthesizer
-// Created & Developed by Sardar Mobeen
-// Delivers distinct energy weapon sounds, hit pings, shield hums, boss alarms, reloads & ambient synth
-// with ultra-low memory footprint for budget Android phones (Infinix Smart 9, etc.).
+// Mobeen Strike AR — Realistic Tactical Spatial WebAudio Engine (v4.0)
+// Created & Designed by Sardar Mobeen — A Mobeen Digital Studios Production
+// Zero repetitive "ding ding" beeps. Distinct ballistic weapon profiles, mechanical reload & switch sounds,
+// indoor/outdoor acoustic filtering, directional stereo panning, footsteps, jump/landing, and rotor buzz.
 
 import type { WeaponDefinition } from '../types/game';
 
 export class SoundEngine {
   private ctx: AudioContext | null = null;
-  private masterVolume = 0.8;
-  private sfxVolume = 0.85;
-  private musicVolume = 0.35;
-  private musicTimer: number | null = null;
-  private musicStep = 0;
+  private masterVolume = 0.85;
+  private sfxVolume = 0.9;
+  private musicVolume = 0.25;
+  private voiceVolume = 0.8;
+  private muted = false;
+  private indoorMode = false;
+  private ambientNode: AudioBufferSourceNode | null = null;
+  private ambientGain: GainNode | null = null;
+  private lastDroneBuzzMs = 0;
 
-  configure(master: number, sfx: number, music: number): void {
+  configure(master: number, sfx: number, music: number, voice = this.voiceVolume): void {
     this.masterVolume = Math.max(0, Math.min(1, master));
     this.sfxVolume = Math.max(0, Math.min(1, sfx));
     this.musicVolume = Math.max(0, Math.min(1, music));
+    this.voiceVolume = Math.max(0, Math.min(1, voice));
+    if (this.ambientGain && this.ctx) {
+      const target = this.muted ? 0 : this.masterVolume * this.musicVolume * 0.045;
+      this.ambientGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.12);
+    }
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (this.ambientGain && this.ctx) {
+      const target = muted ? 0 : this.masterVolume * this.musicVolume * 0.045;
+      this.ambientGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
+    }
+  }
+
+  setIndoorAcoustics(indoor: boolean): void {
+    this.indoorMode = indoor;
   }
 
   private ensureContext(): AudioContext | null {
@@ -33,6 +54,7 @@ export class SoundEngine {
   }
 
   private gain(): number {
+    if (this.muted) return 0;
     return this.masterVolume * this.sfxVolume;
   }
 
@@ -47,185 +69,162 @@ export class SoundEngine {
     }
   }
 
-  private playNoiseBurst(durationSec: number, filterHz: number, volume: number, pan = 0, delay = 0): void {
+  private playFilteredBurst(
+    durationSec: number,
+    filterHz: number,
+    volume: number,
+    pan = 0,
+    delay = 0,
+    decayFactor = 0.34,
+    q = 1.1
+  ): void {
     const ctx = this.ensureContext();
     const vol = this.gain() * volume;
-    if (!ctx || vol <= 0.005) return;
+    if (!ctx || vol <= 0.004) return;
     const now = ctx.currentTime + delay;
     const frames = Math.max(256, Math.floor(ctx.sampleRate * durationSec));
     const buf = ctx.createBuffer(1, frames, ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < frames; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (frames * 0.38));
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (frames * decayFactor));
     }
     const src = ctx.createBufferSource();
     src.buffer = buf;
+
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(filterHz, now);
-    filter.Q.setValueAtTime(1.2, now);
+    // Subtle indoor acoustics: tighter low-mid resonance inside buildings
+    filter.frequency.setValueAtTime(this.indoorMode ? filterHz * 0.86 : filterHz, now);
+    filter.Q.setValueAtTime(this.indoorMode ? q * 1.35 : q, now);
+
     const g = ctx.createGain();
     g.gain.setValueAtTime(vol, now);
     g.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
+
     src.connect(filter);
     filter.connect(g);
     this.connectOutput(ctx, g, pan);
     src.start(now);
-    src.stop(now + durationSec + 0.01);
+    src.stop(now + durationSec + 0.015);
+
+    // Subtle short early reflection tail when indoors
+    if (this.indoorMode && volume >= 0.25 && delay === 0) {
+      this.playFilteredBurst(durationSec * 0.9, filterHz * 0.68, volume * 0.24, pan * 0.5, 0.048, 0.45, 0.9);
+    }
   }
 
-  playWeaponFire(type: WeaponDefinition['soundType'], pan = 0): void {
+  private playLowPunch(startHz: number, endHz: number, durationSec: number, volume: number, pan = 0): void {
     const ctx = this.ensureContext();
-    const vol = this.gain();
-    if (!ctx || vol <= 0.01) return;
-
+    const vol = this.gain() * volume;
+    if (!ctx || vol <= 0.004) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(startHz, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(28, endHz), now + durationSec);
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
     osc.connect(g);
     this.connectOutput(ctx, g, pan);
+    osc.start(now);
+    osc.stop(now + durationSec + 0.01);
+  }
 
+  /** Distinct realistic firing audio per weapon class (fires ONLY when triggered, never loops) */
+  playWeaponFire(type: WeaponDefinition['soundType'], pan = 0): void {
     switch (type) {
       case 'pistol':
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(520, now);
-        osc.frequency.exponentialRampToValueAtTime(110, now + 0.085);
-        g.gain.setValueAtTime(0.28 * vol, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
-        osc.start(now);
-        osc.stop(now + 0.1);
-        this.playNoiseBurst(0.08, 1650, 0.32, pan);
+        this.playLowPunch(220, 62, 0.075, 0.34, pan);
+        this.playFilteredBurst(0.095, 1950, 0.38, pan, 0, 0.26);
+        this.playFilteredBurst(0.045, 3600, 0.16, pan, 0.025, 0.3); // slide snap
         break;
       case 'rifle':
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(340, now);
-        osc.frequency.exponentialRampToValueAtTime(78, now + 0.11);
-        g.gain.setValueAtTime(0.26 * vol, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-        osc.start(now);
-        osc.stop(now + 0.13);
-        this.playNoiseBurst(0.11, 1300, 0.38, pan);
+        this.playLowPunch(195, 48, 0.105, 0.42, pan);
+        this.playFilteredBurst(0.13, 1380, 0.46, pan, 0, 0.28);
+        this.playFilteredBurst(0.055, 3100, 0.18, pan, 0.02, 0.25); // bolt cycling clack
         break;
       case 'smg':
-        osc.type = 'square';
-        osc.frequency.setValueAtTime(640, now);
-        osc.frequency.exponentialRampToValueAtTime(190, now + 0.055);
-        g.gain.setValueAtTime(0.16 * vol, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-        osc.start(now);
-        osc.stop(now + 0.065);
-        this.playNoiseBurst(0.055, 2200, 0.25, pan);
+        this.playLowPunch(250, 75, 0.058, 0.28, pan);
+        this.playFilteredBurst(0.068, 2250, 0.33, pan, 0, 0.25);
         break;
       case 'shotgun':
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(210, now);
-        osc.frequency.exponentialRampToValueAtTime(42, now + 0.24);
-        g.gain.setValueAtTime(0.42 * vol, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-        osc.start(now);
-        osc.stop(now + 0.27);
-        this.playNoiseBurst(0.22, 680, 0.55, pan);
+        this.playLowPunch(155, 34, 0.22, 0.56, pan);
+        this.playFilteredBurst(0.25, 760, 0.62, pan, 0, 0.35, 0.75);
+        this.playFilteredBurst(0.11, 2100, 0.26, pan, 0.015, 0.3);
         break;
       case 'sniper':
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(480, now);
-        osc.frequency.exponentialRampToValueAtTime(65, now + 0.28);
-        g.gain.setValueAtTime(0.38 * vol, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-        osc.start(now);
-        osc.stop(now + 0.31);
-        this.playNoiseBurst(0.25, 1900, 0.48, pan);
+        this.playLowPunch(180, 36, 0.26, 0.54, pan);
+        this.playFilteredBurst(0.28, 1650, 0.56, pan, 0, 0.32, 0.85);
+        this.playFilteredBurst(0.12, 3400, 0.22, pan, 0.03, 0.28);
         break;
       case 'cannon':
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(160, now);
-        osc.frequency.exponentialRampToValueAtTime(36, now + 0.34);
-        g.gain.setValueAtTime(0.45 * vol, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
-        osc.start(now);
-        osc.stop(now + 0.37);
-        this.playNoiseBurst(0.3, 520, 0.58, pan);
+        this.playLowPunch(130, 30, 0.32, 0.58, pan);
+        this.playFilteredBurst(0.32, 540, 0.6, pan, 0, 0.38, 0.7);
         break;
       case 'dual':
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(590, now);
-        osc.frequency.exponentialRampToValueAtTime(140, now + 0.075);
-        g.gain.setValueAtTime(0.22 * vol, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-        osc.start(now);
-        osc.stop(now + 0.09);
-        this.playNoiseBurst(0.07, 1850, 0.28, pan);
+        this.playLowPunch(235, 68, 0.075, 0.32, pan);
+        this.playFilteredBurst(0.085, 2050, 0.36, pan, 0, 0.25);
         break;
     }
   }
 
-  playFootstep(sprinting: boolean): void {
-    this.playNoiseBurst(sprinting ? 0.075 : 0.06, sprinting ? 480 : 340, sprinting ? 0.16 : 0.09);
+  playFootstep(sprinting: boolean, pan = 0): void {
+    const hz = this.indoorMode ? (sprinting ? 410 : 300) : sprinting ? 520 : 360;
+    this.playFilteredBurst(sprinting ? 0.07 : 0.055, hz, sprinting ? 0.16 : 0.095, pan, 0, 0.35);
+  }
+
+  playJump(): void {
+    this.playFilteredBurst(0.09, 420, 0.15, 0, 0, 0.4);
+  }
+
+  playLanding(): void {
+    this.playLowPunch(115, 42, 0.09, 0.24);
+    this.playFilteredBurst(0.1, 310, 0.2, 0, 0, 0.35);
+  }
+
+  playWeaponSwitch(): void {
+    this.playFilteredBurst(0.05, 2400, 0.16, 0, 0, 0.3);
+    this.playFilteredBurst(0.045, 1650, 0.18, 0, 0.07, 0.32);
   }
 
   playMagOut(): void {
-    this.playNoiseBurst(0.06, 2600, 0.18);
+    this.playFilteredBurst(0.06, 2600, 0.2, 0, 0, 0.28);
   }
 
   playMagIn(): void {
-    const ctx = this.ensureContext();
-    const vol = this.gain();
-    if (!ctx || vol <= 0.01) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.connect(g);
-    g.connect(ctx.destination);
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(240, now);
-    osc.frequency.exponentialRampToValueAtTime(480, now + 0.045);
-    g.gain.setValueAtTime(0.2 * vol, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
-    osc.start(now);
-    osc.stop(now + 0.06);
-    this.playNoiseBurst(0.05, 1900, 0.22);
+    this.playLowPunch(210, 95, 0.05, 0.22);
+    this.playFilteredBurst(0.055, 1850, 0.24, 0, 0.015, 0.28);
   }
 
   playBoltRack(): void {
-    this.playNoiseBurst(0.065, 3200, 0.22, 0, 0);
-    this.playNoiseBurst(0.055, 2500, 0.24, 0, 0.085);
+    this.playFilteredBurst(0.065, 3100, 0.22, 0, 0, 0.3);
+    this.playFilteredBurst(0.06, 2450, 0.25, 0, 0.09, 0.28);
   }
 
+  /** Realistic tactile armor impact thud (NO repetitive high-pitched "ding ding") */
   playHit(precision: boolean, pan = 0): void {
-    const ctx = this.ensureContext();
-    const vol = this.gain();
-    if (!ctx || vol <= 0.01) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.connect(g);
-    this.connectOutput(ctx, g, pan);
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(precision ? 1560 : 980, now);
-    osc.frequency.exponentialRampToValueAtTime(precision ? 2200 : 1220, now + 0.07);
-    g.gain.setValueAtTime(0.22 * vol, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
-    osc.start(now);
-    osc.stop(now + 0.09);
+    this.playLowPunch(precision ? 310 : 185, 85, 0.045, precision ? 0.22 : 0.16, pan);
+    this.playFilteredBurst(0.04, precision ? 2900 : 1450, precision ? 0.22 : 0.14, pan, 0, 0.25);
   }
 
+  /** Crisp low-key tactical elimination confirmation thud + radio click */
   playKill(): void {
-    const ctx = this.ensureContext();
-    const vol = this.gain();
-    if (!ctx || vol <= 0.01) return;
-    const now = ctx.currentTime;
-    [520, 780, 1040].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.connect(g);
-      g.connect(ctx.destination);
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + i * 0.055);
-      g.gain.setValueAtTime(0.18 * vol, now + i * 0.055);
-      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.14);
-      osc.start(now + i * 0.055);
-      osc.stop(now + i * 0.055 + 0.15);
-    });
+    this.playLowPunch(170, 58, 0.11, 0.26);
+    this.playFilteredBurst(0.065, 2200, 0.2, 0, 0.03, 0.28);
+  }
+
+  playExplosion(pan = 0): void {
+    this.playLowPunch(110, 26, 0.36, 0.55, pan);
+    this.playFilteredBurst(0.42, 440, 0.52, pan, 0, 0.45, 0.65);
+  }
+
+  /** Subtle realistic quadcopter rotor hum (rate-limited so it never spams) */
+  playDroneRotor(pan = 0, heavy = false): void {
+    const now = performance.now();
+    if (now - this.lastDroneBuzzMs < 650) return;
+    this.lastDroneBuzzMs = now;
+    this.playFilteredBurst(0.24, heavy ? 210 : 380, heavy ? 0.09 : 0.06, pan, 0, 0.85, 3.2);
   }
 
   playReload(): void {
@@ -233,57 +232,17 @@ export class SoundEngine {
   }
 
   playAbility(): void {
-    const ctx = this.ensureContext();
-    const vol = this.gain();
-    if (!ctx || vol <= 0.01) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.connect(g);
-    g.connect(ctx.destination);
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(420, now);
-    osc.frequency.exponentialRampToValueAtTime(1280, now + 0.26);
-    g.gain.setValueAtTime(0.24 * vol, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-    osc.start(now);
-    osc.stop(now + 0.32);
+    this.playFilteredBurst(0.14, 1500, 0.22, 0, 0, 0.4);
+    this.playLowPunch(280, 120, 0.14, 0.18);
   }
 
   playDamage(pan = 0): void {
-    const ctx = this.ensureContext();
-    const vol = this.gain();
-    if (!ctx || vol <= 0.01) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.connect(g);
-    this.connectOutput(ctx, g, pan);
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(160, now);
-    osc.frequency.exponentialRampToValueAtTime(70, now + 0.18);
-    g.gain.setValueAtTime(0.28 * vol, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-    osc.start(now);
-    osc.stop(now + 0.21);
+    this.playLowPunch(140, 52, 0.14, 0.32, pan);
+    this.playFilteredBurst(0.1, 680, 0.24, pan, 0, 0.35);
   }
 
   playUiClick(): void {
-    const ctx = this.ensureContext();
-    const vol = this.gain();
-    if (!ctx || vol <= 0.01) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.connect(g);
-    g.connect(ctx.destination);
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(720, now);
-    osc.frequency.exponentialRampToValueAtTime(980, now + 0.035);
-    g.gain.setValueAtTime(0.09 * vol, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-    osc.start(now);
-    osc.stop(now + 0.05);
+    this.playFilteredBurst(0.025, 2600, 0.08, 0, 0, 0.25);
   }
 
   playStartupChord(): void {
@@ -291,46 +250,64 @@ export class SoundEngine {
     const vol = this.gain();
     if (!ctx || vol <= 0.01) return;
     const now = ctx.currentTime;
-    [130.81, 196.0, 261.63, 329.63, 523.25].forEach((freq, i) => {
+    [130.81, 196.0, 261.63, 392.0].forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.connect(g);
       g.connect(ctx.destination);
       osc.type = i < 2 ? 'sawtooth' : 'triangle';
-      osc.frequency.setValueAtTime(freq, now + i * 0.06);
-      g.gain.setValueAtTime(0.001, now + i * 0.06);
-      g.gain.linearRampToValueAtTime(0.09 * vol, now + i * 0.06 + 0.14);
-      g.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.06 + 1.15);
-      osc.start(now + i * 0.06);
-      osc.stop(now + i * 0.06 + 1.2);
+      osc.frequency.setValueAtTime(freq, now + i * 0.07);
+      g.gain.setValueAtTime(0.001, now + i * 0.07);
+      g.gain.linearRampToValueAtTime(0.065 * vol, now + i * 0.07 + 0.18);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.07 + 1.1);
+      osc.start(now + i * 0.07);
+      osc.stop(now + i * 0.07 + 1.15);
     });
   }
 
+  /** Subtle filtered atmospheric wind/room-tone bed (ZERO repetitive tonal beeps/dings) */
   startAmbientPulse(): void {
-    if (this.musicTimer !== null) return;
-    const notes = [82.41, 98.0, 110.0, 98.0, 87.31, 82.41];
-    this.musicTimer = window.setInterval(() => {
-      const mVol = this.masterVolume * this.musicVolume;
-      if (mVol <= 0.02 || !this.ctx || this.ctx.state !== 'running') return;
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.connect(g);
-      g.connect(this.ctx.destination);
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(notes[this.musicStep % notes.length], now);
-      g.gain.setValueAtTime(0.032 * mVol, now);
-      g.gain.exponentialRampToValueAtTime(0.0005, now + 0.72);
-      osc.start(now);
-      osc.stop(now + 0.75);
-      this.musicStep++;
-    }, 950);
+    if (this.ambientNode) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const len = ctx.sampleRate * 2;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      // Smooth brownian atmospheric wind noise (no harsh hiss, no beeps)
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.02 * white) / 1.02;
+      data[i] = last * 2.4;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(240, ctx.currentTime);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(this.muted ? 0 : this.masterVolume * this.musicVolume * 0.045, ctx.currentTime);
+
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(ctx.destination);
+    src.start();
+    this.ambientNode = src;
+    this.ambientGain = g;
   }
 
   stopAmbientPulse(): void {
-    if (this.musicTimer !== null) {
-      clearInterval(this.musicTimer);
-      this.musicTimer = null;
+    if (this.ambientNode) {
+      try { this.ambientNode.stop(); } catch { /* ignore */ }
+      this.ambientNode.disconnect();
+      this.ambientNode = null;
+    }
+    if (this.ambientGain) {
+      this.ambientGain.disconnect();
+      this.ambientGain = null;
     }
   }
 }

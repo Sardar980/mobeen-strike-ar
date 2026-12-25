@@ -178,6 +178,17 @@ export interface WeaponCustomization {
   coolingVent?: boolean;
 }
 
+export type MapId =
+  | 'urban_outpost'
+  | 'industrial_facility'
+  | 'desert_outpost'
+  | 'forest_tactical'
+  | 'indoor_cqb'
+  | 'night_ops';
+
+export type TeamId = 'alpha' | 'omega' | 'delta' | 'bravo' | 'ffa' | 'spectator';
+export type BotDifficulty = 'easy' | 'normal' | 'hard';
+
 export type GameModeId =
   | 'solo'
   | 'ffa'
@@ -186,6 +197,10 @@ export type GameModeId =
   | '2v2'
   | '3v3'
   | '4v4'
+  | '2v2v2'
+  | '2v3'
+  | '3v3v2'
+  | 'custom_teams'
   | '5v5'
   | '6v6'
   | '8v8'
@@ -279,8 +294,13 @@ export interface PlayerProfile {
   avatar_id: string;
   avatar_url?: string | null;
   character_id: CharacterId;
+  operator_gender?: 'male' | 'female';
   armor_skin: string;
+  jacket_skin?: string;
+  outfit_skin?: string;
   helmet_skin?: string;
+  mask_skin?: string;
+  backpack_skin?: string;
   gloves_skin?: string;
   emblem?: string;
   banner?: string;
@@ -297,6 +317,8 @@ export interface PlayerProfile {
   level: number;
   xp: number;
   coins: number;
+  diamonds?: number;
+  platinum?: number;
   battle_pass_xp: number;
   battle_pass_tier: number;
   daily_login_streak: number;
@@ -324,7 +346,7 @@ export interface PlayerProfile {
 }
 
 export interface InventoryItemState {
-  item_type: 'primary' | 'secondary' | 'tactical' | 'grenade' | 'skin' | 'weapon_skin' | 'drone_skin' | 'character' | 'companion' | 'title' | 'badge' | 'attachment';
+  item_type: 'primary' | 'secondary' | 'tactical' | 'grenade' | 'skin' | 'weapon_skin' | 'drone_skin' | 'character' | 'companion' | 'title' | 'badge' | 'attachment' | 'jacket' | 'outfit' | 'mask' | 'backpack';
   item_id: string;
   rarity: RarityTier;
   upgrade_level: number;
@@ -379,6 +401,8 @@ export interface MatchRecord {
   damage_dealt: number;
   xp_earned: number;
   coins_earned: number;
+  diamonds_earned?: number;
+  platinum_earned?: number;
   rank_delta: number;
   server_validated: boolean;
   mission_id?: string | null;
@@ -446,6 +470,7 @@ export interface GameSettings {
   masterVolume: number;
   sfxVolume: number;
   musicVolume: number;
+  voiceVolume?: number;
   voiceChatMode: 'muted' | 'ptt' | 'open';
   hapticsEnabled: boolean;
   crosshairStyle: CrosshairStyle;
@@ -472,7 +497,7 @@ export interface RoomJoinRequest {
   requester_id: string;
   requester_name: string;
   requester_code: string;
-  requested_team: 'alpha' | 'omega' | 'ffa' | 'spectator';
+  requested_team: TeamId;
   status: 'pending' | 'approved' | 'rejected';
 }
 
@@ -481,6 +506,10 @@ export interface RoomRules {
   timeLimitSec: number;
   friendlyFire: boolean;
   abilitiesEnabled: boolean;
+  mapId?: MapId;
+  teamCount?: number;
+  teamSizes?: string;
+  botDifficulty?: BotDifficulty;
 }
 
 export interface RoomParticipant {
@@ -489,7 +518,7 @@ export interface RoomParticipant {
   player_code: string;
   avatar_id?: string;
   online_status?: 'online' | 'reconnecting' | 'offline';
-  team: 'alpha' | 'omega' | 'ffa' | 'spectator';
+  team: TeamId;
   is_ready: boolean;
   is_connected: boolean;
   ping_ms: number;
@@ -502,10 +531,14 @@ export interface MultiplayerRoom {
   host_id: string;
   room_name: string;
   game_mode: GameModeId;
+  map_id?: MapId;
+  team_count?: number;
+  team_sizes?: string;
   is_private: boolean;
   has_password: boolean;
   require_host_approval?: boolean;
   bots_enabled?: boolean;
+  bot_difficulty?: BotDifficulty;
   expires_at?: string;
   max_players: number;
   allow_spectators: boolean;
@@ -524,6 +557,8 @@ export interface MultiplayerRoom {
 export interface MatchLaunchConfig {
   mode: GameModeId;
   title: string;
+  mapId?: MapId;
+  botDifficulty?: BotDifficulty;
   isRanked?: boolean;
   mission?: MissionDefinition;
   bossId?: 'omega_sentinel' | 'plasma_leviathan' | 'cyber_valkyrie';

@@ -35,9 +35,16 @@ import type {
   WeaponId,
 } from '../types/game';
 
-// Default public Supabase endpoint (publishable key is safe & designed for public clients with RLS)
+// Dedicated Mobeen Strike AR public Supabase & Web Auth endpoints (100% isolated from any other app)
 export const DEFAULT_PUBLIC_SUPABASE_URL = 'https://ecuzkxkprmjhkesczccp.supabase.co';
 export const DEFAULT_PUBLIC_SUPABASE_KEY = 'sb_publishable_Z7cA3CldyWWrf5qNMHt-pw_r1LhIQQi';
+export const APP_WEB_ORIGIN = 'https://mobeen-strike-ar.vercel.app';
+export const APP_AUTH_URLS = {
+  androidCallback: 'com.sardarmobeen.mobeenstrikear://auth/callback',
+  webCallback: `${APP_WEB_ORIGIN}/auth/callback`,
+  emailConfirm: `${APP_WEB_ORIGIN}/auth/confirm`,
+  passwordReset: `${APP_WEB_ORIGIN}/auth/reset-password`,
+};
 
 const STORAGE_KEYS = {
   cloudConfig: 'msar_cloud_config_v2',
@@ -76,10 +83,11 @@ export const DEFAULT_SETTINGS: GameSettings = {
   resolutionScale: 1.0,
   dynamicResolution: true,
   batterySaver: false,
-  cameraQuality: 'medium',
+  cameraQuality: 'high',
   masterVolume: 0.85,
   sfxVolume: 0.9,
-  musicVolume: 0.35,
+  musicVolume: 0.25,
+  voiceVolume: 0.8,
   voiceChatMode: 'muted',
   hapticsEnabled: true,
   crosshairStyle: 'tactical_cross',
@@ -87,13 +95,13 @@ export const DEFAULT_SETTINGS: GameSettings = {
   crosshairSize: 1.0,
   cameraSensitivity: 1.0,
   aimSensitivity: 1.0,
-  adsSensitivity: 0.8,
+  adsSensitivity: 0.72,
   gyroEnabled: true,
   orientationMode: 'auto_rotate',
   hudLayout: 'standard',
   leftHanded: false,
   autoRotation: true,
-  hudOpacity: 0.9,
+  hudOpacity: 0.92,
   colorblindMode: 'default',
   language: 'en',
   showCoverOverlay: true,
@@ -129,6 +137,10 @@ function createStarterInventory(): InventoryItemState[] {
     { item_type: 'grenade', item_id: 'energy_grenade', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'grenade' },
     { item_type: 'character', item_id: 'vanguard_ops', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'character' },
     { item_type: 'skin', item_id: 'obsidian_neon', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'armor_skin' },
+    { item_type: 'jacket', item_id: 'field_olive', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'jacket' },
+    { item_type: 'outfit', item_id: 'ranger_bdu', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'outfit' },
+    { item_type: 'mask', item_id: 'balaclava_black', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'mask' },
+    { item_type: 'backpack', item_id: 'assault_pack', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'backpack' },
     { item_type: 'weapon_skin', item_id: 'tactical_alloy', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
     { item_type: 'drone_skin', item_id: 'factory_steel', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
     { item_type: 'companion', item_id: 'scout_orb', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'companion' },
@@ -154,7 +166,14 @@ function createDefaultProfile(username?: string, id?: string, isGuest = true): P
     country_code: 'PK',
     avatar_id: 'cyber_striker',
     character_id: 'vanguard_ops',
+    operator_gender: 'male',
     armor_skin: 'obsidian_neon',
+    jacket_skin: 'field_olive',
+    outfit_skin: 'ranger_bdu',
+    helmet_skin: 'vanguard_visor',
+    mask_skin: 'balaclava_black',
+    backpack_skin: 'assault_pack',
+    gloves_skin: 'carbon_grip',
     drone_skin: 'factory_steel',
     title: 'Rookie Striker',
     badge: 'starter_bolt',
@@ -168,6 +187,8 @@ function createDefaultProfile(username?: string, id?: string, isGuest = true): P
     level: 1,
     xp: 0,
     coins: 850,
+    diamonds: 120,
+    platinum: 25,
     battle_pass_xp: 0,
     battle_pass_tier: 1,
     daily_login_streak: 1,
@@ -302,11 +323,27 @@ export class GameBackend {
     nativeBridge.onOAuthCallback(async (callbackUrl) => {
       await this.handleOAuthCallbackUrl(callbackUrl);
     });
+    // Auto-refresh Supabase Auth session whenever returning to Mobeen Strike AR from Chrome/Gmail
+    nativeBridge.onAppResumed(async () => {
+      if (!this.supabase) return;
+      try {
+        await this.supabase.auth.refreshSession();
+        const { data } = await this.supabase.auth.getUser();
+        if (data.user) {
+          await this.hydrateFromCloudUser(data.user);
+          this.emit();
+        }
+      } catch {
+        // Offline or guest mode — ignore silently
+      }
+    });
   }
 
   private passwordRecoveryMode = false;
   private passwordRecoveryError: string | null = null;
+  private emailConfirmState: { active: boolean; ok: boolean; message: string } = { active: false, ok: false, message: '' };
   private lastResetSentMs = 0;
+  private lastSignupSentMs = 0;
 
   get isPasswordRecoveryActive(): boolean {
     return this.passwordRecoveryMode;
@@ -316,31 +353,79 @@ export class GameBackend {
     return this.passwordRecoveryError;
   }
 
+  get emailConfirmationStatus(): { active: boolean; ok: boolean; message: string } {
+    return this.emailConfirmState;
+  }
+
+  clearEmailConfirmation(): void {
+    this.emailConfirmState = { active: false, ok: false, message: '' };
+    this.emit();
+  }
+
   clearPasswordRecovery(): void {
     this.passwordRecoveryMode = false;
     this.passwordRecoveryError = null;
     this.emit();
   }
 
-  async handleOAuthCallbackUrl(callbackUrl: string): Promise<{ ok: boolean; recovery?: boolean; error?: string }> {
+  async handleOAuthCallbackUrl(callbackUrl: string): Promise<{ ok: boolean; recovery?: boolean; confirmed?: boolean; error?: string }> {
     if (!this.supabase) return { ok: false, error: 'Cloud client unavailable' };
     try {
       const parsed = new URL(callbackUrl);
       const code = parsed.searchParams.get('code');
+      const tokenHash = parsed.searchParams.get('token_hash');
+      const otpType = parsed.searchParams.get('type') as 'signup' | 'email' | 'recovery' | 'magiclink' | null;
       const errDesc = parsed.searchParams.get('error_description') || parsed.searchParams.get('error');
       const isRecovery =
-        parsed.searchParams.get('type') === 'recovery' ||
+        otpType === 'recovery' ||
         parsed.hash.includes('type=recovery') ||
         parsed.pathname.includes('reset');
+      const isEmailConfirm =
+        parsed.pathname.includes('/auth/confirm') ||
+        otpType === 'signup' ||
+        otpType === 'email' ||
+        parsed.hash.includes('type=signup');
 
       if (errDesc) {
         const cleanErr = decodeURIComponent(errDesc.replace(/\+/g, ' '));
         if (isRecovery || cleanErr.toLowerCase().includes('expired') || cleanErr.toLowerCase().includes('otp')) {
-          this.passwordRecoveryMode = true;
-          this.passwordRecoveryError = cleanErr;
+          if (isEmailConfirm) {
+            this.emailConfirmState = { active: true, ok: false, message: cleanErr };
+          } else {
+            this.passwordRecoveryMode = true;
+            this.passwordRecoveryError = cleanErr;
+          }
           this.emit();
         }
-        return { ok: false, recovery: isRecovery, error: cleanErr };
+        return { ok: false, recovery: isRecovery, confirmed: false, error: cleanErr };
+      }
+
+      if (tokenHash && otpType) {
+        const { data, error } = await this.supabase.auth.verifyOtp({ token_hash: tokenHash, type: otpType });
+        if (error) {
+          if (isRecovery) {
+            this.passwordRecoveryMode = true;
+            this.passwordRecoveryError = error.message;
+          } else {
+            this.emailConfirmState = { active: true, ok: false, message: error.message };
+          }
+          this.emit();
+          return { ok: false, recovery: isRecovery, error: error.message };
+        }
+        if (isRecovery) {
+          this.passwordRecoveryMode = true;
+          this.passwordRecoveryError = null;
+          this.emit();
+          return { ok: true, recovery: true };
+        }
+        if (data.user) await this.hydrateFromCloudUser(data.user);
+        this.emailConfirmState = {
+          active: true,
+          ok: true,
+          message: 'Your Mobeen Strike AR account email has been verified! Return to the app to deploy.',
+        };
+        this.emit();
+        return { ok: true, confirmed: true };
       }
 
       if (code) {
@@ -349,8 +434,10 @@ export class GameBackend {
           if (isRecovery) {
             this.passwordRecoveryMode = true;
             this.passwordRecoveryError = error.message;
-            this.emit();
+          } else if (isEmailConfirm) {
+            this.emailConfirmState = { active: true, ok: false, message: error.message };
           }
+          this.emit();
           return { ok: false, recovery: isRecovery, error: error.message };
         }
         if (isRecovery) {
@@ -361,8 +448,15 @@ export class GameBackend {
         }
         if (data.user) {
           await this.hydrateFromCloudUser(data.user);
+          if (isEmailConfirm) {
+            this.emailConfirmState = {
+              active: true,
+              ok: true,
+              message: `Account verified for ${data.user.email || 'Commander'}! Tap Open Mobeen Strike AR below.`,
+            };
+          }
           this.emit();
-          return { ok: true };
+          return { ok: true, confirmed: isEmailConfirm };
         }
       }
 
@@ -381,10 +475,26 @@ export class GameBackend {
           }
           if (data.user) {
             await this.hydrateFromCloudUser(data.user);
+            if (isEmailConfirm) {
+              this.emailConfirmState = {
+                active: true,
+                ok: true,
+                message: `Email verified for ${data.user.email || 'Commander'}! You can now open Mobeen Strike AR.`,
+              };
+            }
             this.emit();
-            return { ok: true };
+            return { ok: true, confirmed: isEmailConfirm };
           }
         }
+      }
+      if (isEmailConfirm) {
+        this.emailConfirmState = {
+          active: true,
+          ok: true,
+          message: 'Email verification link opened. Sign in inside Mobeen Strike AR using your registered email and password.',
+        };
+        this.emit();
+        return { ok: true, confirmed: true };
       }
       return { ok: false, error: 'Callback contained no authorization code' };
     } catch (e) {
@@ -588,9 +698,7 @@ export class GameBackend {
 
   async signInWithGoogle(): Promise<{ ok: boolean; message?: string; error?: string }> {
     if (!this.supabase) return { ok: false, error: 'Cloud backend not configured.' };
-    const redirectTo = nativeBridge.isAndroid
-      ? 'com.sardarmobeen.mobeenstrikear://auth/callback'
-      : window.location.origin + window.location.pathname;
+    const redirectTo = nativeBridge.isAndroid ? APP_AUTH_URLS.androidCallback : APP_AUTH_URLS.webCallback;
 
     const { data, error } = await this.supabase.auth.signInWithOAuth({
       provider: 'google',
@@ -602,7 +710,7 @@ export class GameBackend {
     });
     if (error) return { ok: false, error: error.message };
     if (data?.url && nativeBridge.isAndroid) nativeBridge.openExternalAuthUrl(data.url);
-    return { ok: true, message: 'Opening Google Sign-In...' };
+    return { ok: true, message: 'Opening Google Sign-In for Mobeen Strike AR...' };
   }
 
   async signInEmail(email: string, password: string): Promise<{ ok: boolean; error?: string }> {
@@ -616,31 +724,61 @@ export class GameBackend {
     return { ok: true };
   }
 
+  private formatAuthEmailError(rawMsg: string): string {
+    const low = rawMsg.toLowerCase();
+    if (low.includes('rate limit') || low.includes('too many') || low.includes('429')) {
+      return 'Email rate limit reached on Supabase built-in mailer (max 2–4 emails/hr). Wait a few minutes or configure Custom SMTP in Supabase Dashboard → Authentication → SMTP Settings. Google Sign-In works without email rate limits.';
+    }
+    return rawMsg;
+  }
+
   async signUpEmail(email: string, password: string, username: string): Promise<{ ok: boolean; message?: string; error?: string }> {
     if (!this.supabase) return { ok: false, error: 'Cloud backend not configured.' };
     const clean = username.trim().replace(/[^a-zA-Z0-9_]/g, '').slice(0, 20);
     if (clean.length < 3) return { ok: false, error: 'Username must be at least 3 characters.' };
 
+    const now = Date.now();
+    const waitMs = 60_000 - (now - this.lastSignupSentMs);
+    if (waitMs > 0) {
+      return { ok: false, error: `Please wait ${Math.ceil(waitMs / 1000)}s before sending another verification email.` };
+    }
+
     const { data, error } = await this.supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
-        data: { username: clean, full_name: clean },
-        emailRedirectTo: nativeBridge.isAndroid
-          ? 'com.sardarmobeen.mobeenstrikear://auth/callback'
-          : window.location.origin,
+        data: { username: clean, full_name: clean, app_name: 'Mobeen Strike AR' },
+        emailRedirectTo: APP_AUTH_URLS.emailConfirm,
       },
     });
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: this.formatAuthEmailError(error.message) };
     if (data.user && data.user.identities && data.user.identities.length === 0) {
       return { ok: false, error: 'An account with this email already exists. Try signing in or using Forgot Password.' };
     }
+    this.lastSignupSentMs = now;
     if (data.user && data.session) {
       await this.hydrateFromCloudUser(data.user);
       this.emit();
       return { ok: true, message: 'Account created & signed in!' };
     }
-    return { ok: true, message: 'Account created! Check your email inbox to confirm your account.' };
+    return { ok: true, message: 'Verification email sent! Open the link in your inbox, then tap Open Mobeen Strike AR.' };
+  }
+
+  async resendVerificationEmail(email: string): Promise<{ ok: boolean; message?: string; error?: string }> {
+    if (!this.supabase) return { ok: false, error: 'Cloud backend not configured.' };
+    const now = Date.now();
+    const waitMs = 60_000 - (now - this.lastSignupSentMs);
+    if (waitMs > 0) {
+      return { ok: false, error: `Please wait ${Math.ceil(waitMs / 1000)}s before resending confirmation.` };
+    }
+    const { error } = await this.supabase.auth.resend({
+      type: 'signup',
+      email: email.trim(),
+      options: { emailRedirectTo: APP_AUTH_URLS.emailConfirm },
+    });
+    if (error) return { ok: false, error: this.formatAuthEmailError(error.message) };
+    this.lastSignupSentMs = now;
+    return { ok: true, message: 'Verification email re-sent! Check Inbox & Spam.' };
   }
 
   async signInGuest(nickname?: string): Promise<{ ok: boolean; message?: string }> {
@@ -650,7 +788,7 @@ export class GameBackend {
     this.emit();
     return {
       ok: true,
-      message: 'Offline Guest Mode active — full Solo 3D AR, Army, Factory & Coins work offline and safely merge once when linked.',
+      message: 'Offline Guest Mode active — full Solo 3D AR, Army, Factory & Tactical Points work offline and safely merge once when linked.',
     };
   }
 
@@ -666,12 +804,10 @@ export class GameBackend {
     if (waitMs > 0) {
       return { ok: false, error: `Please wait ${Math.ceil(waitMs / 1000)}s before resending a reset link.`, cooldownSec: Math.ceil(waitMs / 1000) };
     }
-    const redirectTo = nativeBridge.isAndroid
-      ? 'com.sardarmobeen.mobeenstrikear://auth/callback?type=recovery'
-      : `${window.location.origin}${window.location.pathname}?type=recovery`;
+    const redirectTo = APP_AUTH_URLS.passwordReset;
 
     const { error } = await this.supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: this.formatAuthEmailError(error.message) };
     this.lastResetSentMs = now;
     return { ok: true, message: 'Password reset email sent! Open the link in your inbox to set a new password.' };
   }
@@ -1058,8 +1194,22 @@ export class GameBackend {
     const nonce = `msar_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
     let serverValidated = false;
+    // Authentic completed-match reward tiers: 20 / 30 / 50 / 100 Tactical Points based on performance & completion
+    const perfScore = payload.kills * 12 + payload.precision_hits * 8 + (payload.waves_cleared || 0) * 15 + (payload.boss_defeated ? 60 : 0);
+    const tierPoints =
+      payload.duration_seconds < 5 && payload.kills === 0
+        ? 0
+        : payload.boss_defeated || (payload.outcome === 'win' && perfScore >= 85)
+        ? 100
+        : payload.outcome === 'win' || perfScore >= 55
+        ? 50
+        : payload.outcome === 'draw' || perfScore >= 25
+        ? 30
+        : 20;
     let xpEarned = (payload.outcome === 'win' ? 180 : payload.outcome === 'draw' ? 95 : 55) + payload.kills * 24 + payload.precision_hits * 12 + (payload.waves_cleared || 0) * 40 + (payload.boss_defeated ? 180 : 0);
-    let coinsEarned = (payload.outcome === 'win' ? 95 : payload.outcome === 'draw' ? 50 : 30) + payload.kills * 10 + (payload.waves_cleared || 0) * 20 + (payload.boss_defeated ? 150 : 0);
+    let coinsEarned = tierPoints;
+    const diamondsEarned = tierPoints >= 100 ? 15 : tierPoints >= 50 ? 8 : tierPoints >= 30 ? 4 : tierPoints > 0 ? 2 : 0;
+    const platinumEarned = payload.boss_defeated ? 10 : payload.outcome === 'win' && (payload.is_ranked || payload.is_multiplayer) ? 6 : payload.outcome === 'win' ? 3 : 0;
     let bpXp = Math.round(xpEarned * 0.65);
     let rankDelta = payload.is_ranked || payload.is_multiplayer ? (payload.outcome === 'win' ? 30 : payload.outcome === 'draw' ? 6 : -16) : payload.outcome === 'win' ? 10 : 0;
     let matchId = nonce;
@@ -1099,6 +1249,8 @@ export class GameBackend {
       damage_dealt: payload.damage_dealt,
       xp_earned: xpEarned,
       coins_earned: coinsEarned,
+      diamonds_earned: diamondsEarned,
+      platinum_earned: platinumEarned,
       rank_delta: rankDelta,
       server_validated: serverValidated,
       mission_id: payload.mission_id || null,
@@ -1112,6 +1264,8 @@ export class GameBackend {
       p.xp += xpEarned;
       p.level = computeLevelFromXp(p.xp);
       p.coins += coinsEarned;
+      p.diamonds = (p.diamonds ?? 120) + diamondsEarned;
+      p.platinum = (p.platinum ?? 25) + platinumEarned;
       p.battle_pass_xp += bpXp;
       p.battle_pass_tier = Math.min(15, Math.floor(p.battle_pass_xp / 450) + 1);
       p.rank_points = Math.max(0, p.rank_points + rankDelta);

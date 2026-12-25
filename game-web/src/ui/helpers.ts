@@ -9,6 +9,7 @@ import type { RarityTier } from '../types/game';
 export type ScreenId =
   | 'splash'
   | 'auth'
+  | 'email_confirm'
   | 'reset_password'
   | 'lobby'
   | 'play'
@@ -52,6 +53,18 @@ export function rarityBadge(r: RarityTier): string {
   return `<span class="pill" style="color:${m.color};background:${m.bg};border-color:${m.color};">${m.label}</span>`;
 }
 
+export function renderCurrencyBadges(compact = false): string {
+  const prof = backend.getProfile();
+  if (!prof) return '';
+  const diamonds = prof.diamonds ?? 120;
+  const platinum = prof.platinum ?? 25;
+  return `
+    <span class="pill pill-diamond" title="Diamonds">💎 ${diamonds}</span>
+    <span class="pill pill-platinum" title="Platinum"><span class="plat-p">P</span> ${platinum}</span>
+    ${compact ? '' : `<span class="pill pill-pt" title="Tactical Points">⚡ ${prof.coins} PT</span>`}
+  `;
+}
+
 export function renderTopBar(title: string, showBack = true): string {
   const prof = backend.getProfile();
   return `
@@ -60,8 +73,8 @@ export function renderTopBar(title: string, showBack = true): string {
         ${showBack ? `<button class="btn btn-sm btn-ghost" data-nav="lobby">←</button>` : ''}
         <span class="top-bar-title">${esc(title)}</span>
       </div>
-      <div class="row">
-        ${prof ? `<span class="pill pill-gold">🪙 ${prof.coins}</span><span class="pill">LV ${prof.level}</span>` : ''}
+      <div class="row" style="gap:5px;">
+        ${prof ? `${renderCurrencyBadges(true)}<span class="pill pill-pt">⚡ ${prof.coins}</span>` : ''}
       </div>
     </div>
   `;

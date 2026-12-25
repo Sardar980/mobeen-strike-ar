@@ -3,7 +3,9 @@ package com.sardarmobeen.mobeenstrikear
 import android.content.Context
 import android.util.Size
 import android.view.View
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -15,15 +17,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /**
  * Native CameraX controller providing:
- * 1) Real-world live camera preview underneath the transparent game HUD.
+ * 1) Sharp, crisp HD/Full-HD live rear camera preview with continuous AF/AE underneath transparent WebView HUD.
  * 2) Configurable low/medium/high quality presets for low-end devices (Infinix Smart 9, etc.).
  * 3) Real-time YUV luminance & edge-gradient foreground cover estimation (5x3 zones)
- *    to detect likely close obstacles (walls, furniture edges, close cloth/pillows).
- *    Always labeled transparently as ESTIMATED_VISION_COVER (not guaranteed ARCore depth).
+ *    always labeled transparently as ESTIMATED_VISION_COVER (not guaranteed ARCore depth).
  */
 class CameraController(
     private val context: Context,
@@ -33,17 +35,18 @@ class CameraController(
     private val onCameraStateChanged: (String, String?) -> Unit
 ) {
     private var cameraProvider: ProcessCameraProvider? = null
+    private var boundCamera: Camera? = null
     private var previewUseCase: Preview? = null
     private var analysisUseCase: ImageAnalysis? = null
     private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private var isRunning = false
-    private var quality: String = "medium"
+    private var quality: String = "high"
     private var lastAnalysisMs: Long = 0L
 
     fun setQuality(newQuality: String) {
         quality = when (newQuality.lowercase()) {
             "low", "medium", "high" -> newQuality.lowercase()
-            else -> "medium"
+            else -> "high"
         }
         if (isRunning) {
             startCamera(quality)
@@ -60,8 +63,26 @@ class CameraController(
             try {
                 previewUseCase?.targetRotation = rotation
                 analysisUseCase?.targetRotation = rotation
+                triggerSharpCenterFocus()
             } catch (_: Exception) {
             }
+        }
+    }
+
+    private fun triggerSharpCenterFocus() {
+        val cam = boundCamera ?: return
+        try {
+            val factory = previewView.meteringPointFactory
+            val center = factory.createPoint(previewView.width * 0.5f, previewView.height * 0.5f)
+            val action = FocusMeteringAction.Builder(
+                center,
+                FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
+            )
+                .setAutoCancelDuration(4, TimeUnit.SECONDS)
+                .build()
+            cam.cameraControl.startFocusAndMetering(action)
+            cam.cameraControl.setLinearZoom(0f)
+        } catch (_: Exception) {
         }
     }
 
@@ -95,10 +116,11 @@ class CameraController(
     private fun bindUseCases(provider: ProcessCameraProvider) {
         provider.unbindAll()
 
+        // Crisp HD / Full-HD preview resolution to prevent soft/blurry AR camera feeds
         val targetRes = when (quality) {
-            "low" -> Size(640, 480)
-            "high" -> Size(1280, 720)
-            else -> Size(960, 540)
+            "low" -> Size(960, 540)
+            "medium" -> Size(1280, 720)
+            else -> Size(1920, 1080)
         }
         val currentRotation = previewView.display?.rotation ?: android.view.Surface.ROTATION_0
 
@@ -132,7 +154,8 @@ class CameraController(
             CameraSelector.DEFAULT_BACK_CAMERA
         }
 
-        provider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
+        boundCamera = provider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
+        previewView.postDelayed({ triggerSharpCenterFocus() }, 350L)
     }
 
     /**

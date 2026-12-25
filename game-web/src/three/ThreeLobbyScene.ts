@@ -10,14 +10,14 @@ import {
   getConcreteTexture,
   getSteelPlateTexture,
 } from './PbrMaterials';
-import { buildCharacter3D, buildDrone3D } from './ThreeAssetFactory';
+import { buildCharacter3D, buildDrone3D, type CharacterOutfitOptions } from './ThreeAssetFactory';
 
 export class ThreeLobbyScene {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private characterGroup: THREE.Group;
-  private patrolDrones: Array<{ group: THREE.Group; angle: number; radius: number; height: number; speed: number }> = [];
+  private patrolDrones: Array<{ group: THREE.Group; rotors: THREE.Object3D[]; angle: number; radius: number; height: number; speed: number }> = [];
   private holoRing1: THREE.Mesh;
   private holoRing2: THREE.Mesh;
   private particles: THREE.Points;
@@ -30,7 +30,7 @@ export class ThreeLobbyScene {
 
   constructor(
     canvas: HTMLCanvasElement,
-    opts: { characterId: CharacterId; armorColor: string; weaponId: WeaponId; graphics: GraphicsPreset }
+    opts: { characterId: CharacterId; armorColor: string; weaponId: WeaponId; graphics: GraphicsPreset; outfit?: CharacterOutfitOptions }
   ) {
     this.canvas = canvas;
     const shadows = opts.graphics !== 'low';
@@ -106,7 +106,7 @@ export class ThreeLobbyScene {
     this.holoRing1.position.y = 0.025;
     this.scene.add(this.holoRing1);
 
-    const ringMat2 = new THREE.MeshBasicMaterial({ color: 0xd4a64a, transparent: true, opacity: 0.42 });
+    const ringMat2 = new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.42 });
     this.holoRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.01, 8, 48), ringMat2);
     this.holoRing2.rotation.x = Math.PI / 2;
     this.holoRing2.position.y = 0.03;
@@ -151,7 +151,7 @@ export class ThreeLobbyScene {
     }
 
     // Player's Realistic 3D Tactical Military Operator holding equipped 3D weapon
-    this.characterGroup = buildCharacter3D(opts.characterId, opts.armorColor, opts.weaponId);
+    this.characterGroup = buildCharacter3D(opts.characterId, opts.armorColor, opts.weaponId, opts.outfit);
     this.characterGroup.position.set(0, 0.02, 0);
     this.characterGroup.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
@@ -161,16 +161,16 @@ export class ThreeLobbyScene {
     });
     this.scene.add(this.characterGroup);
 
-    // Animated Patrolling Armored Recon Drones
+    // Animated Patrolling Realistic Multi-Rotor Recon Drones
     const droneSpecs = [
       { type: 'scout_drone' as const, color: '#38bdf8', radius: 2.75, height: 2.25, speed: 0.48, angle: 0.4 },
       { type: 'striker_drone' as const, color: '#f59e0b', radius: 3.4, height: 2.65, speed: -0.35, angle: 2.9 },
     ];
     for (const ds of droneSpecs) {
-      const { group } = buildDrone3D(ds.type, ds.color, false);
-      group.scale.setScalar(0.42);
+      const { group, rotors } = buildDrone3D(ds.type, ds.color, false);
+      group.scale.setScalar(0.55);
       this.scene.add(group);
-      this.patrolDrones.push({ group, angle: ds.angle, radius: ds.radius, height: ds.height, speed: ds.speed });
+      this.patrolDrones.push({ group, rotors, angle: ds.angle, radius: ds.radius, height: ds.height, speed: ds.speed });
     }
 
     // Subtle atmospheric hangar dust motes
@@ -240,6 +240,7 @@ export class ThreeLobbyScene {
         Math.sin(d.angle) * d.radius - 1.3
       );
       d.group.lookAt(0, 1.3, 0);
+      d.rotors.forEach((r, idx) => { r.rotation.y += idx % 2 === 0 ? 0.55 : -0.55; });
     }
 
     this.renderer.render(this.scene, this.camera);

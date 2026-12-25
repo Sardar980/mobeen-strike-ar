@@ -18,6 +18,7 @@ import { type ScreenId, showToast } from './ui/helpers';
 import {
   renderAuthScreen,
   renderCompatibilityScreen,
+  renderEmailConfirmScreen,
   renderLobbyScreen,
   renderNotificationsScreen,
   renderPlayModeScreen,
@@ -100,6 +101,8 @@ const actions: AppActions = {
 function proceedAfterSplash(): void {
   if (backend.isPasswordRecoveryActive) {
     currentScreen = 'reset_password';
+  } else if (backend.emailConfirmationStatus.active) {
+    currentScreen = 'email_confirm';
   } else if (backend.getProfile()) {
     currentScreen = pendingRoomJoinCode ? 'play' : 'lobby';
   } else {
@@ -111,7 +114,13 @@ function proceedAfterSplash(): void {
 function renderCurrent(): void {
   cleanupActiveViews();
 
-  if (currentScreen !== 'splash' && currentScreen !== 'auth' && currentScreen !== 'reset_password' && !backend.getProfile()) {
+  if (
+    currentScreen !== 'splash' &&
+    currentScreen !== 'auth' &&
+    currentScreen !== 'email_confirm' &&
+    currentScreen !== 'reset_password' &&
+    !backend.getProfile()
+  ) {
     currentScreen = 'auth';
   }
 
@@ -120,7 +129,10 @@ function renderCurrent(): void {
       activeCleanup = renderSplashScreen(appRoot, () => proceedAfterSplash());
       break;
     case 'auth':
-      renderAuthScreen(appRoot, actions);
+      renderAuthScreen(appRoot, actions, pendingRoomJoinCode);
+      break;
+    case 'email_confirm':
+      renderEmailConfirmScreen(appRoot, actions);
       break;
     case 'reset_password':
       renderResetPasswordScreen(appRoot, actions);
@@ -185,16 +197,22 @@ async function bootstrap(): Promise<void> {
   soundEngine.configure(settings.masterVolume, settings.sfxVolume, settings.musicVolume);
   nativeBridge.setOrientationMode(settings.orientationMode || 'auto_rotate');
 
-  // Parse ?join=ROOMCODE or ?type=recovery from web URL
+  // Parse dedicated Mobeen Strike AR routes: /auth/confirm, /auth/callback, /auth/reset-password, /room/:code, ?join=CODE
   try {
+    const pathname = window.location.pathname || '/';
     const params = new URLSearchParams(window.location.search);
-    const joinParam = params.get('join');
+    const joinParam = params.get('join') || (pathname.startsWith('/room/') ? pathname.split('/')[2] : null);
     if (joinParam && joinParam.trim().length >= 4) {
       pendingRoomJoinCode = joinParam.trim().toUpperCase();
     }
     if (
+      pathname.startsWith('/auth/') ||
       params.get('type') === 'recovery' ||
+      params.get('type') === 'signup' ||
+      params.get('token_hash') ||
+      params.get('code') ||
       window.location.hash.includes('type=recovery') ||
+      window.location.hash.includes('access_token=') ||
       params.get('error_description')
     ) {
       await backend.handleOAuthCallbackUrl(window.location.href);
@@ -203,18 +221,24 @@ async function bootstrap(): Promise<void> {
     // ignore URL parse errors
   }
 
-  // Listen for Android WhatsApp / deep-link room invitations
+  // Listen for Android WhatsApp / App Link room invitations
   nativeBridge.onRoomInvite((roomCode) => {
     pendingRoomJoinCode = roomCode.trim().toUpperCase();
     showToast(`Room Invite received: ${pendingRoomJoinCode}`);
     if (backend.getProfile()) {
       currentScreen = 'play';
       renderCurrent();
+    } else if (currentScreen === 'auth') {
+      renderCurrent();
     }
   });
 
-  // Render AAA Startup Splash Screen immediately while restoring session in background
-  currentScreen = backend.isPasswordRecoveryActive ? 'reset_password' : 'splash';
+  // Render dedicated auth route immediately when opened via email confirmation or recovery link
+  currentScreen = backend.isPasswordRecoveryActive
+    ? 'reset_password'
+    : backend.emailConfirmationStatus.active
+    ? 'email_confirm'
+    : 'splash';
   renderCurrent();
 
   await backend.restoreSession();
@@ -223,11 +247,19 @@ async function bootstrap(): Promise<void> {
   if (backend.isPasswordRecoveryActive && currentScreen !== 'reset_password') {
     currentScreen = 'reset_password';
     renderCurrent();
+  } else if (backend.emailConfirmationStatus.active && currentScreen !== 'email_confirm') {
+    currentScreen = 'email_confirm';
+    renderCurrent();
   }
 
   backend.subscribe(() => {
     if (backend.isPasswordRecoveryActive && currentScreen !== 'reset_password') {
       currentScreen = 'reset_password';
+      renderCurrent();
+      return;
+    }
+    if (backend.emailConfirmationStatus.active && currentScreen !== 'email_confirm') {
+      currentScreen = 'email_confirm';
       renderCurrent();
       return;
     }

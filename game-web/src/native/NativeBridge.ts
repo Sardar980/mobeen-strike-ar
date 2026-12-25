@@ -60,8 +60,8 @@ export class NativeBridge {
     return {
       appName: 'Mobeen Strike AR',
       packageName: 'com.sardarmobeen.mobeenstrikear',
-      versionName: '3.0.0',
-      versionCode: 5,
+      versionName: '4.0.0',
+      versionCode: 6,
       creator: 'Created & Developed by Sardar Mobeen',
     };
   }
@@ -423,6 +423,13 @@ export class NativeBridge {
     };
     window.addEventListener('native:lan:message', handler);
     return () => window.removeEventListener('native:lan:message', handler);
+  }
+
+  onAppResumed(cb: () => void): () => void {
+    if (typeof window === 'undefined') return () => {};
+    const handler = () => cb();
+    window.addEventListener('native:appResumed', handler);
+    return () => window.removeEventListener('native:appResumed', handler);
   }
 
   onLanRooms(cb: (rooms: Array<{ serviceName: string; ip: string; port: number }>) => void): () => void {
