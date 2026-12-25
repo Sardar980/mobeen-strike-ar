@@ -72,6 +72,22 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+    private val microphonePermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            dispatchToJs(
+                "native:microphonePermission",
+                JSONObject().put("granted", granted)
+            )
+        }
+
+    private val locationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            dispatchToJs(
+                "native:locationPermission",
+                JSONObject().put("granted", granted)
+            )
+        }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -192,7 +208,14 @@ class MainActivity : AppCompatActivity() {
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
-                runOnUiThread { request.deny() }
+                runOnUiThread {
+                    val requestedAudioOnly = request.resources.all { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }
+                    if (requestedAudioOnly && hasMicrophonePermission()) {
+                        request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                    } else {
+                        request.deny()
+                    }
+                }
             }
 
             override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean = true
@@ -343,6 +366,62 @@ class MainActivity : AppCompatActivity() {
                 cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
             }
         }
+    }
+
+    fun hasMicrophonePermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun requestMicrophonePermissionFromJs() {
+        runOnUiThread {
+            if (hasMicrophonePermission()) {
+                dispatchToJs("native:microphonePermission", JSONObject().put("granted", true))
+            } else {
+                microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
+
+    fun hasLocationPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun requestLocationPermissionFromJs() {
+        runOnUiThread {
+            if (hasLocationPermission()) {
+                dispatchToJs("native:locationPermission", JSONObject().put("granted", true))
+            } else {
+                locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+            }
+        }
+    }
+
+    fun openSystemAppSettings() {
+        runOnUiThread {
+            try {
+                val intent = Intent(
+                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", packageName, null)
+                )
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun recenterNativeAr() {
+        arCoreController.recenterOrigin()
+        dispatchToJs(
+            "native:arPose",
+            arCoreController.buildPosePayload(0f, 0f, 0f, 0f, 0f, 0f, 1f, "TRACKING", 1)
+        )
     }
 
     fun startNativeCamera(quality: String) {

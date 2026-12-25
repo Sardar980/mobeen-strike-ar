@@ -59,16 +59,55 @@ export interface CoverFrame {
 }
 
 export type WeaponSlotCategory = 'primary' | 'secondary';
+export type CameraMode = 'fp' | 'tp';
+export type CurrencyType = 'strike_coins' | 'elite_diamonds';
+export type RoomCodeLength = 6 | 8 | 10;
+export type VehicleType =
+  | 'military_jeep'
+  | 'armored_suv'
+  | 'sports_car'
+  | 'combat_moto'
+  | 'cargo_truck'
+  | 'patrol_boat'
+  | 'recon_heli';
 
 export type WeaponId =
-  // Secondary weapons (preserving exact requested Viper Pistol, Gaper, Onyx progression)
+  // 1. Primary Slot — 10 Distinct Pistols (plus legacy aliases)
+  | 'glock_17'
+  | 'glock_18'
+  | 'desert_eagle'
+  | 'm1911'
+  | 'beretta_m9'
+  | 'usp'
+  | 'p226'
+  | 'five_seven'
+  | 'p250'
+  | 'revolver_357'
   | 'viper_pistol'
   | 'gaper'
   | 'onyx'
   | 'phantom_9'
   | 'solaris_sidearm'
   | 'mythic_eclipse'
-  // Primary futuristic laser-tag weapons
+  // 2. Secondary Slot — 18 Distinct Main Guns: Rifles, SMGs, Shotguns, Snipers, DMR, LMG (plus legacy aliases)
+  | 'ak_47'
+  | 'ak_74'
+  | 'm4a1'
+  | 'scar_l'
+  | 'aug'
+  | 'famas'
+  | 'g36'
+  | 'mp5'
+  | 'uzi'
+  | 'mp7'
+  | 'p90'
+  | 'vector'
+  | 'ump45'
+  | 'm870_shotgun'
+  | 'spas_12'
+  | 'awm_sniper'
+  | 'mk14_dmr'
+  | 'm249_lmg'
   | 'vanguard_plasma'
   | 'hyperion_smg'
   | 'nova_scatter'
@@ -85,8 +124,11 @@ export type TacticalId =
   | 'drone_disruptor';
 
 export type GrenadeId =
-  | 'energy_grenade'
+  | 'frag_grenade'
+  | 'smoke_grenade'
   | 'flashbang'
+  | 'stun_grenade'
+  | 'energy_grenade'
   | 'emp_pulse';
 
 export type AbilityId = TacticalId | GrenadeId;
@@ -115,8 +157,25 @@ export interface WeaponDefinition {
   accentColor: string;
   unlockLevel: number;
   unlockCost: number;
+  currency?: CurrencyType;
   soundType: 'pistol' | 'rifle' | 'smg' | 'shotgun' | 'sniper' | 'cannon' | 'dual';
-  modelShape: 'pistol' | 'heavy_pistol' | 'rifle' | 'smg' | 'shotgun' | 'sniper' | 'cannon' | 'dual';
+  modelShape:
+    | 'pistol'
+    | 'heavy_pistol'
+    | 'revolver'
+    | 'suppressed_pistol'
+    | 'rifle'
+    | 'ak_rifle'
+    | 'bullpup'
+    | 'smg'
+    | 'uzi'
+    | 'p90'
+    | 'vector'
+    | 'shotgun'
+    | 'sniper'
+    | 'lmg'
+    | 'cannon'
+    | 'dual';
 }
 
 export interface EquipmentDefinition {
@@ -130,6 +189,7 @@ export interface EquipmentDefinition {
   durationSec: number;
   maxChargesPerMatch: number;
   unlockCost: number;
+  currency?: CurrencyType;
   color: string;
 }
 
@@ -143,6 +203,7 @@ export interface CompanionDefinition {
   fireIntervalMs: number;
   shieldRegenBonus: number;
   unlockCost: number;
+  currency?: CurrencyType;
   color: string;
 }
 
@@ -155,6 +216,7 @@ export interface CharacterDefinition {
   primaryColor: string;
   visorColor: string;
   unlockCost: number;
+  currency?: CurrencyType;
   bonusText: string;
 }
 
@@ -172,13 +234,14 @@ export interface WeaponCustomization {
   skinId: string;
   primaryColor: string;
   energyColor: string;
-  animatedFinish: 'none' | 'plasma_pulse' | 'holo_grid' | 'solar_flux';
+  animatedFinish: 'none' | 'plasma_pulse' | 'holo_grid' | 'solar_flux' | 'camo_woodland' | 'camo_arctic' | 'camo_desert' | 'carbon_weave' | 'gold_metallic';
   optics?: boolean;
   energyCore?: boolean;
   coolingVent?: boolean;
 }
 
 export type MapId =
+  | 'open_world'
   | 'urban_outpost'
   | 'industrial_facility'
   | 'desert_outpost'
@@ -190,6 +253,7 @@ export type TeamId = 'alpha' | 'omega' | 'delta' | 'bravo' | 'ffa' | 'spectator'
 export type BotDifficulty = 'easy' | 'normal' | 'hard';
 
 export type GameModeId =
+  | 'open_world'
   | 'solo'
   | 'ffa'
   | 'tdm'
@@ -211,6 +275,9 @@ export type GameModeId =
   | 'casual'
   | 'drone_survival'
   | 'boss_hunt'
+  | 'elimination'
+  | 'objective_defense'
+  | 'coop_missions'
   | 'capture_core'
   | 'domination'
   | 'coop_boss_raid'
@@ -250,6 +317,11 @@ export type EnemyType =
 export interface MissionDefinition {
   id: string;
   order: number;
+  chapter?: number;
+  chapterTitle?: string;
+  location?: string;
+  storyBrief?: string;
+  mapId?: MapId;
   title: string;
   category: MissionCategory;
   difficulty: 'Beginner' | 'Standard' | 'Hard' | 'Elite' | 'Boss';
@@ -265,6 +337,7 @@ export interface MissionDefinition {
   enemyTypes: EnemyType[];
   xpReward: number;
   coinReward: number;
+  diamondReward?: number;
 }
 
 export interface PrivacySettings {
@@ -288,6 +361,7 @@ export interface AlertSettings {
 export interface PlayerProfile {
   id: string;
   player_code: string;
+  full_name?: string;
   username: string;
   display_name: string;
   country_code: string;
@@ -295,6 +369,8 @@ export interface PlayerProfile {
   avatar_url?: string | null;
   character_id: CharacterId;
   operator_gender?: 'male' | 'female';
+  skin_tone?: string;
+  hairstyle?: string;
   armor_skin: string;
   jacket_skin?: string;
   outfit_skin?: string;
@@ -302,6 +378,7 @@ export interface PlayerProfile {
   mask_skin?: string;
   backpack_skin?: string;
   gloves_skin?: string;
+  vehicle_skin?: string;
   emblem?: string;
   banner?: string;
   drone_skin: string;
@@ -346,7 +423,24 @@ export interface PlayerProfile {
 }
 
 export interface InventoryItemState {
-  item_type: 'primary' | 'secondary' | 'tactical' | 'grenade' | 'skin' | 'weapon_skin' | 'drone_skin' | 'character' | 'companion' | 'title' | 'badge' | 'attachment' | 'jacket' | 'outfit' | 'mask' | 'backpack';
+  item_type:
+    | 'primary'
+    | 'secondary'
+    | 'tactical'
+    | 'grenade'
+    | 'skin'
+    | 'weapon_skin'
+    | 'drone_skin'
+    | 'vehicle_skin'
+    | 'character'
+    | 'companion'
+    | 'title'
+    | 'badge'
+    | 'attachment'
+    | 'jacket'
+    | 'outfit'
+    | 'mask'
+    | 'backpack';
   item_id: string;
   rarity: RarityTier;
   upgrade_level: number;
@@ -360,8 +454,11 @@ export interface StoreTransaction {
   item_id: string;
   item_name: string;
   category: string;
+  currency?: CurrencyType;
   coins_spent: number;
   coins_earned: number;
+  diamonds_spent?: number;
+  diamonds_earned?: number;
   balance_after: number;
   created_at: string;
 }
@@ -467,6 +564,10 @@ export interface GameSettings {
   dynamicResolution: boolean;
   batterySaver: boolean;
   cameraQuality: CameraQuality;
+  cameraMode?: CameraMode;
+  buttonSize?: number;
+  autoPickup?: boolean;
+  rememberMe?: boolean;
   masterVolume: number;
   sfxVolume: number;
   musicVolume: number;

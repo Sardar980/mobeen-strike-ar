@@ -56,12 +56,11 @@ export function rarityBadge(r: RarityTier): string {
 export function renderCurrencyBadges(compact = false): string {
   const prof = backend.getProfile();
   if (!prof) return '';
+  const coins = prof.coins ?? 0;
   const diamonds = prof.diamonds ?? 120;
-  const platinum = prof.platinum ?? 25;
   return `
-    <span class="pill pill-diamond" title="Diamonds">💎 ${diamonds}</span>
-    <span class="pill pill-platinum" title="Platinum"><span class="plat-p">P</span> ${platinum}</span>
-    ${compact ? '' : `<span class="pill pill-pt" title="Tactical Points">⚡ ${prof.coins} PT</span>`}
+    <span class="pill pill-gold" title="Strike Coins — Earned through gameplay &amp; missions">🪙 ${coins}${compact ? '' : ' SC'}</span>
+    <span class="pill pill-diamond" title="Elite Diamonds — Premium Currency">💎 ${diamonds}${compact ? '' : ' ED'}</span>
   `;
 }
 
@@ -74,7 +73,7 @@ export function renderTopBar(title: string, showBack = true): string {
         <span class="top-bar-title">${esc(title)}</span>
       </div>
       <div class="row" style="gap:5px;">
-        ${prof ? `${renderCurrencyBadges(true)}<span class="pill pill-pt">⚡ ${prof.coins}</span>` : ''}
+        ${prof ? renderCurrencyBadges(true) : ''}
       </div>
     </div>
   `;
@@ -105,7 +104,7 @@ export function renderBottomNav(active: ScreenId): string {
 }
 
 export function renderBrandFooter(): string {
-  return `<div class="brand-footer"><span class="aaa-credit-gold" style="font-size:10px;letter-spacing:1.4px;">CREATED &amp; DESIGNED BY SARDAR MOBEEN</span><div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div></div>`;
+  return `<div class="brand-footer"><span class="aaa-credit-gold" style="font-size:10px;letter-spacing:1.4px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</span><div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div></div>`;
 }
 
 export function bindCommonNav(root: HTMLElement, onNavigate: (screen: ScreenId) => void): void {

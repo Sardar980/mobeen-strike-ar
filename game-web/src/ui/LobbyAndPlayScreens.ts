@@ -7,6 +7,7 @@ import { multiplayerSync } from '../backend/MultiplayerSync';
 import {
   ARMOR_SKINS,
   BOSS_DEFINITIONS,
+  GAME_NEWS,
   JACKET_SKINS,
   MISSIONS,
   OUTFIT_SKINS,
@@ -15,7 +16,7 @@ import {
 import { nativeBridge } from '../native/NativeBridge';
 import type { MatchSummaryPayload3D } from '../three/ThreeAREngine';
 import { ThreeLobbyScene } from '../three/ThreeLobbyScene';
-import type { BotDifficulty, GameModeId, MapId, MatchLaunchConfig, MatchRecord, TeamId } from '../types/game';
+import type { BotDifficulty, GameModeId, MapId, MatchLaunchConfig, MatchRecord, RoomCodeLength, TeamId } from '../types/game';
 import {
   bindCommonNav,
   esc,
@@ -35,61 +36,44 @@ export interface AppActions {
 }
 
 // ============================================================================
-// 0. AAA CINEMATIC STARTUP / SPLASH / LOADING SCREEN
+// 0. AAA CINEMATIC STARTUP / SPLASH / LOADING SCREEN (WITH ORIGINAL AAA ART)
 // ============================================================================
 export function renderSplashScreen(root: HTMLElement, onEnter: () => void): () => void {
   root.innerHTML = `
-    <div class="aaa-splash-root">
-      <canvas id="splash-3d-canvas" style="position:absolute;inset:0;width:100%;height:100%;z-index:0;opacity:0.62;"></canvas>
-      <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 35%, rgba(0,240,255,0.08) 0%, rgba(4,8,20,0.88) 78%);z-index:1;pointer-events:none;"></div>
+    <div class="aaa-splash-root" style="background:linear-gradient(180deg,rgba(4,8,18,0.45) 0%,rgba(4,8,18,0.88) 85%), url('art/startup_hero_bg.jpg') center/cover no-repeat;">
+      <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 30%, rgba(250,204,21,0.08) 0%, rgba(4,8,18,0.78) 78%);z-index:1;pointer-events:none;"></div>
 
       <div style="position:relative;z-index:2;width:100%;max-width:440px;display:flex;flex-direction:column;align-items:center;gap:14px;">
-        <div class="aaa-subtitle" style="opacity:0.95;">TACTICAL COMBAT &bull; NEXT GENERATION</div>
+        <div class="aaa-subtitle" style="opacity:0.95;letter-spacing:2.4px;">OPEN-WORLD TACTICAL FPS &bull; REAL-WORLD AR</div>
 
-        <div style="padding:14px 20px;border-radius:18px;border:1px solid rgba(250,204,21,0.34);background:linear-gradient(160deg,rgba(10,18,38,0.86),rgba(6,11,24,0.92));box-shadow:0 0 42px rgba(0,240,255,0.16), inset 0 0 24px rgba(250,204,21,0.08);width:100%;">
-          <div style="width:58px;height:58px;margin:0 auto 10px;border-radius:16px;border:1.5px solid #facc15;background:radial-gradient(circle,#1e293b 0%,#060b18 85%);display:flex;align-items:center;justify-content:center;font-size:28px;box-shadow:0 0 22px rgba(250,204,21,0.35);">
+        <div style="padding:18px 20px;border-radius:16px;border:1px solid rgba(212,166,74,0.45);background:linear-gradient(160deg,rgba(8,14,26,0.82),rgba(4,8,16,0.92));box-shadow:0 16px 48px rgba(0,0,0,0.65), inset 0 0 24px rgba(212,166,74,0.08);width:100%;backdrop-filter:blur(8px);">
+          <div style="width:54px;height:54px;margin:0 auto 10px;border-radius:14px;border:1.5px solid #d4a64a;background:radial-gradient(circle,#1e293b 0%,#060b18 85%);display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 0 22px rgba(212,166,74,0.38);">
             &#9889;
           </div>
           <h1 class="aaa-title" style="margin:0;">MOBEEN STRIKE AR</h1>
-          <div class="aaa-tagline" style="margin-top:8px;">Immersive 3D Combat. Real-World AR. Ultimate Multiplayer.</div>
+          <div class="aaa-tagline" style="margin-top:8px;">Realistic 3D Combat &bull; Drivable Vehicles &bull; Real-World AR</div>
         </div>
 
         <div style="width:100%;margin-top:4px;">
-          <div class="bar-track" style="height:6px;background:rgba(15,23,42,0.85);border:1px solid rgba(250,204,21,0.28);">
+          <div class="bar-track" style="height:6px;background:rgba(15,23,42,0.88);border:1px solid rgba(212,166,74,0.32);">
             <div id="splash-progress" class="bar-fill bar-fill-gold" style="width:18%;transition:width 0.35s ease;"></div>
           </div>
-          <div id="splash-status" style="font-size:10px;letter-spacing:1.6px;color:#94a3b8;margin-top:6px;text-transform:uppercase;">
-            INITIALIZING 3D AR ENGINE &amp; TACTICAL SYSTEMS...
+          <div id="splash-status" style="font-size:10px;letter-spacing:1.6px;color:#cbd5e1;margin-top:6px;text-transform:uppercase;">
+            LOADING 3D ARSENAL, OPEN-WORLD FRONTIER &amp; AR CORE...
           </div>
         </div>
 
-        <button id="btn-enter-battlefield" class="btn btn-gold btn-block" style="min-height:52px;font-size:15px;letter-spacing:2.2px;box-shadow:0 0 28px rgba(250,204,21,0.38);">
+        <button id="btn-enter-battlefield" class="btn btn-gold btn-block" style="min-height:52px;font-size:15px;letter-spacing:2.2px;box-shadow:0 0 32px rgba(212,166,74,0.42);">
           ENTER THE BATTLEFIELD
         </button>
 
         <div style="margin-top:10px;display:flex;flex-direction:column;align-items:center;gap:4px;">
-          <div class="aaa-credit-gold" style="font-size:11px;letter-spacing:2px;">CREATED &amp; DESIGNED BY</div>
-          <div class="aaa-credit-gold" style="font-size:13px;letter-spacing:2.8px;">SARDAR MOBEEN</div>
+          <div class="aaa-credit-gold" style="font-size:11px;letter-spacing:2.2px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
           <div class="aaa-studio-sub" style="margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
         </div>
       </div>
     </div>
   `;
-
-  const canvas = root.querySelector('#splash-3d-canvas') as HTMLCanvasElement | null;
-  let lobbyScene: ThreeLobbyScene | null = null;
-  if (canvas) {
-    try {
-      lobbyScene = new ThreeLobbyScene(canvas, {
-        characterId: 'vanguard_ops',
-        armorColor: '#00f0ff',
-        weaponId: 'vanguard_plasma',
-        graphics: backend.getSettings().graphics === 'ultra' ? 'high' : backend.getSettings().graphics,
-      });
-    } catch {
-      // Headless / WebGL fallback handled gracefully
-    }
-  }
 
   let entered = false;
   const proceed = () => {
@@ -103,11 +87,11 @@ export function renderSplashScreen(root: HTMLElement, onEnter: () => void): () =
   const stat = root.querySelector('#splash-status') as HTMLElement | null;
   const t1 = window.setTimeout(() => {
     if (prog) prog.style.width = '64%';
-    if (stat) stat.textContent = 'CALIBRATING AR SENSORS & MULTIPLAYER SYNC...';
+    if (stat) stat.textContent = 'INITIALIZING DEDICATED AUTH, WEBRTC COMMS & AR SENSORS...';
   }, 420);
   const t2 = window.setTimeout(() => {
     if (prog) prog.style.width = '100%';
-    if (stat) stat.textContent = 'SYSTEMS ONLINE — READY TO DEPLOY';
+    if (stat) stat.textContent = 'SYSTEMS ONLINE — READY FOR DEPLOYMENT';
   }, 1050);
 
   root.querySelector('#btn-enter-battlefield')?.addEventListener('click', proceed);
@@ -115,12 +99,11 @@ export function renderSplashScreen(root: HTMLElement, onEnter: () => void): () =
   return () => {
     window.clearTimeout(t1);
     window.clearTimeout(t2);
-    lobbyScene?.dispose();
   };
 }
 
 // ============================================================================
-// 1. AUTHENTICATION SCREEN (Dedicated Mobeen Strike AR Google, Email, Reset & Offline Guest)
+// 1. AUTHENTICATION SCREEN (Dedicated Mobeen Strike AR Google, Email, Reset, Remember Me & Guest)
 // ============================================================================
 export function renderAuthScreen(root: HTMLElement, actions: AppActions, pendingRoomCode = ''): void {
   let tab: 'login' | 'signup' | 'forgot' = 'login';
@@ -130,18 +113,19 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
 
   const draw = () => {
     const cleanCode = pendingRoomCode.trim().toUpperCase();
+    const rememberChecked = backend.getSettings().rememberMe !== false;
     root.innerHTML = `
-      <div class="screen">
+      <div class="screen" style="background:linear-gradient(180deg,rgba(6,10,18,0.82),rgba(4,8,16,0.96)), url('art/startup_hero_bg.jpg') center/cover no-repeat;">
         <div class="scroll-body" style="padding-bottom:24px;">
-          <div class="hero-card" style="text-align:center;border-color:rgba(250,204,21,0.34);">
+          <div class="hero-card" style="text-align:center;border-color:rgba(212,166,74,0.4);">
             <div class="aaa-subtitle" style="font-size:10px;margin-bottom:4px;">TACTICAL COMBAT &bull; NEXT GENERATION</div>
             <h1 class="aaa-title" style="margin:0;font-size:26px;">MOBEEN STRIKE AR</h1>
-            <div class="aaa-tagline" style="margin-top:4px;font-size:11px;">Immersive 3D Combat. Real-World AR. Ultimate Multiplayer.</div>
+            <div class="aaa-tagline" style="margin-top:4px;font-size:11px;">Immersive 3D Open World. Real-World AR. Ultimate Multiplayer.</div>
             <div style="margin-top:8px;">
               <span class="pill pill-emerald">☁️ Dedicated Mobeen Strike AR Auth</span>
             </div>
             <div style="margin-top:8px;">
-              <div class="aaa-credit-gold" style="font-size:10px;letter-spacing:1.8px;">CREATED &amp; DESIGNED BY SARDAR MOBEEN</div>
+              <div class="aaa-credit-gold" style="font-size:10px;letter-spacing:1.8px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
               <div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
             </div>
           </div>
@@ -172,7 +156,7 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
               🕶️ Play Offline Guest Mode (Zero Internet Needed)
             </button>
             <div style="font-size:11px;color:#94a3b8;text-align:center;margin-bottom:12px;">
-              Offline Guest progress (Tactical Points, XP, Weapons &amp; Missions) safely merges once when you link Google or Email later.
+              Offline Guest progress (Strike Coins, XP, Weapons &amp; Missions) safely merges once when you link Google or Email later.
             </div>
 
             <div class="tabs">
@@ -184,19 +168,26 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
             ${
               tab === 'login'
                 ? `<form id="form-login">
-                    <div class="field"><label>Email</label><input class="input" type="email" id="l-email" required placeholder="commander@gmail.com" /></div>
+                    <div class="field"><label>Email / Gmail</label><input class="input" type="email" id="l-email" required placeholder="commander@gmail.com" /></div>
                     <div class="field"><label>Password</label><input class="input" type="password" id="l-pass" required placeholder="••••••••" /></div>
-                    <button type="submit" class="btn btn-primary btn-block">ENTER THE BATTLEFIELD</button>
-                    <div style="text-align:right;margin-top:8px;">
+                    <div class="row-between" style="margin-bottom:10px;">
+                      <label class="row" style="font-size:12px;color:#cbd5e1;cursor:pointer;">
+                        <input type="checkbox" id="l-remember" ${rememberChecked ? 'checked' : ''} /> Remember Me / Save Login
+                      </label>
                       <button type="button" id="btn-go-forgot" class="btn btn-sm btn-ghost" style="min-height:28px;font-size:11px;">Forgot Password?</button>
                     </div>
+                    <button type="submit" class="btn btn-primary btn-block">ENTER THE BATTLEFIELD</button>
                   </form>`
                 : tab === 'signup'
                 ? `<form id="form-signup">
-                    <div class="field"><label>Callsign / Username (3-20 chars)</label><input class="input" id="s-user" required minlength="3" maxlength="20" placeholder="SardarMobeen" /></div>
-                    <div class="field"><label>Email</label><input class="input" type="email" id="s-email" value="${esc(signupVerifyEmail)}" required placeholder="commander@gmail.com" /></div>
+                    <div class="field"><label>Full Name</label><input class="input" id="s-fullname" required minlength="2" maxlength="48" placeholder="Sardar Mobeen" /></div>
+                    <div class="field"><label>Username / Callsign (3-20 chars)</label><input class="input" id="s-user" required minlength="3" maxlength="20" placeholder="SardarMobeen" /></div>
+                    <div class="field"><label>Gmail / Email Address</label><input class="input" type="email" id="s-email" value="${esc(signupVerifyEmail)}" required placeholder="commander@gmail.com" /></div>
                     <div class="field"><label>Password (6+ chars)</label><input class="input" type="password" id="s-pass" required minlength="6" placeholder="••••••••" /></div>
                     <div class="field"><label>Confirm Password</label><input class="input" type="password" id="s-pass2" required minlength="6" placeholder="Re-enter password" /></div>
+                    <label class="row" style="font-size:11px;color:#cbd5e1;margin-bottom:10px;cursor:pointer;">
+                      <input type="checkbox" id="s-terms" required /> I accept the Mobeen Strike AR Safe-Play &amp; Fair-Play Terms
+                    </label>
                     <button type="submit" class="btn btn-primary btn-block">Create Permanent Account</button>
                   </form>
                   ${
@@ -209,7 +200,7 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
                   }`
                 : `<form id="form-forgot">
                     <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">
-                      Enter your registered email to receive an official Mobeen Strike AR password-reset link. Opening the link opens the dedicated Password Reset screen.
+                      Enter your registered email to receive an official Mobeen Strike AR password-reset link.
                     </div>
                     <div class="field"><label>Registered Email</label><input class="input" type="email" id="f-email" required placeholder="commander@gmail.com" /></div>
                     ${resetCooldownMsg ? `<div style="font-size:11px;color:#facc15;margin-bottom:8px;">${esc(resetCooldownMsg)}</div>` : ''}
@@ -219,9 +210,9 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
           </div>
 
           <div class="card">
-            <div class="card-title">🛡️ Safe Play &amp; Privacy</div>
+            <div class="card-title">🛡️ Privacy &amp; On-Demand Permissions</div>
             <div style="font-size:12px;color:#94a3b8;line-height:1.5;">
-              Stand comfortably in a clear area. Your rear camera feed remains 100% on-device for 3D AR gameplay and is never recorded or uploaded.
+              Camera is requested ONLY when you open AR mode. Microphone is requested ONLY if you enable WebRTC Team Voice Chat. Nothing is ever recorded or uploaded.
             </div>
           </div>
         </div>
@@ -246,9 +237,11 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
 
     root.querySelector('#form-login')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const remember = (root.querySelector('#l-remember') as HTMLInputElement)?.checked ?? true;
       const res = await backend.signInEmail(
         (root.querySelector('#l-email') as HTMLInputElement).value,
-        (root.querySelector('#l-pass') as HTMLInputElement).value
+        (root.querySelector('#l-pass') as HTMLInputElement).value,
+        remember
       );
       if (res.ok) { showToast('Signed in successfully!'); actions.navigate('lobby'); }
       else showToast(res.error || 'Invalid email or password');
@@ -256,9 +249,15 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
 
     root.querySelector('#form-signup')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const fullName = (root.querySelector('#s-fullname') as HTMLInputElement).value.trim();
       const p1 = (root.querySelector('#s-pass') as HTMLInputElement).value;
       const p2 = (root.querySelector('#s-pass2') as HTMLInputElement).value;
+      const accepted = (root.querySelector('#s-terms') as HTMLInputElement)?.checked;
       const emailVal = (root.querySelector('#s-email') as HTMLInputElement).value.trim();
+      if (!accepted) {
+        showToast('Please accept the Safe-Play & Fair-Play Terms to create an account.');
+        return;
+      }
       if (p1 !== p2) {
         showToast('Passwords do not match. Please confirm your password.');
         return;
@@ -266,7 +265,8 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
       const res = await backend.signUpEmail(
         emailVal,
         p1,
-        (root.querySelector('#s-user') as HTMLInputElement).value
+        (root.querySelector('#s-user') as HTMLInputElement).value,
+        fullName
       );
       showToast(res.ok ? res.message || 'Account created!' : res.error || 'Sign up failed');
       if (res.ok && backend.getProfile()) {
@@ -457,7 +457,7 @@ export function renderResetPasswordScreen(root: HTMLElement, actions: AppActions
 }
 
 // ============================================================================
-// 2. COMPLETE ANIMATED 3D MILITARY SCI-FI HOME LOBBY
+// 2. COMPLETE AAA ANIMATED 3D MILITARY HANGAR HOME LOBBY
 // ============================================================================
 export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () => void {
   const prof = backend.getProfile()!;
@@ -465,8 +465,8 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
   const settings = backend.getSettings();
   const loadout = backend.getActiveLoadout();
   const armorSkin = ARMOR_SKINS.find((s) => s.id === prof.armor_skin) || ARMOR_SKINS[0];
-  const jacketDef = JACKET_SKINS.find((j) => j.id === (prof.jacket_skin || 'field_parka')) || JACKET_SKINS[0];
-  const outfitDef = OUTFIT_SKINS.find((o) => o.id === (prof.outfit_skin || 'urban_bdu')) || OUTFIT_SKINS[0];
+  const jacketDef = JACKET_SKINS.find((j) => j.id === (prof.jacket_skin || 'field_olive')) || JACKET_SKINS[0];
+  const outfitDef = OUTFIT_SKINS.find((o) => o.id === (prof.outfit_skin || 'ranger_bdu')) || OUTFIT_SKINS[0];
 
   const nextLevelXp = Math.pow(prof.level, 2) * 180;
   const xpPct = Math.min(100, Math.round((prof.xp / Math.max(1, nextLevelXp)) * 100));
@@ -474,24 +474,45 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
   const onlineFriends = state.friends.filter((f) => f.status === 'accepted' && f.online_status === 'online').length;
   const today = new Date().toISOString().slice(0, 10);
   const dailyReady = prof.last_daily_claim_date !== today;
+  let showNews = false;
+
+  const renderNewsModal = () =>
+    showNews
+      ? `<div style="position:fixed;inset:0;z-index:40;background:rgba(4,8,16,0.88);display:flex;align-items:center;justify-content:center;padding:16px;pointer-events:auto;">
+          <div class="card card-neon" style="max-width:440px;width:100%;max-height:80vh;overflow:auto;">
+            <div class="row-between" style="margin-bottom:10px;">
+              <b style="color:#facc15;font-size:15px;">📰 GAME NEWS &amp; EVENTS</b>
+              <button id="btn-close-news" class="btn btn-sm btn-ghost">✕</button>
+            </div>
+            ${GAME_NEWS.map(
+              (n) => `<div style="padding:10px;border-radius:10px;background:rgba(15,23,42,0.75);border-left:3px solid ${n.accent};margin-bottom:8px;">
+                <div style="font-size:10px;font-weight:900;color:${n.accent};letter-spacing:1px;">${esc(n.tag)}</div>
+                <div style="font-weight:800;font-size:13px;margin:2px 0;">${esc(n.title)}</div>
+                <div style="font-size:11px;color:#cbd5e1;line-height:1.45;">${esc(n.body)}</div>
+              </div>`
+            ).join('')}
+          </div>
+        </div>`
+      : '';
 
   root.innerHTML = `
-    <div class="screen" style="position:relative;">
-      <!-- Fullscreen Live Animated Three.js 3D Military Base + Drones + Operator -->
-      <canvas id="lobby-3d-canvas" style="position:absolute;inset:0;width:100%;height:100%;z-index:0;"></canvas>
+    <div class="screen" style="position:relative;background:linear-gradient(180deg,rgba(4,8,18,0.28),rgba(4,8,18,0.72)), url('art/lobby_hangar_bg.jpg') center/cover no-repeat;">
+      <!-- Fullscreen Transparent Three.js Full-Body Head-to-Toe 3D Operator over AAA Hangar Artwork -->
+      <canvas id="lobby-3d-canvas" style="position:absolute;inset:0;width:100%;height:100%;z-index:1;"></canvas>
+      <div id="lobby-news-slot"></div>
 
       <div style="position:relative;z-index:2;display:flex;flex-direction:column;height:100%;pointer-events:none;">
         <!-- Top Military Command HUD Bar -->
-        <div class="top-bar" style="pointer-events:auto;background:rgba(5,10,24,0.82);">
+        <div class="top-bar" style="pointer-events:auto;background:rgba(5,10,22,0.82);backdrop-filter:blur(8px);">
           <div class="row" data-nav="profile" style="cursor:pointer;">
-            <div style="width:40px;height:40px;border-radius:10px;border:1.5px solid #00f0ff;background:rgba(0,240,255,0.14);display:flex;align-items:center;justify-content:center;font-size:20px;">
+            <div style="width:40px;height:40px;border-radius:10px;border:1.5px solid #d4a64a;background:rgba(212,166,74,0.14);display:flex;align-items:center;justify-content:center;font-size:20px;">
               ${getAvatarEmoji(prof.avatar_id)}
             </div>
             <div>
               <div style="font-weight:900;font-size:13px;letter-spacing:0.4px;">
                 ${prof.squad_tag ? `<span style="color:#facc15;">[${esc(prof.squad_tag)}]</span> ` : ''}${esc(prof.display_name)}
               </div>
-              <div style="font-size:10px;color:#00f0ff;">${esc(prof.rank_tier)} • LV ${prof.level} • ${esc(prof.player_code)}</div>
+              <div style="font-size:10px;color:#38bdf8;">${esc(prof.rank_tier)} • LV ${prof.level} • ${esc(prof.player_code)}</div>
             </div>
           </div>
 
@@ -505,21 +526,24 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
         </div>
 
         <!-- XP & AAA Studio Branding Strip -->
-        <div style="padding:6px 12px;pointer-events:auto;background:linear-gradient(180deg,rgba(5,10,24,0.82),transparent);">
-          <div class="bar-track" style="height:5px;margin-bottom:4px;"><div class="bar-fill" style="width:${xpPct}%"></div></div>
+        <div style="padding:6px 12px;pointer-events:auto;background:linear-gradient(180deg,rgba(5,10,22,0.82),transparent);">
+          <div class="bar-track" style="height:5px;margin-bottom:4px;"><div class="bar-fill bar-fill-gold" style="width:${xpPct}%"></div></div>
           <div class="row-between" style="font-size:10px;color:#cbd5e1;">
             <span>XP ${prof.xp}/${nextLevelXp} &bull; Pass T${prof.battle_pass_tier}/15</span>
             <span class="aaa-credit-gold" style="font-size:9px;letter-spacing:1.2px;">MOBEEN STRIKE AR</span>
           </div>
           <div style="text-align:right;font-size:8px;letter-spacing:1.1px;color:#94a3b8;margin-top:1px;">
-            CREATED &amp; DESIGNED BY SARDAR MOBEEN &bull; A MOBEEN DIGITAL STUDIOS PRODUCTION
+            DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN &bull; A MOBEEN DIGITAL STUDIOS PRODUCTION
           </div>
         </div>
 
-        <!-- Center Interactive 3D Character Viewport (drag to spin 3D character!) -->
+        <!-- Center Interactive 3D Character Viewport (drag to spin head-to-toe 3D operator!) -->
         <div style="flex:1;display:flex;justify-content:space-between;align-items:flex-start;padding:10px 12px;">
           <!-- Left Quick Action Rail -->
-          <div style="display:flex;flex-direction:column;gap:8px;pointer-events:auto;">
+          <div style="display:flex;flex-direction:column;gap:7px;pointer-events:auto;">
+            <button id="btn-open-news" class="btn btn-sm btn-gold" style="justify-content:flex-start;">
+              📰 News &amp; Events
+            </button>
             <button class="btn btn-sm btn-ghost" data-nav="battlepass" style="justify-content:flex-start;">
               🎖️ Pass T${prof.battle_pass_tier}
             </button>
@@ -540,6 +564,7 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
           <!-- Right Status Pills -->
           <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:auto;">
             <span class="pill ${prof.is_guest ? 'pill-gold' : 'pill-emerald'}">${prof.is_guest ? '🕶️ Offline Guest' : '☁️ Cloud Linked'}</span>
+            <span class="pill" style="font-size:10px;">👁️ ${(settings.cameraMode || 'fp').toUpperCase()} View</span>
             ${dailyReady ? `<button id="btn-lobby-daily" class="btn btn-primary btn-sm">🎁 Daily Bonus</button>` : ''}
             <span class="pill" style="font-size:10px;">↔ Drag 3D Operator</span>
           </div>
@@ -547,13 +572,14 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
 
         <!-- Bottom Action Dock above Nav -->
         <div style="padding:0 12px 74px;pointer-events:auto;">
-          <div class="row" style="gap:10px;margin-bottom:6px;">
-            <button id="btn-instant-solo" class="btn btn-emerald" style="flex:1;min-height:50px;">📷 SOLO 3D AR</button>
-            <button class="btn btn-primary" data-nav="play" style="flex:1.35;min-height:50px;font-size:15px;">⚡ ENTER PLAY</button>
+          <div class="row" style="gap:8px;margin-bottom:6px;">
+            <button id="btn-instant-openworld" class="btn btn-gold" style="flex:1.15;min-height:48px;font-size:13px;">🌍 OPEN WORLD</button>
+            <button id="btn-instant-solo" class="btn btn-emerald" style="flex:0.95;min-height:48px;font-size:12px;">📷 SOLO AR</button>
+            <button class="btn btn-primary" data-nav="play" style="flex:1.15;min-height:48px;font-size:13px;">⚔️ MULTIPLAYER</button>
           </div>
           <div class="grid-3">
-            <button class="btn btn-sm btn-ghost" data-nav="army">🔫 Army</button>
-            <button class="btn btn-sm btn-ghost" data-nav="factory">🏭 Factory</button>
+            <button class="btn btn-sm btn-ghost" data-nav="army">🔫 Loadout</button>
+            <button class="btn btn-sm btn-ghost" data-nav="factory">🎨 Skins</button>
             <button class="btn btn-sm btn-primary" data-nav="store">🛒 Store</button>
           </div>
         </div>
@@ -565,16 +591,31 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
 
   bindCommonNav(root, actions.navigate);
 
+  const newsSlot = root.querySelector('#lobby-news-slot') as HTMLElement;
+  const syncNews = () => {
+    newsSlot.innerHTML = renderNewsModal();
+    newsSlot.querySelector('#btn-close-news')?.addEventListener('click', () => {
+      showNews = false;
+      syncNews();
+    });
+  };
+  root.querySelector('#btn-open-news')?.addEventListener('click', () => {
+    showNews = true;
+    syncNews();
+  });
+
   const canvas = root.querySelector('#lobby-3d-canvas') as HTMLCanvasElement;
   let scene: ThreeLobbyScene | null = null;
   try {
     scene = new ThreeLobbyScene(canvas, {
       characterId: prof.character_id,
       armorColor: armorSkin.color,
-      weaponId: loadout.primary,
+      weaponId: loadout.secondary || loadout.primary,
       graphics: settings.graphics === 'ultra' ? 'high' : settings.graphics,
       outfit: {
         gender: prof.operator_gender || 'male',
+        skinTone: prof.skin_tone || 'tan',
+        hairstyle: prof.hairstyle || 'tactical_fade',
         jacketColor: jacketDef.color,
         pantColor: outfitDef.pantColor,
         bootColor: outfitDef.bootColor,
@@ -584,13 +625,17 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
     // WebGL fallback handled gracefully
   }
 
+  root.querySelector('#btn-instant-openworld')?.addEventListener('click', () => {
+    actions.launchMatch({ mode: 'open_world', mapId: 'open_world', title: 'OPEN WORLD FRONTIER (260M)' });
+  });
+
   root.querySelector('#btn-instant-solo')?.addEventListener('click', () => {
     actions.launchMatch({ mode: 'solo', title: 'SOLO 3D AR DRONE BATTLE' });
   });
 
   root.querySelector('#btn-lobby-daily')?.addEventListener('click', async () => {
     const res = await backend.claimDailyLoginReward();
-    showToast(res.ok ? `Claimed +${res.coins} Tactical Points!` : res.error || 'Already claimed');
+    showToast(res.ok ? `Claimed +${res.coins} Strike Coins!` : res.error || 'Already claimed');
     actions.refresh();
   });
 
@@ -1006,13 +1051,16 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
           ${
             tab === 'solo'
               ? `
-              <div class="hero-card">
-                <div class="row-between"><span class="pill pill-emerald">📷 Real Camera 3D AR</span><span class="pill pill-gold">Auto-Landscape Ready</span></div>
-                <h3 style="margin:8px 0 4px;">SOLO 3D AR OPERATION</h3>
+              <div class="hero-card" style="border-color:rgba(212,166,74,0.45);background:linear-gradient(155deg,rgba(24,32,48,0.92),rgba(10,16,28,0.96));">
+                <div class="row-between"><span class="pill pill-gold">🌍 260m × 260m OPEN WORLD</span><span class="pill pill-emerald">7 Drivable Vehicles</span></div>
+                <h3 style="margin:8px 0 4px;">OPEN WORLD FRONTIER — FREE ROAM</h3>
                 <div style="font-size:12px;color:#cbd5e1;margin-bottom:12px;">
-                  Activate your sharp HD rear camera immediately. Battle realistic multi-rotor Recon Quadcopters, Surveillance UAVs, Heavy Hexacopters &amp; Boss Drones right inside your room.
+                  Explore 6 seamless biomes (City HQ, Military Airbase, Industrial Warehouses, Desert FOB, Pine Forest, Azure Lake with swimming), breach interactive doors, talk to Commander Relay, toggle Day/Night/Rain &amp; drive Jeeps, SUVs, Sports Cars, Motorcycles, Trucks, Speedboats &amp; Helicopters!
                 </div>
-                <button id="btn-solo-go" class="btn btn-primary btn-block">⚡ LAUNCH SOLO 3D AR</button>
+                <div class="grid-2">
+                  <button id="btn-openworld-go" class="btn btn-gold">🌍 LAUNCH OPEN WORLD</button>
+                  <button id="btn-solo-go" class="btn btn-emerald">📷 SOLO 3D AR</button>
+                </div>
               </div>
 
               <div class="grid-2" style="margin-bottom:12px;">
@@ -1026,6 +1074,21 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                   <span class="mode-tile-title">Training Ground</span>
                   <span class="mode-tile-sub">3D targets, bots &amp; AR calibration</span>
                 </button>
+                <button class="mode-tile" data-quick-mode="elimination" data-quick-title="TACTICAL ELIMINATION">
+                  <span class="mode-tile-icon">💀</span>
+                  <span class="mode-tile-title">Elimination</span>
+                  <span class="mode-tile-sub">High-stakes tactical squad wipe</span>
+                </button>
+                <button class="mode-tile" data-quick-mode="objective_defense" data-quick-title="OBJECTIVE DEFENSE">
+                  <span class="mode-tile-icon">🛡️</span>
+                  <span class="mode-tile-title">Objective Defense</span>
+                  <span class="mode-tile-sub">Fortify &amp; defend relay core</span>
+                </button>
+                <button class="mode-tile" data-quick-mode="coop_missions" data-quick-title="CO-OP TACTICAL MISSIONS">
+                  <span class="mode-tile-icon">🤝</span>
+                  <span class="mode-tile-title">Co-op Missions</span>
+                  <span class="mode-tile-sub">Squad objectives vs Syndicate</span>
+                </button>
                 <button class="mode-tile" data-quick-mode="capture_core" data-quick-title="CAPTURE THE CORE">
                   <span class="mode-tile-icon">💠</span>
                   <span class="mode-tile-title">Capture the Core</span>
@@ -1034,7 +1097,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                 <button class="mode-tile" data-quick-mode="domination" data-quick-title="SECTOR DOMINATION">
                   <span class="mode-tile-icon">🚩</span>
                   <span class="mode-tile-title">Domination</span>
-                  <span class="mode-tile-sub">Hold 3D AR zones to 100% control</span>
+                  <span class="mode-tile-sub">Hold 3D zones to 100% control</span>
                 </button>
                 <button class="mode-tile" data-quick-mode="extraction" data-quick-title="TACTICAL EXTRACTION">
                   <span class="mode-tile-icon">🚁</span>
@@ -1044,37 +1107,12 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                 <button class="mode-tile" data-quick-mode="cyber_war" data-quick-title="CYBER WAR">
                   <span class="mode-tile-icon">⚡</span>
                   <span class="mode-tile-title">Cyber War</span>
-                  <span class="mode-tile-sub">EMP &amp; Stealth drone tactical warfare</span>
-                </button>
-                <button class="mode-tile" data-quick-mode="alien_invasion" data-quick-title="ALIEN MACHINE INVASION">
-                  <span class="mode-tile-icon">👾</span>
-                  <span class="mode-tile-title">Alien Machine Invasion</span>
-                  <span class="mode-tile-sub">Swarm assault + Leviathan core</span>
-                </button>
-                <button class="mode-tile" data-quick-mode="mech_battles" data-quick-title="HEAVY MECH BATTLES">
-                  <span class="mode-tile-icon">🤖</span>
-                  <span class="mode-tile-title">Mech Battles</span>
-                  <span class="mode-tile-sub">Armored Titan mechs &amp; weakpoints</span>
+                  <span class="mode-tile-sub">EMP &amp; Stealth drone warfare</span>
                 </button>
                 <button class="mode-tile" data-quick-mode="coop_boss_raid" data-quick-title="CO-OP BOSS RAID">
                   <span class="mode-tile-icon">🔥</span>
                   <span class="mode-tile-title">Co-op Boss Raid</span>
                   <span class="mode-tile-sub">Multi-phase Titan boss raid</span>
-                </button>
-                <button class="mode-tile" data-quick-mode="squad_missions" data-quick-title="SQUAD OPERATIONS">
-                  <span class="mode-tile-icon">🛡️</span>
-                  <span class="mode-tile-title">Squad Missions</span>
-                  <span class="mode-tile-sub">Objective-driven squad assault</span>
-                </button>
-                <button class="mode-tile" data-quick-mode="daily_challenge" data-quick-title="DAILY AR CHALLENGE">
-                  <span class="mode-tile-icon">📅</span>
-                  <span class="mode-tile-title">Daily Challenge</span>
-                  <span class="mode-tile-sub">Bonus XP, PT &amp; Diamonds</span>
-                </button>
-                <button class="mode-tile" data-quick-mode="special_event" data-quick-title="SEASON 1: CYBER VANGUARD EVENT">
-                  <span class="mode-tile-icon">🌟</span>
-                  <span class="mode-tile-title">Special Event</span>
-                  <span class="mode-tile-sub">Season 1 Cyber Vanguard Raid</span>
                 </button>
               </div>
 
@@ -1086,7 +1124,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                   <div class="row-between" style="padding:8px 0;border-bottom:1px solid rgba(148,163,184,0.12);">
                     <div>
                       <div style="font-weight:800;color:${b.color};">${esc(b.name)}</div>
-                      <div style="font-size:11px;color:#94a3b8;">${esc(b.subtitle)} &bull; +${b.xpReward} XP &bull; +${b.coinReward} PT</div>
+                      <div style="font-size:11px;color:#94a3b8;">${esc(b.subtitle)} &bull; +${b.xpReward} XP &bull; +${b.coinReward} Coins</div>
                     </div>
                     <button class="btn btn-danger btn-sm" data-boss="${b.id}">Hunt</button>
                   </div>
@@ -1098,14 +1136,14 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
               : tab === 'ffa'
               ? `
               <div class="card" style="border-color:#10b981;background:rgba(16,185,129,0.08);padding:10px 12px;">
-                <div style="font-weight:900;color:#10b981;font-size:12px;">🆓 100% FREE PRIVATE ROOMS — NO POINTS, PASS, OR SUBSCRIPTION NEEDED</div>
-                <div style="font-size:11px;color:#cbd5e1;margin-top:3px;">Play 2, 3, 5, 7, 8 or up to 24 friends in Free-for-All (every player individually) or Multi-Team Battles. Share verified App Links via WhatsApp!</div>
+                <div style="font-weight:900;color:#10b981;font-size:12px;">🆓 100% FREE PRIVATE ROOMS — ZERO COINS OR PASS REQUIRED</div>
+                <div style="font-size:11px;color:#cbd5e1;margin-top:3px;">Play 2, 3, 4, 5, 6, 10 or up to 24 friends in Free-for-All or Multi-Team Battles. Share verified App Links via WhatsApp!</div>
               </div>
 
               <div class="card card-neon">
-                <div class="card-title">🔑 JOIN NOW — Enter Friend's Room Code</div>
+                <div class="card-title">🔑 JOIN NOW — Enter Friend's Room Code (6, 8, or 10 chars)</div>
                 <form id="form-join-code" class="row">
-                  <input class="input" id="j-code" value="${esc(joinCodeDraft)}" placeholder="Enter 6-char code" style="flex:1.4;text-transform:uppercase;" required />
+                  <input class="input" id="j-code" value="${esc(joinCodeDraft)}" placeholder="ROOM CODE" style="flex:1.4;text-transform:uppercase;letter-spacing:1.4px;" required />
                   <input class="input" id="j-pass" type="password" placeholder="Pass (opt)" style="flex:1;" />
                   <button type="submit" class="btn btn-emerald btn-sm">JOIN NOW</button>
                 </form>
@@ -1115,29 +1153,35 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                 <div class="card-title">⚔️ CREATE FREE PRIVATE ROOM (Free-for-All • 2–24 Friends)</div>
                 <form id="form-ffa">
                   <div class="field"><label>Room Name</label><input class="input" id="ffa-name" value="${esc(prof.username)}'s Free-for-All" /></div>
-                  <div class="grid-2">
+                  <div class="grid-3">
                     <div class="field">
                       <label>Connection</label>
                       <select class="select" id="ffa-net">
-                        <option value="supabase_realtime">Online Cloud (FREE Room Code)</option>
-                        <option value="lan_wifi">Local Wi-Fi / Hotspot LAN</option>
-                        <option value="local_bots">Practice Skirmish ([BOT] AI)</option>
+                        <option value="supabase_realtime">Online Cloud</option>
+                        <option value="lan_wifi">Wi-Fi LAN</option>
+                        <option value="local_bots">Practice Bots</option>
                       </select>
                     </div>
                     <div class="field">
-                      <label>Max Players (2–24)</label>
+                      <label>Max Players</label>
                       <input class="input" type="number" id="ffa-max" min="2" max="24" value="5" />
+                    </div>
+                    <div class="field">
+                      <label>Code Length</label>
+                      <select class="select" id="ffa-codelen">
+                        <option value="6" selected>6 Chars</option>
+                        <option value="8">8 Chars</option>
+                        <option value="10">10 Chars</option>
+                      </select>
                     </div>
                   </div>
                   <div class="row wrap" style="margin-bottom:8px;gap:5px;">
                     <button type="button" class="btn btn-sm btn-ghost" data-ffamax="2">2P</button>
                     <button type="button" class="btn btn-sm btn-ghost" data-ffamax="3">3P</button>
                     <button type="button" class="btn btn-sm btn-ghost" data-ffamax="4">4P</button>
-                    <button type="button" class="btn btn-sm btn-primary" data-ffamax="5">5 Friends</button>
+                    <button type="button" class="btn btn-sm btn-primary" data-ffamax="5">5P</button>
                     <button type="button" class="btn btn-sm btn-ghost" data-ffamax="6">6P</button>
-                    <button type="button" class="btn btn-sm btn-ghost" data-ffamax="7">7P</button>
-                    <button type="button" class="btn btn-sm btn-ghost" data-ffamax="8">8P</button>
-                    <button type="button" class="btn btn-sm btn-ghost" data-ffamax="12">12P</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-ffamax="10">10P</button>
                     <button type="button" class="btn btn-sm btn-ghost" data-ffamax="24">24P</button>
                   </div>
                   <div class="field"><label>Optional Password</label><input class="input" type="password" id="ffa-pass" placeholder="Leave empty for Room Code only" /></div>
@@ -1161,7 +1205,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
               : tab === 'teams'
               ? `
               <div class="card card-neon">
-                <div class="card-title">🛡️ CREATE FREE MULTI-TEAM BATTLE (1v1, 2v2, 3v3, 2v2v2, 2v3, 3v3v2 &amp; Custom)</div>
+                <div class="card-title">🛡️ CREATE FREE MULTI-TEAM BATTLE (1v1, 2v2, 3v3, 4v4, 2v2v2 &amp; Custom)</div>
                 <form id="form-teams">
                   <div class="field"><label>Match Name</label><input class="input" id="tm-name" value="${esc(prof.squad_name || prof.username + ' Squad')} Battle" /></div>
                   <div class="grid-2">
@@ -1176,18 +1220,13 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                         <option value="4v4">4v4 Squad War (8 Players • 2 Teams)</option>
                         <option value="3v3v2">3v3v2 Tri-Assault (8 Players • 3 Teams)</option>
                         <option value="custom_teams">Custom Multi-Team (2–4 Teams)</option>
-                        <option value="5v5">5v5 Tactical (10 Players)</option>
-                        <option value="6v6">6v6 Full Arena (12 Players)</option>
-                        <option value="8v8">8v8 Platoon (16 Players)</option>
-                        <option value="10v10">10v10 Brigade (20 Players)</option>
-                        <option value="12v12">12v12 Grand War (24 Players)</option>
                         <option value="tdm">Team Deathmatch</option>
+                        <option value="elimination">Elimination (Team)</option>
+                        <option value="objective_defense">Objective Defense (Team)</option>
+                        <option value="coop_missions">Co-op Squad Missions</option>
                         <option value="capture_core">Capture the Core (Team)</option>
                         <option value="domination">Domination (Team)</option>
-                        <option value="coop_boss_raid">Co-op Boss Raid</option>
-                        <option value="extraction">Extraction Squad</option>
                         <option value="ranked">Ranked Competitive</option>
-                        <option value="casual">Casual Team Match</option>
                       </select>
                     </div>
                     <div class="field">
@@ -1199,16 +1238,24 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                       </select>
                     </div>
                   </div>
-                  <div class="grid-2">
+                  <div class="grid-3">
                     <div class="field">
                       <label>Connection</label>
                       <select class="select" id="tm-net">
-                        <option value="supabase_realtime">Online Cloud (FREE Room Code)</option>
-                        <option value="lan_wifi">Local Wi-Fi / Hotspot LAN</option>
-                        <option value="local_bots">Practice Team vs [BOT] AI</option>
+                        <option value="supabase_realtime">Online Cloud</option>
+                        <option value="lan_wifi">Wi-Fi LAN</option>
+                        <option value="local_bots">Practice Bots</option>
                       </select>
                     </div>
-                    <div class="field"><label>Custom Max Players (2–24)</label><input class="input" type="number" id="tm-custom-max" min="2" max="24" placeholder="Auto by mode" /></div>
+                    <div class="field"><label>Max Players</label><input class="input" type="number" id="tm-custom-max" min="2" max="24" placeholder="Auto" /></div>
+                    <div class="field">
+                      <label>Code Length</label>
+                      <select class="select" id="tm-codelen">
+                        <option value="6" selected>6 Chars</option>
+                        <option value="8">8 Chars</option>
+                        <option value="10">10 Chars</option>
+                      </select>
+                    </div>
                   </div>
                   <div class="field"><label>Optional Password</label><input class="input" type="password" id="tm-pass" placeholder="Leave empty for code only" /></div>
                   <label class="row" style="font-size:12px;margin-bottom:6px;"><input type="checkbox" id="tm-approve" checked /> Require Host Approval (Accept/Reject joiners)</label>
@@ -1225,24 +1272,42 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
               </div>
             `
               : `
-              ${MISSIONS.map((m) => {
-                const rec = state.missions[m.id];
-                const unlocked = prof.level >= m.requiredLevel;
-                const stars = rec?.stars || 0;
-                return `
-                  <div class="card ${rec?.completed ? 'card-neon' : ''}">
-                    <div class="row-between">
-                      <div style="font-weight:800;">${esc(m.title)}</div>
-                      <span class="pill ${m.difficulty === 'Boss' ? 'pill-magenta' : ''}">${esc(m.difficulty)}</span>
+              <div class="hero-card" style="border-color:rgba(212,166,74,0.4);">
+                <div style="font-weight:900;color:#facc15;font-size:13px;">📖 4-CHAPTER STORY CAMPAIGN (12 MISSIONS)</div>
+                <div style="font-size:11px;color:#cbd5e1;margin-top:4px;">Deploy across Urban Outpost, Open World Frontier, Industrial Foundry, Pine Forest, Desert FOB &amp; Night Airfield to crush Syndicate forces.</div>
+              </div>
+              ${[1, 2, 3, 4]
+                .map((chap) => {
+                  const chapMissions = MISSIONS.filter((m) => (m.chapter || 1) === chap);
+                  if (chapMissions.length === 0) return '';
+                  return `
+                    <div style="font-size:11px;font-weight:900;letter-spacing:1.4px;color:#facc15;margin:12px 0 6px;text-transform:uppercase;">
+                      ${esc(chapMissions[0].chapterTitle || `Chapter ${chap}`)}
                     </div>
-                    <div style="font-size:12px;color:#cbd5e1;margin:4px 0;">${esc(m.description)}</div>
-                    <div class="row-between" style="margin-top:6px;">
-                      <span>${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)} <span style="font-size:11px;color:#6ee7b7;">+${m.xpReward} XP &bull; +${m.coinReward} PT</span></span>
-                      <button class="btn btn-sm ${unlocked ? 'btn-primary' : 'btn-ghost'}" data-mis="${m.id}" ${unlocked ? '' : 'disabled'}>${unlocked ? '▶ Play' : `🔒 LV ${m.requiredLevel}`}</button>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
+                    ${chapMissions
+                      .map((m) => {
+                        const rec = state.missions[m.id];
+                        const unlocked = prof.level >= m.requiredLevel;
+                        const stars = rec?.stars || 0;
+                        return `
+                          <div class="card ${rec?.completed ? 'card-neon' : ''}">
+                            <div class="row-between">
+                              <div style="font-weight:800;">${esc(m.title)}</div>
+                              <span class="pill ${m.difficulty === 'Boss' ? 'pill-magenta' : ''}">${esc(m.difficulty)}</span>
+                            </div>
+                            ${m.location ? `<div style="font-size:10px;color:#38bdf8;margin-top:2px;">📍 ${esc(m.location)}</div>` : ''}
+                            <div style="font-size:11px;color:#cbd5e1;margin:4px 0;">${esc(m.storyBrief || m.description)}</div>
+                            <div class="row-between" style="margin-top:6px;">
+                              <span>${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)} <span style="font-size:11px;color:#6ee7b7;">+${m.xpReward} XP &bull; +${m.coinReward} Coins</span></span>
+                              <button class="btn btn-sm ${unlocked ? 'btn-primary' : 'btn-ghost'}" data-mis="${m.id}" ${unlocked ? '' : 'disabled'}>${unlocked ? '▶ Deploy' : `🔒 LV ${m.requiredLevel}`}</button>
+                            </div>
+                          </div>
+                        `;
+                      })
+                      .join('')}
+                  `;
+                })
+                .join('')}
             `
           }
           ${renderBrandFooter()}
@@ -1283,6 +1348,11 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
       })
     );
 
+    root.querySelector('#btn-openworld-go')?.addEventListener('click', () => {
+      cleanup();
+      actions.launchMatch({ mode: 'open_world', title: 'OPEN WORLD FRONTIER (260M)', mapId: 'open_world', botDifficulty: selectedBotDiff });
+    });
+
     root.querySelector('#btn-solo-go')?.addEventListener('click', () => {
       cleanup();
       actions.launchMatch({ mode: 'solo', title: 'SOLO 3D AR DRONE BATTLE', mapId: selectedMap, botDifficulty: selectedBotDiff });
@@ -1320,16 +1390,18 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
       const m = MISSIONS.find((x) => x.id === b.getAttribute('data-mis'));
       if (!m) return;
       cleanup();
-      actions.launchMatch({ mode: 'mission', title: m.title, mission: m, bossId: m.bossId, mapId: selectedMap, botDifficulty: selectedBotDiff });
+      actions.launchMatch({ mode: 'mission', title: m.title, mission: m, bossId: m.bossId, mapId: m.mapId || selectedMap, botDifficulty: selectedBotDiff });
     }));
 
     root.querySelector('#form-ffa')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const maxP = Math.max(2, Math.min(24, Number((root.querySelector('#ffa-max') as HTMLInputElement).value) || 5));
+      const codeLen = (Number((root.querySelector('#ffa-codelen') as HTMLSelectElement)?.value) || 6) as RoomCodeLength;
       const res = await multiplayerSync.createRoom({
         roomName: (root.querySelector('#ffa-name') as HTMLInputElement).value,
         gameMode: 'ffa',
         mapId: selectedMap,
+        codeLength: codeLen,
         botDifficulty: selectedBotDiff,
         isPrivate: true,
         requireHostApproval: (root.querySelector('#ffa-approve') as HTMLInputElement).checked,
@@ -1349,10 +1421,12 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
       const mode = (root.querySelector('#tm-mode') as HTMLSelectElement).value as GameModeId;
       const teamCount = Number((root.querySelector('#tm-count') as HTMLSelectElement).value) || 2;
       const customMax = Number((root.querySelector('#tm-custom-max') as HTMLInputElement).value) || undefined;
+      const codeLen = (Number((root.querySelector('#tm-codelen') as HTMLSelectElement)?.value) || 6) as RoomCodeLength;
       const res = await multiplayerSync.createRoom({
         roomName: (root.querySelector('#tm-name') as HTMLInputElement).value,
         gameMode: mode,
         mapId: selectedMap,
+        codeLength: codeLen,
         teamCount,
         teamSizes: mode,
         botDifficulty: selectedBotDiff,

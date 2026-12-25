@@ -35,9 +35,9 @@ import type {
   WeaponId,
 } from '../types/game';
 
-// Dedicated Mobeen Strike AR public Supabase & Web Auth endpoints (100% isolated from any other app)
-export const DEFAULT_PUBLIC_SUPABASE_URL = 'https://ecuzkxkprmjhkesczccp.supabase.co';
-export const DEFAULT_PUBLIC_SUPABASE_KEY = 'sb_publishable_Z7cA3CldyWWrf5qNMHt-pw_r1LhIQQi';
+// Dedicated Mobeen Strike AR v5.0.0 public Supabase & Web Auth endpoints (100% isolated from any other app)
+export const DEFAULT_PUBLIC_SUPABASE_URL = 'https://zescjawpvuxahinvwpcr.supabase.co';
+export const DEFAULT_PUBLIC_SUPABASE_KEY = 'sb_publishable_Gr80T4PPHqUb91jUnb1uyQ_kFyl72gF';
 export const APP_WEB_ORIGIN = 'https://mobeen-strike-ar.vercel.app';
 export const APP_AUTH_URLS = {
   androidCallback: 'com.sardarmobeen.mobeenstrikear://auth/callback',
@@ -47,7 +47,7 @@ export const APP_AUTH_URLS = {
 };
 
 const STORAGE_KEYS = {
-  cloudConfig: 'msar_cloud_config_v2',
+  cloudConfig: 'msar_cloud_config_v5',
   localState: 'msar_local_state_v2',
   settings: 'msar_settings_v2',
 };
@@ -84,6 +84,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   dynamicResolution: true,
   batterySaver: false,
   cameraQuality: 'high',
+  cameraMode: 'fp',
   masterVolume: 0.85,
   sfxVolume: 0.9,
   musicVolume: 0.25,
@@ -99,8 +100,11 @@ export const DEFAULT_SETTINGS: GameSettings = {
   gyroEnabled: true,
   orientationMode: 'auto_rotate',
   hudLayout: 'standard',
+  buttonSize: 1.0,
   leftHanded: false,
   autoRotation: true,
+  autoPickup: true,
+  rememberMe: true,
   hudOpacity: 0.92,
   colorblindMode: 'default',
   language: 'en',
@@ -131,27 +135,37 @@ export function computeRankTier(points: number): string {
 
 function createStarterInventory(): InventoryItemState[] {
   return [
-    { item_type: 'primary', item_id: 'vanguard_plasma', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'primary' },
-    { item_type: 'secondary', item_id: 'viper_pistol', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'secondary' },
+    // Slot 1 — Primary (Pistols)
+    { item_type: 'primary', item_id: 'glock_17', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'primary' },
+    { item_type: 'primary', item_id: 'viper_pistol', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
+    // Slot 2 — Secondary (Main Guns: Rifles, SMGs, Shotguns, Snipers)
+    { item_type: 'secondary', item_id: 'm4a1', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'secondary' },
+    { item_type: 'secondary', item_id: 'vanguard_plasma', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
+    // Slot 3 — Tertiary (Grenades & Tactical Equipment)
     { item_type: 'tactical', item_id: 'shield_device', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'tactical' },
-    { item_type: 'grenade', item_id: 'energy_grenade', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'grenade' },
+    { item_type: 'grenade', item_id: 'frag_grenade', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'grenade' },
+    { item_type: 'grenade', item_id: 'smoke_grenade', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
+    { item_type: 'grenade', item_id: 'energy_grenade', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
+    // Character, Skins, Vehicle & Companion
     { item_type: 'character', item_id: 'vanguard_ops', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'character' },
     { item_type: 'skin', item_id: 'obsidian_neon', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'armor_skin' },
     { item_type: 'jacket', item_id: 'field_olive', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'jacket' },
     { item_type: 'outfit', item_id: 'ranger_bdu', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'outfit' },
     { item_type: 'mask', item_id: 'balaclava_black', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'mask' },
     { item_type: 'backpack', item_id: 'assault_pack', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'backpack' },
+    { item_type: 'weapon_skin', item_id: 'black_tactical', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
     { item_type: 'weapon_skin', item_id: 'tactical_alloy', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
     { item_type: 'drone_skin', item_id: 'factory_steel', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {} },
+    { item_type: 'vehicle_skin', item_id: 'nato_olive', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'vehicle_skin' },
     { item_type: 'companion', item_id: 'scout_orb', rarity: 'common', upgrade_level: 1, mastery_xp: 0, custom_config: {}, equipped_slot: 'companion' },
   ];
 }
 
 function createStarterLoadouts(): LoadoutPreset[] {
   return [
-    { name: 'Alpha Assault', primary: 'vanguard_plasma', secondary: 'viper_pistol', special: 'vanguard_plasma', tactical: 'shield_device', grenade: 'energy_grenade', character: 'vanguard_ops' },
-    { name: 'Recon Strike', primary: 'vanguard_plasma', secondary: 'viper_pistol', special: 'viper_pistol', tactical: 'shield_device', grenade: 'energy_grenade', character: 'vanguard_ops' },
-    { name: 'Boss Siege', primary: 'vanguard_plasma', secondary: 'viper_pistol', special: 'vanguard_plasma', tactical: 'shield_device', grenade: 'energy_grenade', character: 'vanguard_ops' },
+    { name: 'Alpha Tactical', primary: 'glock_17', secondary: 'm4a1', special: 'm4a1', tactical: 'shield_device', grenade: 'frag_grenade', character: 'vanguard_ops' },
+    { name: 'Spec-Ops Recon', primary: 'viper_pistol', secondary: 'vanguard_plasma', special: 'm4a1', tactical: 'shield_device', grenade: 'smoke_grenade', character: 'vanguard_ops' },
+    { name: 'Open-World Siege', primary: 'glock_17', secondary: 'm4a1', special: 'vanguard_plasma', tactical: 'shield_device', grenade: 'frag_grenade', character: 'vanguard_ops' },
   ];
 }
 
@@ -162,11 +176,14 @@ function createDefaultProfile(username?: string, id?: string, isGuest = true): P
     id: uid,
     player_code: randomCode('MS-', 6),
     username: uname,
+    full_name: uname,
     display_name: uname,
     country_code: 'PK',
     avatar_id: 'cyber_striker',
     character_id: 'vanguard_ops',
     operator_gender: 'male',
+    skin_tone: 'tan',
+    hairstyle: 'tactical_fade',
     armor_skin: 'obsidian_neon',
     jacket_skin: 'field_olive',
     outfit_skin: 'ranger_bdu',
@@ -175,6 +192,7 @@ function createDefaultProfile(username?: string, id?: string, isGuest = true): P
     backpack_skin: 'assault_pack',
     gloves_skin: 'carbon_grip',
     drone_skin: 'factory_steel',
+    vehicle_skin: 'nato_olive',
     title: 'Rookie Striker',
     badge: 'starter_bolt',
     squad_id: null,
@@ -186,8 +204,8 @@ function createDefaultProfile(username?: string, id?: string, isGuest = true): P
     google_linked: false,
     level: 1,
     xp: 0,
-    coins: 850,
-    diamonds: 120,
+    coins: 900,
+    diamonds: 50,
     platinum: 25,
     battle_pass_xp: 0,
     battle_pass_tier: 1,
@@ -305,9 +323,17 @@ export class GameBackend {
     this.cloudConfig = { url, anonKey };
 
     if (url && anonKey) {
+      const usePersist = this.settings.rememberMe !== false;
+      const authStorage =
+        typeof window !== 'undefined'
+          ? usePersist
+            ? window.localStorage
+            : window.sessionStorage
+          : undefined;
       this.supabase = createClient(url, anonKey, {
         auth: {
           persistSession: true,
+          storage: authStorage,
           autoRefreshToken: true,
           detectSessionInUrl: true,
           flowType: 'pkce',
@@ -317,6 +343,13 @@ export class GameBackend {
     } else {
       this.supabase = null;
     }
+  }
+
+  setRememberMe(enabled: boolean): void {
+    this.settings.rememberMe = enabled;
+    localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(this.settings));
+    this.initCloudClient();
+    this.emit();
   }
 
   private bindOAuthDeepLink(): void {
@@ -540,27 +573,38 @@ export class GameBackend {
     if (!this.supabase) return;
     const prevGuest = this.state.profile?.is_guest ? { ...this.state.profile } : null;
     const prevGuestInv = prevGuest ? [...this.state.inventory] : [];
-
-    const { data: existing } = await this.supabase
-      .from('msar_profiles')
-      .select('*, msar_squads(name, tag)')
-      .eq('id', user.id)
-      .maybeSingle();
-
     const isGoogle = Boolean(user.app_metadata?.provider === 'google' || user.identities?.some((i) => i.provider === 'google'));
+
+    let existing: Record<string, unknown> | null = null;
+    let dbSchemaReady = true;
+    try {
+      const res = await this.supabase
+        .from('msar_profiles')
+        .select('*, msar_squads(name, tag)')
+        .eq('id', user.id)
+        .maybeSingle();
+      if (res.error) {
+        dbSchemaReady = false;
+      } else {
+        existing = res.data as Record<string, unknown> | null;
+      }
+    } catch {
+      dbSchemaReady = false;
+    }
 
     if (existing) {
       const sq = existing.msar_squads as { name?: string; tag?: string } | null;
-      const migratedNonces: string[] = Array.isArray(existing.guest_migrated_nonces) ? existing.guest_migrated_nonces : [];
-      const canMigrateGuest = Boolean(prevGuest && prevGuest.id && !migratedNonces.includes(prevGuest.id) && (prevGuest.xp > 0 || prevGuest.coins > 850));
+      const migratedNonces: string[] = Array.isArray(existing.guest_migrated_nonces) ? (existing.guest_migrated_nonces as string[]) : [];
+      const canMigrateGuest = Boolean(prevGuest && prevGuest.id && !migratedNonces.includes(prevGuest.id) && (prevGuest.xp > 0 || prevGuest.coins > 900));
 
-      const mergedCoins = canMigrateGuest ? Number(existing.coins) + Math.max(0, prevGuest!.coins - 850) : Number(existing.coins);
+      const mergedCoins = canMigrateGuest ? Number(existing.coins) + Math.max(0, prevGuest!.coins - 900) : Number(existing.coins);
       const mergedXp = canMigrateGuest ? Number(existing.xp) + prevGuest!.xp : Number(existing.xp);
 
       this.state.profile = {
-        ...createDefaultProfile(existing.username, user.id, false),
-        ...existing,
+        ...createDefaultProfile(String(existing.username || 'Striker'), user.id, false),
+        ...(existing as unknown as Partial<PlayerProfile>),
         coins: mergedCoins,
+        diamonds: Number(existing.diamonds ?? 50),
         xp: mergedXp,
         level: computeLevelFromXp(mergedXp),
         squad_name: sq?.name || null,
@@ -595,6 +639,7 @@ export class GameBackend {
         .slice(0, 15);
       const uniqueUsername = `${baseName.length >= 3 ? baseName : 'Striker'}_${user.id.slice(0, 5)}`;
       const fresh = createDefaultProfile(uniqueUsername, user.id, false);
+      fresh.full_name = (user.user_metadata?.full_name as string) || prevGuest?.full_name || uniqueUsername;
       fresh.display_name = (user.user_metadata?.full_name as string) || prevGuest?.display_name || uniqueUsername;
       fresh.avatar_url = (user.user_metadata?.avatar_url as string) || null;
       fresh.email = user.email || null;
@@ -609,88 +654,102 @@ export class GameBackend {
         fresh.matches_played = prevGuest.matches_played;
       }
 
-      await this.supabase.from('msar_profiles').upsert({
-        id: user.id,
-        player_code: fresh.player_code,
-        username: fresh.username,
-        display_name: fresh.display_name,
-        avatar_url: fresh.avatar_url,
-        country_code: fresh.country_code,
-        level: fresh.level,
-        xp: fresh.xp,
-        coins: fresh.coins,
-        wins: fresh.wins,
-        kills: fresh.kills,
-        matches_played: fresh.matches_played,
-        guest_migrated_nonces: prevGuest ? [prevGuest.id] : [],
-        is_guest: false,
-        online_status: 'online',
-      });
-
+      if (dbSchemaReady) {
+        try {
+          await this.supabase.from('msar_profiles').upsert({
+            id: user.id,
+            player_code: fresh.player_code,
+            username: fresh.username,
+            full_name: fresh.full_name,
+            display_name: fresh.display_name,
+            avatar_url: fresh.avatar_url,
+            country_code: fresh.country_code,
+            level: fresh.level,
+            xp: fresh.xp,
+            coins: fresh.coins,
+            diamonds: fresh.diamonds,
+            wins: fresh.wins,
+            kills: fresh.kills,
+            matches_played: fresh.matches_played,
+            guest_migrated_nonces: prevGuest ? [prevGuest.id] : [],
+            is_guest: false,
+            online_status: 'online',
+          });
+          const starterAndGuest = prevGuestInv.length > 0 ? prevGuestInv : createStarterInventory();
+          for (const item of starterAndGuest) {
+            await this.supabase.from('msar_inventory').upsert(
+              { user_id: user.id, ...item },
+              { onConflict: 'user_id,item_type,item_id' }
+            );
+          }
+        } catch {
+          // Schema migration not yet applied on fresh Supabase project — continue with Auth session + local cache
+        }
+      }
       this.state.profile = fresh;
-      const starterAndGuest = prevGuestInv.length > 0 ? prevGuestInv : createStarterInventory();
-      for (const item of starterAndGuest) {
-        await this.supabase.from('msar_inventory').upsert(
-          { user_id: user.id, ...item },
-          { onConflict: 'user_id,item_type,item_id' }
-        );
+    }
+
+    if (dbSchemaReady) {
+      try {
+        const [invRes, misRes, bpRes, matRes, txRes] = await Promise.all([
+          this.supabase.from('msar_inventory').select('*').eq('user_id', user.id),
+          this.supabase.from('msar_mission_progress').select('*').eq('user_id', user.id),
+          this.supabase.from('msar_battle_pass_claims').select('tier').eq('user_id', user.id),
+          this.supabase
+            .from('msar_match_participants')
+            .select('*, msar_matches(game_mode, is_multiplayer, is_ranked, ar_mode, duration_seconds, server_validated, metadata)')
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: false })
+            .limit(25),
+          this.supabase.from('msar_transactions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(30),
+        ]);
+
+        if (invRes.data && invRes.data.length > 0) this.state.inventory = invRes.data as InventoryItemState[];
+        if (misRes.data) {
+          const mMap: Record<string, MissionProgressRecord> = {};
+          for (const row of misRes.data) mMap[row.mission_id] = row as MissionProgressRecord;
+          this.state.missions = mMap;
+        }
+        if (bpRes.data) this.state.claimedBattlePassTiers = bpRes.data.map((r) => Number(r.tier));
+        if (txRes.data) this.state.transactions = txRes.data as StoreTransaction[];
+        if (matRes.data) {
+          this.state.matches = matRes.data.map((row: Record<string, unknown>) => {
+            const m = (row.msar_matches || {}) as Record<string, unknown>;
+            const extra = (m.metadata || {}) as Record<string, unknown>;
+            return {
+              id: String(row.match_id || row.id),
+              game_mode: String(m.game_mode || 'solo'),
+              is_multiplayer: Boolean(m.is_multiplayer),
+              is_ranked: Boolean(m.is_ranked),
+              ar_mode: (m.ar_mode as ArModeType) || 'estimated_vision',
+              duration_seconds: Number(m.duration_seconds || 0),
+              outcome: (row.outcome as 'win' | 'loss' | 'draw') || 'win',
+              kills: Number(row.kills || 0),
+              deaths: Number(row.deaths || 0),
+              shots_fired: Number(row.shots_fired || 0),
+              shots_hit: Number(row.shots_hit || 0),
+              precision_hits: Number(row.precision_hits || 0),
+              accuracy: Number(row.accuracy || 0),
+              damage_dealt: Number(row.damage_dealt || 0),
+              xp_earned: Number(row.xp_earned || 0),
+              coins_earned: Number(row.coins_earned || 0),
+              rank_delta: Number(row.rank_delta || 0),
+              server_validated: Boolean(m.server_validated),
+              mission_id: (extra.mission_id as string) || null,
+              waves_cleared: Number(extra.waves_cleared || 0),
+              boss_defeated: Boolean(extra.boss_defeated),
+              opponents: Array.isArray(row.opponents) ? (row.opponents as MatchRecord['opponents']) : [],
+              created_at: String(row.created_at || new Date().toISOString()),
+            };
+          });
+        }
+        await this.supabase.from('msar_profiles').update({ online_status: 'online', last_seen_at: new Date().toISOString() }).eq('id', user.id);
+      } catch {
+        // Resilient fallback if tables are pending SQL execution
       }
     }
 
-    const [invRes, misRes, bpRes, matRes, txRes] = await Promise.all([
-      this.supabase.from('msar_inventory').select('*').eq('user_id', user.id),
-      this.supabase.from('msar_mission_progress').select('*').eq('user_id', user.id),
-      this.supabase.from('msar_battle_pass_claims').select('tier').eq('user_id', user.id),
-      this.supabase
-        .from('msar_match_participants')
-        .select('*, msar_matches(game_mode, is_multiplayer, is_ranked, ar_mode, duration_seconds, server_validated, metadata)')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(25),
-      this.supabase.from('msar_transactions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(30),
-    ]);
-
-    if (invRes.data && invRes.data.length > 0) this.state.inventory = invRes.data as InventoryItemState[];
-    if (misRes.data) {
-      const mMap: Record<string, MissionProgressRecord> = {};
-      for (const row of misRes.data) mMap[row.mission_id] = row as MissionProgressRecord;
-      this.state.missions = mMap;
-    }
-    if (bpRes.data) this.state.claimedBattlePassTiers = bpRes.data.map((r) => Number(r.tier));
-    if (txRes.data) this.state.transactions = txRes.data as StoreTransaction[];
-    if (matRes.data) {
-      this.state.matches = matRes.data.map((row: Record<string, unknown>) => {
-        const m = (row.msar_matches || {}) as Record<string, unknown>;
-        const extra = (m.metadata || {}) as Record<string, unknown>;
-        return {
-          id: String(row.match_id || row.id),
-          game_mode: String(m.game_mode || 'solo'),
-          is_multiplayer: Boolean(m.is_multiplayer),
-          is_ranked: Boolean(m.is_ranked),
-          ar_mode: (m.ar_mode as ArModeType) || 'estimated_vision',
-          duration_seconds: Number(m.duration_seconds || 0),
-          outcome: (row.outcome as 'win' | 'loss' | 'draw') || 'win',
-          kills: Number(row.kills || 0),
-          deaths: Number(row.deaths || 0),
-          shots_fired: Number(row.shots_fired || 0),
-          shots_hit: Number(row.shots_hit || 0),
-          precision_hits: Number(row.precision_hits || 0),
-          accuracy: Number(row.accuracy || 0),
-          damage_dealt: Number(row.damage_dealt || 0),
-          xp_earned: Number(row.xp_earned || 0),
-          coins_earned: Number(row.coins_earned || 0),
-          rank_delta: Number(row.rank_delta || 0),
-          server_validated: Boolean(m.server_validated),
-          mission_id: (extra.mission_id as string) || null,
-          waves_cleared: Number(extra.waves_cleared || 0),
-          boss_defeated: Boolean(extra.boss_defeated),
-          opponents: Array.isArray(row.opponents) ? (row.opponents as MatchRecord['opponents']) : [],
-          created_at: String(row.created_at || new Date().toISOString()),
-        };
-      });
-    }
-
-    await this.supabase.from('msar_profiles').update({ online_status: 'online', last_seen_at: new Date().toISOString() }).eq('id', user.id);
+    this.ensureStarterInventoryPresent();
     this.pushLocalNotification('system', 'Cloud Account Synced', `Welcome back, ${this.state.profile?.display_name}!`);
   }
 
@@ -713,7 +772,10 @@ export class GameBackend {
     return { ok: true, message: 'Opening Google Sign-In for Mobeen Strike AR...' };
   }
 
-  async signInEmail(email: string, password: string): Promise<{ ok: boolean; error?: string }> {
+  async signInEmail(email: string, password: string, rememberMe?: boolean): Promise<{ ok: boolean; error?: string }> {
+    if (typeof rememberMe === 'boolean' && rememberMe !== this.settings.rememberMe) {
+      this.setRememberMe(rememberMe);
+    }
     if (!this.supabase) return { ok: false, error: 'Cloud backend not configured.' };
     const { data, error } = await this.supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) return { ok: false, error: error.message };
@@ -732,10 +794,30 @@ export class GameBackend {
     return rawMsg;
   }
 
-  async signUpEmail(email: string, password: string, username: string): Promise<{ ok: boolean; message?: string; error?: string }> {
+  async signUpEmail(
+    email: string,
+    password: string,
+    username: string,
+    fullName?: string
+  ): Promise<{ ok: boolean; message?: string; error?: string }> {
     if (!this.supabase) return { ok: false, error: 'Cloud backend not configured.' };
     const clean = username.trim().replace(/[^a-zA-Z0-9_]/g, '').slice(0, 20);
-    if (clean.length < 3) return { ok: false, error: 'Username must be at least 3 characters.' };
+    if (clean.length < 3) return { ok: false, error: 'Username must be at least 3 letters/numbers.' };
+    const cleanFullName = (fullName || clean).trim().slice(0, 48);
+
+    // Duplicate username check when msar_profiles table is active
+    try {
+      const { data: taken } = await this.supabase
+        .from('msar_profiles')
+        .select('id')
+        .ilike('username', clean)
+        .maybeSingle();
+      if (taken) {
+        return { ok: false, error: `Username "${clean}" is already taken. Choose another callsign.` };
+      }
+    } catch {
+      // Table not migrated yet — Supabase Auth will still prevent duplicate emails
+    }
 
     const now = Date.now();
     const waitMs = 60_000 - (now - this.lastSignupSentMs);
@@ -747,7 +829,7 @@ export class GameBackend {
       email: email.trim(),
       password,
       options: {
-        data: { username: clean, full_name: clean, app_name: 'Mobeen Strike AR' },
+        data: { username: clean, full_name: cleanFullName, app_name: 'Mobeen Strike AR' },
         emailRedirectTo: APP_AUTH_URLS.emailConfirm,
       },
     });
@@ -985,15 +1067,26 @@ export class GameBackend {
     name: string;
     rarity: RarityTier;
     cost: number;
+    currency?: 'strike_coins' | 'elite_diamonds';
     requiredLevel?: number;
   }): Promise<{ ok: boolean; error?: string }> {
     const p = this.state.profile;
     if (!p) return { ok: false, error: 'Sign in required' };
     if (this.isItemUnlocked(opts.type, opts.id)) return { ok: true };
     if (opts.requiredLevel && p.level < opts.requiredLevel) return { ok: false, error: `Requires Level ${opts.requiredLevel}` };
-    if (p.coins < opts.cost) return { ok: false, error: `Insufficient coins (need ${opts.cost}, have ${p.coins})` };
+    const curr = opts.currency || 'strike_coins';
+    if (curr === 'elite_diamonds') {
+      if ((p.diamonds || 0) < opts.cost) {
+        return { ok: false, error: `Insufficient Elite Diamonds (need ${opts.cost} 💎, have ${p.diamonds || 0})` };
+      }
+      p.diamonds = (p.diamonds || 0) - opts.cost;
+    } else {
+      if (p.coins < opts.cost) {
+        return { ok: false, error: `Insufficient Strike Coins (need ${opts.cost} 🪙, have ${p.coins})` };
+      }
+      p.coins -= opts.cost;
+    }
 
-    p.coins -= opts.cost;
     const inv: InventoryItemState = {
       item_type: opts.type,
       item_id: opts.id,
@@ -1009,9 +1102,11 @@ export class GameBackend {
       item_id: opts.id,
       item_name: opts.name,
       category: opts.type,
-      coins_spent: opts.cost,
+      currency: curr,
+      coins_spent: curr === 'strike_coins' ? opts.cost : 0,
+      diamonds_spent: curr === 'elite_diamonds' ? opts.cost : 0,
       coins_earned: 0,
-      balance_after: p.coins,
+      balance_after: curr === 'elite_diamonds' ? (p.diamonds || 0) : p.coins,
       created_at: new Date().toISOString(),
     };
     this.state.transactions = [tx, ...this.state.transactions].slice(0, 40);
@@ -1024,13 +1119,24 @@ export class GameBackend {
     }
 
     if (this.isSignedInCloud) {
-      await Promise.all([
-        this.supabase!.from('msar_profiles').update({ coins: p.coins }).eq('id', p.id),
-        this.supabase!.from('msar_inventory').upsert({ user_id: p.id, ...inv }, { onConflict: 'user_id,item_type,item_id' }),
-        this.supabase!.from('msar_transactions').insert({
-          user_id: p.id, item_id: opts.id, item_name: opts.name, category: opts.type, coins_spent: opts.cost, balance_after: p.coins,
-        }),
-      ]);
+      try {
+        await Promise.all([
+          this.supabase!.from('msar_profiles').update({ coins: p.coins, diamonds: p.diamonds }).eq('id', p.id),
+          this.supabase!.from('msar_inventory').upsert({ user_id: p.id, ...inv }, { onConflict: 'user_id,item_type,item_id' }),
+          this.supabase!.from('msar_transactions').insert({
+            user_id: p.id,
+            item_id: opts.id,
+            item_name: opts.name,
+            category: opts.type,
+            currency: curr,
+            coins_spent: tx.coins_spent,
+            diamonds_spent: tx.diamonds_spent || 0,
+            balance_after: tx.balance_after,
+          }),
+        ]);
+      } catch {
+        // Local persistence preserved if DB schema migration is pending
+      }
     }
     this.emit();
     return { ok: true };
@@ -1040,12 +1146,27 @@ export class GameBackend {
     const b = STORE_BUNDLES.find((x) => x.id === bundleId);
     const p = this.state.profile;
     if (!b || !p) return { ok: false, error: 'Bundle unavailable' };
-    if (p.coins < b.cost) return { ok: false, error: `Need ${b.cost} coins` };
-    p.coins -= b.cost;
+    const curr = b.currency || 'strike_coins';
+    if (curr === 'elite_diamonds') {
+      if ((p.diamonds || 0) < b.cost) return { ok: false, error: `Need ${b.cost} Elite Diamonds 💎` };
+      p.diamonds = (p.diamonds || 0) - b.cost;
+    } else {
+      if (p.coins < b.cost) return { ok: false, error: `Need ${b.cost} Strike Coins 🪙` };
+      p.coins -= b.cost;
+    }
 
     const grantMap: Record<string, { type: InventoryItemState['item_type']; rarity: RarityTier }> = {
-      gaper: { type: 'secondary', rarity: 'uncommon' },
-      onyx: { type: 'secondary', rarity: 'rare' },
+      usp: { type: 'primary', rarity: 'rare' },
+      desert_eagle: { type: 'primary', rarity: 'legendary' },
+      ak_47: { type: 'secondary', rarity: 'uncommon' },
+      scar_l: { type: 'secondary', rarity: 'epic' },
+      carbon_fiber: { type: 'weapon_skin', rarity: 'epic' },
+      desert_sand: { type: 'weapon_skin', rarity: 'uncommon' },
+      gold_24k: { type: 'weapon_skin', rarity: 'legendary' },
+      gold_vip: { type: 'vehicle_skin', rarity: 'legendary' },
+      apex_platinum: { type: 'jacket', rarity: 'legendary' },
+      gaper: { type: 'primary', rarity: 'uncommon' },
+      onyx: { type: 'primary', rarity: 'rare' },
       cyber_magenta: { type: 'weapon_skin', rarity: 'rare' },
       emp_pulse: { type: 'grenade', rarity: 'rare' },
       ghost_recon: { type: 'character', rarity: 'rare' },
@@ -1059,12 +1180,27 @@ export class GameBackend {
       }
     }
     this.state.transactions = [
-      { id: `tx_${Date.now()}`, item_id: b.id, item_name: b.name, category: 'bundle', coins_spent: b.cost, coins_earned: 0, balance_after: p.coins, created_at: new Date().toISOString() },
+      {
+        id: `tx_${Date.now()}`,
+        item_id: b.id,
+        item_name: b.name,
+        category: 'bundle',
+        currency: curr,
+        coins_spent: curr === 'strike_coins' ? b.cost : 0,
+        diamonds_spent: curr === 'elite_diamonds' ? b.cost : 0,
+        coins_earned: 0,
+        balance_after: curr === 'elite_diamonds' ? (p.diamonds || 0) : p.coins,
+        created_at: new Date().toISOString(),
+      },
       ...this.state.transactions,
     ].slice(0, 40);
 
     if (this.isSignedInCloud) {
-      await this.supabase!.from('msar_profiles').update({ coins: p.coins }).eq('id', p.id);
+      try {
+        await this.supabase!.from('msar_profiles').update({ coins: p.coins, diamonds: p.diamonds }).eq('id', p.id);
+      } catch {
+        // ignore if pending migration
+      }
     }
     this.emit();
     return { ok: true };
@@ -1571,17 +1707,45 @@ export class GameBackend {
     };
   }
 
+  private ensureStarterInventoryPresent(): void {
+    const starter = createStarterInventory();
+    for (const req of starter) {
+      const exists = this.state.inventory.some((i) => i.item_type === req.item_type && i.item_id === req.item_id);
+      if (!exists) {
+        this.state.inventory.push(req);
+      }
+    }
+    // Normalize older v4 loadouts where rifle was in primary & pistol in secondary -> exact v5 3-slot design
+    if (this.state.loadouts && this.state.loadouts.length > 0) {
+      this.state.loadouts = this.state.loadouts.map((lo) => {
+        const pDef = WEAPONS.find((w) => w.id === lo.primary);
+        const sDef = WEAPONS.find((w) => w.id === lo.secondary);
+        if (pDef && pDef.slot === 'secondary' && sDef && sDef.slot === 'primary') {
+          return { ...lo, primary: sDef.id, secondary: pDef.id };
+        }
+        return {
+          ...lo,
+          primary: pDef?.slot === 'primary' ? lo.primary : 'glock_17',
+          secondary: sDef?.slot === 'secondary' ? lo.secondary : 'm4a1',
+        };
+      });
+    }
+  }
+
   private loadLocalState(): LocalGameState {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.localState);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<LocalGameState>;
-        return {
+        const merged: LocalGameState = {
           ...this.createEmptyState(),
           ...parsed,
           loadouts: parsed.loadouts && parsed.loadouts.length > 0 ? parsed.loadouts : createStarterLoadouts(),
           challenges: parsed.challenges && parsed.challenges.length > 0 ? parsed.challenges : DEFAULT_CHALLENGES.map((c) => ({ ...c })),
         };
+        this.state = merged;
+        this.ensureStarterInventoryPresent();
+        return this.state;
       }
     } catch {
       // ignore

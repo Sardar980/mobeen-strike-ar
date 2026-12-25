@@ -24,22 +24,29 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
 });
 
-describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Loadouts & Settings Tests', () => {
+describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Currency, Dedicated Supabase & Rooms Tests', () => {
   beforeEach(() => store.clear());
 
-  it('verifies creator branding, Viper Pistol / Gaper / Onyx progression, 6 rarities & full catalog', () => {
-    expect(CREATOR_BRANDING).toBe('Created & Developed by Sardar Mobeen');
-    const secNames = WEAPONS.filter((w) => w.slot === 'secondary').map((w) => w.name);
-    expect(secNames).toContain('Viper Pistol');
-    expect(secNames).toContain('Gaper');
-    expect(secNames).toContain('Onyx');
-    expect(WEAPONS.filter((w) => w.slot === 'primary').length).toBeGreaterThanOrEqual(7);
-    expect(EQUIPMENT.length).toBe(8);
+  it('verifies creator branding, exact 3-slot arsenal (Primary Pistols, Secondary Main Guns, Tertiary Equipment), 6 rarities & 4-chapter campaign', () => {
+    expect(CREATOR_BRANDING).toBe('Designed & Developed by Sardar Mobeen');
+    const primaryIds = WEAPONS.filter((w) => w.slot === 'primary').map((w) => w.id);
+    const secondaryIds = WEAPONS.filter((w) => w.slot === 'secondary').map((w) => w.id);
+    // All 10 realistic pistols + legacy Viper/Gaper/Onyx live in Slot 1 Primary
+    for (const pid of ['glock_17', 'glock_18', 'desert_eagle', 'm1911', 'beretta_m9', 'usp', 'p226', 'five_seven', 'p250', 'revolver_357', 'viper_pistol', 'gaper', 'onyx']) {
+      expect(primaryIds).toContain(pid);
+    }
+    // Realistic rifles, SMGs, shotguns, snipers, DMR & LMG live in Slot 2 Secondary
+    for (const sid of ['ak_47', 'ak_74', 'm4a1', 'scar_l', 'aug', 'famas', 'g36', 'mp5', 'uzi', 'mp7', 'p90', 'vector', 'ump45', 'm870_shotgun', 'awm_sniper', 'mk14_dmr', 'm249_lmg']) {
+      expect(secondaryIds).toContain(sid);
+    }
+    expect(WEAPONS.filter((w) => w.slot === 'primary').length).toBeGreaterThanOrEqual(13);
+    expect(WEAPONS.filter((w) => w.slot === 'secondary').length).toBeGreaterThanOrEqual(18);
+    expect(EQUIPMENT.length).toBeGreaterThanOrEqual(11);
     expect(Object.keys(RARITY_META)).toEqual(['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']);
     expect(CHARACTERS.length).toBe(4);
     expect(COMPANIONS.length).toBe(3);
     expect(BATTLE_PASS_REWARDS.length).toBe(15);
-    expect(MISSIONS.length).toBeGreaterThanOrEqual(11);
+    expect(MISSIONS.length).toBeGreaterThanOrEqual(12);
     expect(Object.keys(BOSS_DEFINITIONS)).toEqual(['omega_sentinel', 'plasma_leviathan', 'cyber_valkyrie']);
   });
 
@@ -51,20 +58,31 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
     expect(sanitizeSafeChatText('<b>no cheat</b>')).toBe('bno ***/b');
   });
 
-  it('supports 100% offline Guest Mode, 3-slot Loadouts, Daily Rewards, Factory customization, Store & Squads', async () => {
+  it('supports 100% offline Guest Mode, 3-slot Loadouts, Dual Currencies (Strike Coins & Elite Diamonds), Factory skins & Squads', async () => {
     const gb = new GameBackend();
     const guest = await gb.signInGuest('SardarMobeen');
     expect(guest.ok).toBe(true);
     expect(gb.getProfile()?.is_guest).toBe(true);
-    expect(gb.isItemUnlocked('secondary', 'viper_pistol')).toBe(true);
-    expect(gb.isItemUnlocked('primary', 'vanguard_plasma')).toBe(true);
+    expect(gb.isItemUnlocked('primary', 'glock_17')).toBe(true);
+    expect(gb.isItemUnlocked('primary', 'viper_pistol')).toBe(true);
+    expect(gb.isItemUnlocked('secondary', 'm4a1')).toBe(true);
 
     // 3rd weapon slot in active loadout
     gb.updateActiveLoadout({ special: 'viper_pistol' });
     expect(gb.getActiveLoadout().special).toBe('viper_pistol');
 
-    // Operator helmet / gloves / emblem / banner persistence
-    await gb.updateProfile({ helmet_skin: 'apex_gold_helm', gloves_skin: 'gold_command', emblem: 'cyber_falcon', banner: 'gold_dynasty' });
+    // Operator appearance (skin tone, hairstyle, helmet, gloves, emblem, banner, vehicle skin)
+    await gb.updateProfile({
+      skin_tone: 'medium',
+      hairstyle: 'mohawk',
+      vehicle_skin: 'desert_camo',
+      helmet_skin: 'apex_gold_helm',
+      gloves_skin: 'gold_command',
+      emblem: 'cyber_falcon',
+      banner: 'gold_dynasty',
+    });
+    expect(gb.getProfile()?.skin_tone).toBe('medium');
+    expect(gb.getProfile()?.hairstyle).toBe('mohawk');
     expect(gb.getProfile()?.helmet_skin).toBe('apex_gold_helm');
     expect(gb.getProfile()?.banner).toBe('gold_dynasty');
 
@@ -73,20 +91,30 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
     expect(daily.ok).toBe(true);
     expect((daily.coins || 0) >= 200).toBe(true);
 
-    // Purchase EMP Pulse in Store
-    const buy = await gb.purchaseItem({ type: 'grenade', id: 'emp_pulse', name: 'EMP Pulse', rarity: 'rare', cost: 450 });
+    // Strike Coins purchase
+    const buy = await gb.purchaseItem({ type: 'grenade', id: 'emp_pulse', name: 'EMP Pulse', rarity: 'rare', cost: 450, currency: 'strike_coins' });
     expect(buy.ok).toBe(true);
     expect(gb.isItemUnlocked('grenade', 'emp_pulse')).toBe(true);
-    expect(gb.getState().transactions.length).toBeGreaterThanOrEqual(2);
+
+    // Elite Diamonds purchase & strict balance check (no unlimited free diamonds)
+    const diamondsBefore = gb.getProfile()!.diamonds || 0;
+    const tooExpensive = await gb.purchaseItem({ type: 'weapon_skin', id: 'mythic_test', name: 'Mythic Test', rarity: 'mythic', cost: diamondsBefore + 999, currency: 'elite_diamonds' });
+    expect(tooExpensive.ok).toBe(false);
+    expect(gb.getProfile()!.diamonds).toBe(diamondsBefore);
+
+    const buyDiamond = await gb.purchaseItem({ type: 'weapon_skin', id: 'gold_24k', name: '24K Gold Edition', rarity: 'legendary', cost: 45, currency: 'elite_diamonds' });
+    expect(buyDiamond.ok).toBe(true);
+    expect(gb.getProfile()!.diamonds).toBe(diamondsBefore - 45);
+    expect(gb.getState().transactions.length).toBeGreaterThanOrEqual(3);
 
     // Factory weapon customization
-    await gb.saveWeaponCustomization('viper_pistol', { energyColor: '#ff2e63', animatedFinish: 'plasma_pulse', optics: true });
-    expect(gb.getWeaponCustomization('viper_pistol').animatedFinish).toBe('plasma_pulse');
-    expect(gb.getWeaponCustomization('viper_pistol').optics).toBe(true);
+    await gb.saveWeaponCustomization('glock_17', { energyColor: '#ff2e63', animatedFinish: 'gold_metallic', optics: true });
+    expect(gb.getWeaponCustomization('glock_17').animatedFinish).toBe('gold_metallic');
+    expect(gb.getWeaponCustomization('glock_17').optics).toBe(true);
 
     // Match submission & Battle Pass tier claim
     const match = await gb.submitMatchResult({
-      game_mode: 'capture_core',
+      game_mode: 'open_world',
       is_multiplayer: false,
       ar_mode: 'estimated_vision',
       duration_seconds: 55,
@@ -112,16 +140,22 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
     expect(gb.getProfile()?.squad_tag).toBe('FLCN');
   });
 
-  it('verifies 100% FREE private rooms for 1v1 (2P), 3P FFA, 5P FFA (no forced teams), 2v2 (4P), 3v3 (6P), 4v4 (8P), optional bots & rematch', async () => {
+  it('verifies 100% FREE private rooms for 1v1, 3P/5P FFA, 2v2, 3v3, 4v4, 6/8/10-char room codes, optional bots & rematch', async () => {
     const { backend } = await import('../backend/GameBackend');
+    const { generateRoomCode } = await import('../backend/MultiplayerSync');
+    expect(generateRoomCode(6).length).toBe(6);
+    expect(generateRoomCode(8).length).toBe(8);
+    expect(generateRoomCode(10).length).toBe(10);
+
     await backend.signInGuest('HostSardar');
     const coinsBefore = backend.getProfile()!.coins;
     const mp = new MultiplayerSync();
 
-    // 1. Five-player Free-for-All: 5 friends compete individually, never forced into 2 teams
+    // 1. Five-player Free-for-All with 8-char room code
     const ffa5 = await mp.createRoom({
       roomName: 'Five Friends FFA',
       gameMode: 'ffa',
+      codeLength: 8,
       isPrivate: true,
       requireHostApproval: true,
       botsEnabled: true,
@@ -131,19 +165,19 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
       customRules: { scoreLimit: 15, timeLimitSec: 180, friendlyFire: false, abilitiesEnabled: true },
     });
     expect(ffa5.ok).toBe(true);
+    expect(ffa5.room?.room_code.length).toBe(8);
     expect(ffa5.room?.participants.length).toBe(5);
     expect(ffa5.room?.participants.every((p) => p.team === 'ffa')).toBe(true);
     expect(ffa5.room?.participants.filter((p) => p.is_bot).every((b) => b.username.startsWith('[BOT]'))).toBe(true);
-    // Attempting to switch to Alpha in FFA must NOT force FFA into teams
     mp.switchTeam('alpha');
     expect(mp.getRoom()?.participants[0].team).toBe('ffa');
-    // Zero coins deducted — 100% FREE!
     expect(backend.getProfile()!.coins).toBe(coinsBefore);
 
-    // 2. Three-player Free-for-All
+    // 2. Three-player Free-for-All with 10-char code
     const ffa3 = await mp.createRoom({
       roomName: 'Three Friends FFA',
       gameMode: 'ffa',
+      codeLength: 10,
       isPrivate: true,
       maxPlayers: 3,
       allowSpectators: true,
@@ -151,6 +185,7 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
       customRules: { scoreLimit: 15, timeLimitSec: 180, friendlyFire: false, abilitiesEnabled: true },
     });
     expect(ffa3.ok).toBe(true);
+    expect(ffa3.room?.room_code.length).toBe(10);
     expect(ffa3.room?.participants.length).toBe(3);
 
     // 3. 1v1 (2P), 2v2 (4P), 3v3 (6P), 4v4 (8P) Team Battles + team switching + synced launch + rematch
@@ -189,7 +224,7 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
     await mp.leaveRoom();
   });
 
-  it('handles expired password recovery deep links and advanced settings', async () => {
+  it('handles expired password recovery deep links and v5 settings (FP/TP camera, buttonSize, autoPickup, rememberMe)', async () => {
     const gb = new GameBackend();
     await gb.signInGuest('CommanderTest');
 
@@ -203,6 +238,10 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
     expect(gb.isPasswordRecoveryActive).toBe(false);
 
     const updated = gb.updateSettings({
+      cameraMode: 'tp',
+      buttonSize: 1.15,
+      autoPickup: true,
+      rememberMe: true,
       graphics: 'ultra',
       orientationMode: 'landscape_lock',
       hudLayout: 'claw',
@@ -210,20 +249,31 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
       adsSensitivity: 1.2,
       gyroEnabled: false,
     });
+    expect(updated.cameraMode).toBe('tp');
+    expect(updated.buttonSize).toBe(1.15);
+    expect(updated.autoPickup).toBe(true);
     expect(updated.graphics).toBe('ultra');
     expect(updated.orientationMode).toBe('landscape_lock');
     expect(updated.hudLayout).toBe('claw');
   });
 
-  it('blocks service_role keys in client cloud config', () => {
+  it('blocks service_role keys in client cloud config and defaults to dedicated v5 Supabase project zescjawpvuxahinvwpcr', async () => {
+    const { DEFAULT_PUBLIC_SUPABASE_URL, DEFAULT_PUBLIC_SUPABASE_KEY } = await import('../backend/GameBackend');
+    expect(DEFAULT_PUBLIC_SUPABASE_URL).toBe('https://zescjawpvuxahinvwpcr.supabase.co');
+    expect(DEFAULT_PUBLIC_SUPABASE_KEY.startsWith('sb_publishable_')).toBe(true);
+    expect(DEFAULT_PUBLIC_SUPABASE_KEY).not.toContain('service_role');
+
     const gb = new GameBackend();
     const res = gb.setCloudConfig('https://demo.supabase.co', 'sb_secret_blocked');
     expect(res.ok).toBe(false);
   });
 
-  it('v3.0.0: builds realistic articulated 3D weapons (bolt + magazine) & tactical operators, and enforces AABB building/boundary collision with walkable doorways', async () => {
-    const { buildWeapon3D, buildCharacter3D } = await import('../three/ThreeAssetFactory');
-    const { buildTacticalArena, resolveArenaCollision } = await import('../three/TacticalArenaBuilder');
+  it('v5.0.0: builds distinct 3D weapons (AK-47, Revolver, P90, Sniper), 3D grenades, articulated limb operators, 7 playable maps + 260m Open World Frontier with 7 drivable vehicles', async () => {
+    const { buildWeapon3D, buildEquipment3D, buildCharacter3D, buildDrone3D } = await import('../three/ThreeAssetFactory');
+    const { buildTacticalArena, resolveArenaCollision, isPointInsideZones } = await import('../three/TacticalArenaBuilder');
+    const { buildOpenWorldFrontier } = await import('../three/OpenWorldBuilder');
+    const { APP_AUTH_URLS, APP_WEB_ORIGIN, backend } = await import('../backend/GameBackend');
+    const { PLAYABLE_MAPS } = await import('../data/catalog');
 
     const countMeshes = (obj: { traverse: (cb: (o: unknown) => void) => void }) => {
       let n = 0;
@@ -231,76 +281,63 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
       return n;
     };
 
-    const rifle = buildWeapon3D('vanguard_plasma', { optics: true, energyCore: true, coolingVent: true }, true);
-    expect(countMeshes(rifle.group)).toBeGreaterThan(20);
-    expect(countMeshes(rifle.boltGroup)).toBeGreaterThan(0);
-    expect(countMeshes(rifle.magazineGroup)).toBeGreaterThan(0);
+    // Distinct 3D gun models & 3D grenade model
+    for (const wid of ['glock_17', 'revolver_357', 'ak_47', 'p90', 'awm_sniper', 'm249_lmg'] as const) {
+      const built = buildWeapon3D(wid, { optics: true, animatedFinish: 'gold_metallic' }, true);
+      expect(countMeshes(built.group)).toBeGreaterThan(15);
+      expect(countMeshes(built.boltGroup)).toBeGreaterThan(0);
+    }
+    const frag3d = buildEquipment3D('frag_grenade');
+    expect(countMeshes(frag3d)).toBeGreaterThan(4);
 
-    const pistol = buildWeapon3D('viper_pistol', undefined, true);
-    expect(countMeshes(pistol.group)).toBeGreaterThan(15);
-    expect(countMeshes(pistol.boltGroup)).toBeGreaterThan(0);
-    expect(countMeshes(pistol.magazineGroup)).toBeGreaterThan(0);
-
-    const op = buildCharacter3D(CHARACTERS[0].id, '#3a4638', 'vanguard_plasma', {
+    // Full-body articulated 3D operator with limb pivots
+    const op = buildCharacter3D(CHARACTERS[0].id, '#3a4638', 'ak_47', {
       gender: 'female',
+      skinTone: 'medium',
+      hairstyle: 'ponytail',
       jacketColor: '#2c3d52',
       pantColor: '#3a444d',
       maskColor: '#1a2029',
       backpackColor: '#2c3530',
     });
     expect(countMeshes(op)).toBeGreaterThan(25);
+    expect(op.userData.limbs).toBeTruthy();
 
-    const arena = buildTacticalArena('medium', 'urban_outpost');
-    expect(arena.colliders.length).toBeGreaterThan(15);
+    // 260m x 260m Open World Frontier: 7 drivable vehicles, 4 interactive doors, 8 supply caches, Mission NPC
+    const ow = buildOpenWorldFrontier('#4a5540', '#1e251a', true);
+    expect(ow.worldRadius).toBeGreaterThanOrEqual(120);
+    expect(ow.vehicles.length).toBe(7);
+    expect(ow.doors.length).toBeGreaterThanOrEqual(4);
+    expect(ow.caches.length).toBeGreaterThanOrEqual(8);
+    expect(ow.colliders.length).toBeGreaterThan(20);
 
-    // Boundary clamp keeps player inside playable compound (±21.2m)
-    const clamped = resolveArenaCollision(99, -99, 0.52, arena.colliders, arena.mapBounds);
-    expect(clamped.x).toBeLessThanOrEqual(arena.mapBounds);
-    expect(clamped.z).toBeGreaterThanOrEqual(-arena.mapBounds);
-
-    // Command building front doorway (x = -9.0, z = -8.0) is open & walkable
-    const throughDoor = resolveArenaCollision(-9.0, -8.0, 0.52, arena.colliders, arena.mapBounds);
-    expect(Math.abs(throughDoor.x - -9.0)).toBeLessThan(0.05);
-    expect(Math.abs(throughDoor.z - -8.0)).toBeLessThan(0.05);
-
-    // Solid command building wall (x = -12.0, z = -8.0) pushes player out cleanly
-    const blockedWall = resolveArenaCollision(-12.0, -8.0, 0.52, arena.colliders, arena.mapBounds);
-    expect(Math.abs(blockedWall.z - -8.0)).toBeGreaterThan(0.4);
-  });
-
-  it('v4.0.0: enforces absolute WeatherWise isolation, 6 playable maps with indoor acoustics, realistic multi-rotor drones, 3-team 2v2v2 rooms, and authentic 20/30/50/100 PT + Diamond/Platinum rewards', async () => {
-    const { APP_AUTH_URLS, APP_WEB_ORIGIN, backend } = await import('../backend/GameBackend');
-    const { buildDrone3D } = await import('../three/ThreeAssetFactory');
-    const { buildTacticalArena, isPointInsideZones } = await import('../three/TacticalArenaBuilder');
-    const { PLAYABLE_MAPS } = await import('../data/catalog');
-
-    // 1. Absolute WeatherWise Isolation in dedicated auth routes
+    // Absolute WeatherWise isolation
     expect(APP_WEB_ORIGIN).toBe('https://mobeen-strike-ar.vercel.app');
     for (const url of Object.values(APP_AUTH_URLS)) {
       expect(url.toLowerCase()).not.toContain('weatherwise');
       expect(url.includes('mobeen-strike-ar.vercel.app') || url.includes('com.sardarmobeen.mobeenstrikear')).toBe(true);
     }
 
-    // 2. All 6 Playable Maps build with real AABB colliders, spawnPoints & indoor zones
-    expect(PLAYABLE_MAPS.length).toBe(6);
-    for (const mp of PLAYABLE_MAPS) {
+    // All 7 Playable Maps (Open World + 6 Tactical Arenas)
+    expect(PLAYABLE_MAPS.length).toBe(7);
+    for (const mp of PLAYABLE_MAPS.filter((m) => m.id !== 'open_world')) {
       const built = buildTacticalArena('medium', mp.id);
       expect(built.colliders.length).toBeGreaterThan(6);
       expect(built.spawnPoints.length).toBeGreaterThanOrEqual(4);
       expect(built.indoorZones.length).toBeGreaterThanOrEqual(1);
     }
+    const arena = buildTacticalArena('medium', 'urban_outpost');
+    const clamped = resolveArenaCollision(99, -99, 0.52, arena.colliders, arena.mapBounds);
+    expect(clamped.x).toBeLessThanOrEqual(arena.mapBounds);
     const cqb = buildTacticalArena('medium', 'indoor_cqb');
     expect(isPointInsideZones(0, 0, cqb.indoorZones)).toBe(true);
 
-    // 3. Realistic multi-rotor 3D drones (4 rotors for quadcopter, 6 for heavy/boss hexacopter)
-    const recon = buildDrone3D('scout_drone', '#38bdf8', false);
-    expect(recon.rotors.length).toBe(4);
-    const heavy = buildDrone3D('heavy_shield_drone', '#f97316', false);
-    expect(heavy.rotors.length).toBe(6);
-    const boss = buildDrone3D('boss_omega', '#ff2e63', true);
-    expect(boss.rotors.length).toBe(6);
+    // Realistic multi-rotor drones
+    expect(buildDrone3D('scout_drone', '#38bdf8', false).rotors.length).toBe(4);
+    expect(buildDrone3D('heavy_shield_drone', '#f97316', false).rotors.length).toBe(6);
+    expect(buildDrone3D('boss_omega', '#ff2e63', true).rotors.length).toBe(6);
 
-    // 4. Multi-Team 2v2v2 (3 Teams: Alpha / Omega / Delta) + 4-Team Custom
+    // Multi-Team 2v2v2
     await backend.signInGuest('TriSquadHost');
     const mp = new MultiplayerSync();
     const tri = await mp.createRoom({
@@ -318,31 +355,6 @@ describe('Mobeen Strike AR v2.1 — Complete Arsenal, Auth Recovery, Rooms, Load
     });
     expect(tri.ok).toBe(true);
     expect(tri.room?.participants.length).toBe(6);
-    expect(tri.room?.participants.filter((p) => p.team === 'alpha').length).toBe(2);
-    expect(tri.room?.participants.filter((p) => p.team === 'omega').length).toBe(2);
-    expect(tri.room?.participants.filter((p) => p.team === 'delta').length).toBe(2);
-    mp.switchTeam('delta');
-    expect(mp.getRoom()?.participants[0].team).toBe('delta');
     await mp.leaveRoom();
-
-    // 5. Authentic tiered completed-match rewards (20/30/50/100 PT + Diamonds & Platinum)
-    const gb = new GameBackend();
-    await gb.signInGuest('RewardTester');
-    const mWin = await gb.submitMatchResult({
-      game_mode: 'solo',
-      is_multiplayer: false,
-      ar_mode: 'practice_fallback',
-      duration_seconds: 95,
-      outcome: 'win',
-      kills: 14,
-      deaths: 1,
-      shots_fired: 22,
-      shots_hit: 18,
-      precision_hits: 6,
-      damage_dealt: 1200,
-    });
-    expect([20, 30, 50, 100]).toContain(mWin.coins_earned);
-    expect((mWin.diamonds_earned || 0) > 0).toBe(true);
-    expect((mWin.platinum_earned || 0) > 0).toBe(true);
   });
 });

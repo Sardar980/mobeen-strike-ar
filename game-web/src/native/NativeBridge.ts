@@ -26,6 +26,12 @@ interface AndroidBridgeGlobal {
   clearAppCache(): boolean;
   setOrientationMode(mode: string): void;
   shareInvite(message: string, preferWhatsApp: boolean): void;
+  hasMicrophonePermission?(): boolean;
+  requestMicrophonePermission?(): void;
+  hasLocationPermission?(): boolean;
+  requestLocationPermission?(): void;
+  openAppSettings?(): void;
+  recenterAr?(): void;
 }
 
 declare global {
@@ -38,6 +44,18 @@ export interface OrientationSample {
   yaw: number;
   pitch: number;
   roll: number;
+}
+
+export interface ArPoseSample {
+  tx: number;
+  ty: number;
+  tz: number;
+  qx: number;
+  qy: number;
+  qz: number;
+  qw: number;
+  trackingState: 'TRACKING' | 'PAUSED' | 'STOPPED' | 'SENSOR_FALLBACK';
+  planesDetected: number;
 }
 
 export class NativeBridge {
@@ -60,9 +78,9 @@ export class NativeBridge {
     return {
       appName: 'Mobeen Strike AR',
       packageName: 'com.sardarmobeen.mobeenstrikear',
-      versionName: '4.0.0',
-      versionCode: 6,
-      creator: 'Created & Developed by Sardar Mobeen',
+      versionName: '5.0.0',
+      versionCode: 7,
+      creator: 'Designed & Developed by Sardar Mobeen',
     };
   }
 
@@ -430,6 +448,54 @@ export class NativeBridge {
     const handler = () => cb();
     window.addEventListener('native:appResumed', handler);
     return () => window.removeEventListener('native:appResumed', handler);
+  }
+
+  hasMicrophonePermission(): boolean {
+    if (this.isAndroid && window.MobeenNative?.hasMicrophonePermission) {
+      return window.MobeenNative.hasMicrophonePermission();
+    }
+    return false;
+  }
+
+  requestMicrophonePermission(): void {
+    if (this.isAndroid && window.MobeenNative?.requestMicrophonePermission) {
+      window.MobeenNative.requestMicrophonePermission();
+    }
+  }
+
+  hasLocationPermission(): boolean {
+    if (this.isAndroid && window.MobeenNative?.hasLocationPermission) {
+      return window.MobeenNative.hasLocationPermission();
+    }
+    return false;
+  }
+
+  requestLocationPermission(): void {
+    if (this.isAndroid && window.MobeenNative?.requestLocationPermission) {
+      window.MobeenNative.requestLocationPermission();
+    }
+  }
+
+  openAppSettings(): void {
+    if (this.isAndroid && window.MobeenNative?.openAppSettings) {
+      window.MobeenNative.openAppSettings();
+    }
+  }
+
+  recenterAr(): void {
+    if (this.isAndroid && window.MobeenNative?.recenterAr) {
+      window.MobeenNative.recenterAr();
+    }
+  }
+
+  onArPose(cb: (pose: ArPoseSample) => void): () => void {
+    if (typeof window === 'undefined') return () => {};
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<ArPoseSample>).detail;
+      if (detail) cb(detail);
+    };
+    window.addEventListener('native:arPose', handler);
+    return () => window.removeEventListener('native:arPose', handler);
   }
 
   onLanRooms(cb: (rooms: Array<{ serviceName: string; ip: string; port: number }>) => void): () => void {

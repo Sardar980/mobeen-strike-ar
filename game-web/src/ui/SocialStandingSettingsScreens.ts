@@ -7,6 +7,7 @@ import { multiplayerSync } from '../backend/MultiplayerSync';
 import { AVATARS, getWeaponById, PLAYER_BADGES, PLAYER_TITLES } from '../data/catalog';
 import { nativeBridge } from '../native/NativeBridge';
 import type {
+  CameraMode,
   CameraQuality,
   ColorblindMode,
   CrosshairStyle,
@@ -513,6 +514,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
               <div class="card card-neon">
                 <div class="card-title">🎮 Graphics, Orientation, Controls &amp; Audio</div>
                 <div class="grid-2">
+                  <div class="field"><label>Camera View Mode</label><select class="select" id="g-cam-mode"><option value="fp" ${(s.cameraMode || 'fp') === 'fp' ? 'selected' : ''}>First Person (FP — Hands &amp; Weapon)</option><option value="tp" ${s.cameraMode === 'tp' ? 'selected' : ''}>Third Person (TP — Full-Body Operator)</option></select></div>
                   <div class="field"><label>Graphics Preset</label><select class="select" id="g-gfx"><option value="low" ${s.graphics === 'low' ? 'selected' : ''}>Low (Infinix Smart 9)</option><option value="medium" ${s.graphics === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${s.graphics === 'high' ? 'selected' : ''}>High</option><option value="ultra" ${s.graphics === 'ultra' ? 'selected' : ''}>Ultra (3D Max)</option></select></div>
                   <div class="field"><label>Frame Rate</label><select class="select" id="g-fps"><option value="30" ${s.fpsLimit === 30 ? 'selected' : ''}>30 FPS</option><option value="60" ${s.fpsLimit === 60 ? 'selected' : ''}>60 FPS</option></select></div>
                   <div class="field"><label>Texture Quality</label><select class="select" id="g-tex"><option value="low" ${s.textureQuality === 'low' ? 'selected' : ''}>Low</option><option value="medium" ${s.textureQuality === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${s.textureQuality === 'high' ? 'selected' : ''}>High</option></select></div>
@@ -523,10 +525,11 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
                   <div class="field"><label>HUD Layout</label><select class="select" id="g-hudl"><option value="standard" ${s.hudLayout === 'standard' ? 'selected' : ''}>Standard</option><option value="compact" ${s.hudLayout === 'compact' ? 'selected' : ''}>Compact</option><option value="claw" ${s.hudLayout === 'claw' ? 'selected' : ''}>4-Finger Claw</option></select></div>
                   <div class="field"><label>Crosshair</label><select class="select" id="g-xh"><option value="tactical_cross" ${s.crosshairStyle === 'tactical_cross' ? 'selected' : ''}>Tactical Cross</option><option value="cyber_dot" ${s.crosshairStyle === 'cyber_dot' ? 'selected' : ''}>Cyber Dot</option><option value="ring_pulse" ${s.crosshairStyle === 'ring_pulse' ? 'selected' : ''}>Ring Pulse</option><option value="chevron" ${s.crosshairStyle === 'chevron' ? 'selected' : ''}>Chevron</option></select></div>
                   <div class="field"><label>Colorblind Mode</label><select class="select" id="g-cb"><option value="default" ${s.colorblindMode === 'default' ? 'selected' : ''}>Default</option><option value="protanopia" ${s.colorblindMode === 'protanopia' ? 'selected' : ''}>Protanopia</option><option value="deuteranopia" ${s.colorblindMode === 'deuteranopia' ? 'selected' : ''}>Deuteranopia</option><option value="tritanopia" ${s.colorblindMode === 'tritanopia' ? 'selected' : ''}>Tritanopia</option></select></div>
-                  <div class="field"><label>Voice Chat</label><select class="select" id="g-vc"><option value="muted" ${s.voiceChatMode === 'muted' ? 'selected' : ''}>Muted (No Mic Needed)</option><option value="ptt" ${s.voiceChatMode === 'ptt' ? 'selected' : ''}>Push-to-Talk Ready</option><option value="open" ${s.voiceChatMode === 'open' ? 'selected' : ''}>Squad Open Ready</option></select></div>
+                  <div class="field"><label>WebRTC Voice Chat</label><select class="select" id="g-vc"><option value="muted" ${s.voiceChatMode === 'muted' ? 'selected' : ''}>Muted (No Mic Needed)</option><option value="ptt" ${s.voiceChatMode === 'ptt' ? 'selected' : ''}>Push-to-Talk (Team/All)</option><option value="open" ${s.voiceChatMode === 'open' ? 'selected' : ''}>Open Mic (Squad)</option></select></div>
                   <div class="field"><label>Language</label><select class="select" id="g-lang"><option value="en" ${s.language === 'en' ? 'selected' : ''}>English</option><option value="ur" ${s.language === 'ur' ? 'selected' : ''}>اردو</option><option value="ar" ${s.language === 'ar' ? 'selected' : ''}>العربية</option><option value="es" ${s.language === 'es' ? 'selected' : ''}>Español</option></select></div>
                 </div>
                 <div class="field"><label>Resolution Scale (${Math.round(s.resolutionScale * 100)}%)</label><input type="range" id="g-res" min="0.6" max="1" step="0.05" value="${s.resolutionScale}" style="width:100%;" /></div>
+                <div class="field"><label>Touch Button Size (${Math.round((s.buttonSize || 1) * 100)}%)</label><input type="range" id="g-btnsz" min="0.8" max="1.35" step="0.05" value="${s.buttonSize || 1}" style="width:100%;" /></div>
                 <div class="field"><label>Camera Sensitivity (${s.cameraSensitivity.toFixed(1)}x)</label><input type="range" id="g-csens" min="0.4" max="2.5" step="0.1" value="${s.cameraSensitivity}" style="width:100%;" /></div>
                 <div class="field"><label>Aim Sensitivity (${s.aimSensitivity.toFixed(1)}x)</label><input type="range" id="g-asens" min="0.4" max="2.5" step="0.1" value="${s.aimSensitivity}" style="width:100%;" /></div>
                 <div class="field"><label>ADS Sensitivity (${s.adsSensitivity.toFixed(1)}x)</label><input type="range" id="g-adssens" min="0.3" max="2.0" step="0.1" value="${s.adsSensitivity}" style="width:100%;" /></div>
@@ -541,7 +544,8 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
                   <div class="field"><label>Music &amp; Ambience (${Math.round(s.musicVolume * 100)}%)</label><input type="range" id="g-mus" min="0" max="1" step="0.05" value="${s.musicVolume}" style="width:100%;" /></div>
                   <div class="field" style="margin-bottom:0;"><label>Voice Volume (${Math.round((s.voiceVolume ?? 0.85) * 100)}%)</label><input type="range" id="g-vvol" min="0" max="1" step="0.05" value="${s.voiceVolume ?? 0.85}" style="width:100%;" /></div>
                 </div>
-                <div class="row wrap" style="font-size:12px;">
+                <div class="row wrap" style="font-size:12px;gap:10px;">
+                  <label class="row"><input type="checkbox" id="g-autopick" ${s.autoPickup !== false ? 'checked' : ''} /> Auto-Pickup Supply Caches</label>
                   <label class="row"><input type="checkbox" id="g-gyro" ${s.gyroEnabled ? 'checked' : ''} /> Gyroscope Aim</label>
                   <label class="row"><input type="checkbox" id="g-dynres" ${s.dynamicResolution ? 'checked' : ''} /> Dynamic Res</label>
                   <label class="row"><input type="checkbox" id="g-vib" ${s.hapticsEnabled ? 'checked' : ''} /> Vibration</label>
@@ -549,6 +553,23 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
                   <label class="row"><input type="checkbox" id="g-lh" ${s.leftHanded ? 'checked' : ''} /> Left-Handed</label>
                   <label class="row"><input type="checkbox" id="g-batt" ${s.batterySaver ? 'checked' : ''} /> Battery Saver</label>
                 </div>
+
+                <!-- Strictly On-Demand Android Runtime Permissions Status -->
+                <div class="card" style="background:rgba(6,11,24,0.82);margin-top:10px;">
+                  <div class="card-title" style="font-size:12px;">🔐 On-Demand Android Permissions (Never Requested at Startup)</div>
+                  <div style="font-size:11px;color:#cbd5e1;line-height:1.7;margin-bottom:8px;">
+                    📷 <b>Camera (AR Mode Only):</b> ${nativeBridge.hasCameraPermission() ? '<span style="color:#34d399;">Granted ✓</span>' : '<span style="color:#fbbf24;">Not Granted (Asked when entering AR)</span>'}<br/>
+                    🎤 <b>Microphone (Voice Chat Only):</b> ${nativeBridge.hasMicrophonePermission() ? '<span style="color:#34d399;">Granted ✓</span>' : '<span style="color:#94a3b8;">Not Granted (Asked when enabling Voice)</span>'}<br/>
+                    📍 <b>Coarse Location (Optional Location-AR):</b> ${nativeBridge.hasLocationPermission() ? '<span style="color:#34d399;">Granted ✓</span>' : '<span style="color:#94a3b8;">Optional / Disabled</span>'}
+                  </div>
+                  <div class="row wrap" style="gap:6px;">
+                    <button type="button" id="btn-perm-cam" class="btn btn-sm btn-ghost">📷 Request Camera</button>
+                    <button type="button" id="btn-perm-mic" class="btn btn-sm btn-ghost">🎤 Request Mic</button>
+                    <button type="button" id="btn-perm-loc" class="btn btn-sm btn-ghost">📍 Optional Location</button>
+                    <button type="button" id="btn-perm-sys" class="btn btn-sm btn-gold">⚙️ Android App Settings</button>
+                  </div>
+                </div>
+
                 <div class="grid-2" style="margin-top:10px;">
                   <button class="btn btn-ghost btn-sm" data-nav="compatibility">📱 AR Calibration</button>
                   <button id="btn-net-diag" class="btn btn-primary btn-sm">📡 Network Test</button>
@@ -580,7 +601,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
             `
               : `
               <div class="card">
-                <div class="card-title">🔒 Privacy &amp; Data Controls</div>
+                <div class="card-title">🔒 Privacy, Session &amp; Data Controls</div>
                 <div class="field">
                   <label>Profile Visibility</label>
                   <select class="select" id="pr-vis">
@@ -590,6 +611,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
                   </select>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;margin-bottom:12px;">
+                  <label class="row"><input type="checkbox" id="pr-rem" ${s.rememberMe !== false ? 'checked' : ''} /> Remember Me / Keep Login Session Saved</label>
                   <label class="row"><input type="checkbox" id="pr-onl" ${p.privacy_settings.showOnline ? 'checked' : ''} /> Show Online Status</label>
                   <label class="row"><input type="checkbox" id="pr-fr" ${p.privacy_settings.allowFriendRequests ? 'checked' : ''} /> Allow Friend Requests</label>
                   <label class="row"><input type="checkbox" id="pr-mh" ${p.privacy_settings.showMatchHistory ? 'checked' : ''} /> Show Match History</label>
@@ -598,6 +620,12 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
               </div>
             `
           }
+
+          <div class="card" style="text-align:center;background:rgba(6,11,24,0.88);">
+            <div style="font-size:11px;font-weight:900;color:#00f0ff;letter-spacing:1.6px;">MOBEEN STRIKE AR • v5.0.0</div>
+            <div class="aaa-credit-gold" style="font-size:11px;margin-top:4px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
+            <div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
+          </div>
           ${renderBrandFooter()}
         </div>
         ${renderBottomNav('lobby')}
@@ -638,6 +666,24 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
       if (r.ok) actions.navigate('auth');
     });
 
+    // On-Demand Android Permission controls
+    root.querySelector('#btn-perm-cam')?.addEventListener('click', () => {
+      nativeBridge.requestCameraPermission();
+      showToast('Requested Camera permission for AR Mode.');
+    });
+    root.querySelector('#btn-perm-mic')?.addEventListener('click', () => {
+      nativeBridge.requestMicrophonePermission();
+      showToast('Requested Microphone permission for WebRTC Voice Chat.');
+    });
+    root.querySelector('#btn-perm-loc')?.addEventListener('click', () => {
+      nativeBridge.requestLocationPermission();
+      showToast('Requested optional Location permission for Location-AR.');
+    });
+    root.querySelector('#btn-perm-sys')?.addEventListener('click', () => {
+      nativeBridge.openAppSettings();
+      showToast('Opening Android App Settings...');
+    });
+
     // Game listeners
     root.querySelector('#btn-mute-all')?.addEventListener('click', () => {
       const cur = backend.getSettings();
@@ -647,9 +693,10 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
       showToast(nextVol === 0 ? 'All Audio Muted' : 'Audio Unmuted');
       draw();
     });
-    root.querySelectorAll('#g-gfx,#g-fps,#g-tex,#g-shd,#g-fx,#g-cam,#g-orient,#g-hudl,#g-xh,#g-cb,#g-vc,#g-lang,#g-res,#g-csens,#g-asens,#g-adssens,#g-hud,#g-vol,#g-sfx,#g-mus,#g-vvol,#g-gyro,#g-dynres,#g-vib,#g-rot,#g-lh,#g-batt').forEach((el) =>
+    root.querySelectorAll('#g-cam-mode,#g-gfx,#g-fps,#g-tex,#g-shd,#g-fx,#g-cam,#g-orient,#g-hudl,#g-xh,#g-cb,#g-vc,#g-lang,#g-res,#g-btnsz,#g-csens,#g-asens,#g-adssens,#g-hud,#g-vol,#g-sfx,#g-mus,#g-vvol,#g-autopick,#g-gyro,#g-dynres,#g-vib,#g-rot,#g-lh,#g-batt').forEach((el) =>
       el.addEventListener('change', () => {
         const next = backend.updateSettings({
+          cameraMode: (root.querySelector('#g-cam-mode') as HTMLSelectElement).value as CameraMode,
           graphics: (root.querySelector('#g-gfx') as HTMLSelectElement).value as GraphicsPreset,
           fpsLimit: Number((root.querySelector('#g-fps') as HTMLSelectElement).value) as FpsLimit,
           textureQuality: (root.querySelector('#g-tex') as HTMLSelectElement).value as 'low' | 'medium' | 'high',
@@ -663,6 +710,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           voiceChatMode: (root.querySelector('#g-vc') as HTMLSelectElement).value as 'muted' | 'ptt' | 'open',
           language: (root.querySelector('#g-lang') as HTMLSelectElement).value as LanguageCode,
           resolutionScale: Number((root.querySelector('#g-res') as HTMLInputElement).value),
+          buttonSize: Number((root.querySelector('#g-btnsz') as HTMLInputElement).value),
           cameraSensitivity: Number((root.querySelector('#g-csens') as HTMLInputElement).value),
           aimSensitivity: Number((root.querySelector('#g-asens') as HTMLInputElement).value),
           adsSensitivity: Number((root.querySelector('#g-adssens') as HTMLInputElement).value),
@@ -671,6 +719,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           sfxVolume: Number((root.querySelector('#g-sfx') as HTMLInputElement).value),
           musicVolume: Number((root.querySelector('#g-mus') as HTMLInputElement).value),
           voiceVolume: Number((root.querySelector('#g-vvol') as HTMLInputElement).value),
+          autoPickup: (root.querySelector('#g-autopick') as HTMLInputElement).checked,
           gyroEnabled: (root.querySelector('#g-gyro') as HTMLInputElement).checked,
           dynamicResolution: (root.querySelector('#g-dynres') as HTMLInputElement).checked,
           hapticsEnabled: (root.querySelector('#g-vib') as HTMLInputElement).checked,
@@ -713,6 +762,11 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
     root.querySelector('#saf-parent')?.addEventListener('change', async (e) => {
       await backend.updateProfile({ privacy_settings: { ...p.privacy_settings, safePlayParentalLock: (e.target as HTMLInputElement).checked } });
       showToast('Safety control updated!');
+    });
+    root.querySelector('#pr-rem')?.addEventListener('change', (e) => {
+      const rem = (e.target as HTMLInputElement).checked;
+      backend.setRememberMe(rem);
+      showToast(rem ? 'Login sessions will be saved across restarts.' : 'Session-only mode enabled.');
     });
     root.querySelectorAll('#pr-vis,#pr-onl,#pr-fr,#pr-mh').forEach((el) =>
       el.addEventListener('change', async () => {

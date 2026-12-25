@@ -1,52 +1,52 @@
-# Mobeen Strike AR — Complete Premium 3D FPS + AR Game (v4.0.0)
+# Mobeen Strike AR — Complete AAA 3D Open-World + Tactical FPS + AR Game (v5.0.0)
 
-**CREATED & DESIGNED BY SARDAR MOBEEN — A MOBEEN DIGITAL STUDIOS PRODUCTION**
+**DESIGNED & DEVELOPED BY SARDAR MOBEEN — A MOBEEN DIGITAL STUDIOS PRODUCTION**
 
 - **Live Web Portal:** https://mobeen-strike-ar.vercel.app
-- **Direct Signed Android APK (v4.0.0):** [`release/mobeen-strike-ar-v4.0.0-signed.apk`](https://github.com/Sardar980/mobeen-strike-ar/raw/main/release/mobeen-strike-ar-v4.0.0-signed.apk)
-- **Android Package:** `com.sardarmobeen.mobeenstrikear` (`versionCode=6`, `versionName=4.0.0`, `minSdk=28`, `targetSdk=35`)
+- **Direct Signed Android APK (v5.0.0):** [`release/mobeen-strike-ar-v5.0.0-signed.apk`](https://github.com/Sardar980/mobeen-strike-ar/raw/main/release/mobeen-strike-ar-v5.0.0-signed.apk)
+- **Android Package:** `com.sardarmobeen.mobeenstrikear` (`versionCode=7`, `versionName=5.0.0`, `minSdk=28`, `targetSdk=35`)
+- **Dedicated Supabase Project:** `https://zescjawpvuxahinvwpcr.supabase.co` (100% isolated for Mobeen Strike AR — zero WeatherWise URLs, callbacks, or shared tables)
 
-A real, installable, signed Android 3D Tactical FPS & AR multiplayer laser-tag game combining **native Android Kotlin + Sharp HD CameraX (`960×540` / `1280×720` / `1920×1080` + continuous center AF/AE) + Google ARCore SDK (`1.45.0`) + Verified Android HTTPS App Links (`assetlinks.json`) + Android NSD Local Wi-Fi LAN + Automatic Landscape Rotation & WhatsApp Share Bridge** with a **hardware-accelerated Three.js WebGL2 PBR 3D engine (6 playable tactical maps, realistic multi-rotor quadcopter/hexacopter UAVs, male/female customizable operators, bottom-left segmented FPS HUD, and realistic spatial gunfire audio)**.
+A real, installable, signed Android 3D Open-World, Tactical FPS, and Real-World AR multiplayer game combining **native Android Kotlin + Sharp HD CameraX (`960×540` / `1280×720` / `1920×1080` + continuous center AF/AE) + Google ARCore 6DoF Pose/Recenter Bridge (`1.45.0`) + Strictly On-Demand Runtime Permissions (Camera, Microphone, Optional Location) + Verified Android HTTPS App Links (`assetlinks.json`) + Automatic Landscape Rotation & WhatsApp Share Bridge** with a **hardware-accelerated Three.js WebGL2 PBR 3D engine (260m × 260m 6-biome Open World Frontier with 7 drivable vehicles, 6 Tactical Maps, 31+ distinct 3D weapons & grenades, full-body articulated male/female operators, FP/TP camera switching, 4-chapter 12-mission Story Campaign, and real WebRTC team voice chat)**.
 
 ---
 
-## Key Upgrades in v4.0.0
+## Key Upgrades in v5.0.0
 
-### 1. Absolute WeatherWise Isolation & Dedicated Authentication Routes
-- **Zero Cross-App Links:** Audited 100% of repository code, manifests, callbacks, and routes — zero WeatherWise URLs, package IDs, or callbacks exist anywhere.
-- **Dedicated Game Auth & Invite URLs (`vercel.json` + `/.well-known/assetlinks.json` + `AndroidManifest.xml`):**
-  - `https://mobeen-strike-ar.vercel.app/auth/callback` (Google OAuth Web)
-  - `https://mobeen-strike-ar.vercel.app/auth/confirm` (Branded Email Confirmation screen with **"Open Mobeen Strike AR"**)
-  - `https://mobeen-strike-ar.vercel.app/auth/reset-password` (Dedicated Password Recovery screen)
-  - `https://mobeen-strike-ar.vercel.app/?join=ROOM_CODE` (Verified Android HTTPS App Link — opens Mobeen Strike AR directly when installed, or shows a branded Mobeen Strike AR APK install & join card)
-  - `com.sardarmobeen.mobeenstrikear://auth/callback` (Android Custom Tabs callback + automatic `native:appResumed` auth refresh)
-- **Email Rate-Limit Protection:** 60-second resend cooldown on signup verification & password reset + clear Gmail built-in mailer rate-limit messaging.
+### 1. Dedicated Supabase Project (`zescjawpvuxahinvwpcr`) & Complete Auth
+- **100% Isolated Backend:** Migrated client defaults and `android/local.properties` to dedicated project `https://zescjawpvuxahinvwpcr.supabase.co` with publishable key only (zero `service_role` keys or database passwords in code or APK).
+- **Consolidated RLS Schema Ready:** [`supabase/migrations/202612250001_v5_complete_schema.sql`](supabase/migrations/202612250001_v5_complete_schema.sql) defines all 15 `msar_*` tables with Row Level Security, indexes, leaderboard views, and dual-currency wallet columns.
+- **Complete Auth Flow:** Google OAuth (Web + Android Custom Tabs), Email Registration (Full Name, Username with duplicate check, Email, Password, Confirm Password, Accept Terms), Email Login, **Remember Me / Save Login** (`localStorage` vs `sessionStorage`), Password Reset, and **100% Offline Guest Mode** with automatic progress merge.
 
-### 2. Fixed FPS Health HUD, Compass, Jump & Realistic Combat Audio
-- **Zero Center Health Line:** Removed the obstructing center-bottom health bar completely.
-- **Bottom-Left Segmented Health Pod:** Compact left-edge pod with `❤️` heart icon, numerical health percentage, **10 discrete segmented health pips**, and **6 shield pips**.
-- **Target-Locked Floating Enemy Nameplate:** Enemy HP bar floats cleanly *above* the targeted hostile only — never crossing the center crosshair.
-- **Top Tactical Compass & Full Mobile Controls:** Cardinal compass (`N/NE/E/SE/S/SW/W/NW • 000°`), indoor/outdoor acoustics tag, Jump (`⬆` / Space), Sprint, Crouch, ADS, Left Joystick, and 3-slot weapon switcher.
-- **Zero "Ding Ding" Audio:** Replaced beeping SFX with distinct realistic gunfire per weapon class, mechanical reload/weapon-switch audio, footsteps, landing thuds, indoor echo vs. outdoor acoustics, subtle quadcopter rotor hum, and independent Master / Effects / Music / Voice + Mute All controls.
+### 2. Exact 3-Slot 3D Arsenal, 8 Visible 3D Weapon Skins & Dual Currency
+- **Slot 1 — Primary (Pistols):** 10 realistic 3D pistols (`Glock 17`, `Glock 18C`, `Desert Eagle`, `M1911 Tactical`, `Beretta M9`, `USP .45`, `P226`, `Five-seveN`, `P250`, `Revolver .357`) + preserved legacy `Viper Pistol`, `Gaper`, and `Onyx`.
+- **Slot 2 — Secondary (Main Guns):** 18 realistic 3D rifles, SMGs, shotguns, snipers, DMR & LMG (`AK-47`, `AK-74`, `M4A1`, `SCAR-L`, `AUG A3`, `FAMAS F1`, `G36C`, `MP5`, `UZI`, `MP7`, `P90`, `KRISS Vector`, `UMP45`, `M870 Combat Shotgun`, `AWM Precision Sniper`, `MK14 EBR DMR`, `M249 SAW LMG`) + legacy progression.
+- **Slot 3 — Tertiary (Grenades & Tactical Equipment):** 11 items (`M67 Frag Grenade`, `M18 Smoke Grenade`, `Flashbang`, `Concussion Stun Grenade`, `Energy Grenade`, `EMP Pulse`, `Drone Disruptor`, `Shield Device`, `Decoy Device`, `Repair Module`, `Tactical Scanner`) — all with rotatable 360° 3D models in the Army Inspector.
+- **Dual Currency Economy:** **Strike Coins (`🪙 SC`)** earned through gameplay/missions/Open World caches, and **Elite Diamonds (`💎 ED`)** premium currency with strict wallet enforcement and dual-currency transaction ledger.
 
-### 3. 6 Genuinely Playable 3D Maps, Realistic Multi-Rotor Drones & Customizable Operators
-- **6 Playable Maps (`TacticalArenaBuilder.ts`):** Urban Outpost, Industrial Facility, Desert Military Outpost, Forest Tactical, Indoor CQB Complex, and Night Operations — each with real AABB collision, cover, indoor acoustic zones, and spawn points (strictly separated from live CameraX rear-camera AR).
-- **Realistic Multi-Rotor UAVs (`ThreeAssetFactory.ts`):** Carbon-fiber 4-rotor Recon/Surveillance quadcopters and 6-rotor Heavy/Boss hexacopters with spinning propellers, brushless motors, landing skids, navigation LEDs, and 3-axis camera gimbals.
-- **Male/Female Operators & Separate Outfits:** Select Male or Female operator models with separately selectable **Tactical Jackets**, **Combat Uniforms**, **Protective Masks**, and **Backpacks**.
+### 3. Full-Body 3D Operator, First-Person / Third-Person Camera & AAA Lobby
+- **Original AAA Background Artwork:** Custom-generated `art/startup_hero_bg.jpg` and `art/lobby_hangar_bg.jpg` with full-body head-to-toe 3D operator standing on a metallic command pedestal in the Lobby.
+- **Operator Customization:** Male/Female models, 5 Skin Tones, 6 Hairstyles (or full FAST ballistic helmet), separately selectable Tactical Jackets, Combat Uniforms, Masks, Backpacks, and Open World Vehicle Livery Skins.
+- **Real FP ↔ TP Camera Toggle:** Switch cleanly between **First-Person (animated hands + weapon)** and **Third-Person (full-body articulated operator stride + over-the-shoulder chase camera)** in Settings, Battle HUD (`👁️ FP/TP` or `V` key), or Pause Menu.
 
-### 4. Flexible Free Private Rooms (2–24 Players, 2–4 Teams) & Fair Economy
-- **100% Free Private Rooms:** Pure FFA (`2, 3, 4, 5, 6, 7, 8..24` individual players — never forced into 2 teams) and Multi-Team Battles (`1v1`, `2v2`, `2v3`, `3v3`, **`2v2v2`**, `4v4`, **`3v3v2`**, and Custom 2–4 Teams: Alpha / Omega / Delta / Bravo), map selector, bot difficulty, and verified WhatsApp invites.
-- **Diamond (`💎`), Blue/Platinum (`P`), and Tactical Points (`⚡ PT`) Economy:** Replaced childish yellow coins with authentic completed-match reward tiers (`20 / 30 / 50 / 100 PT` + Diamonds & Platinum), Store (`Jackets & Outfits`, Weapons, Equipment, Skins), Factory 3D Workshop, and Free 15-Tier Season 1 Battle Pass.
-- **Minimal Permissions:** Only `CAMERA`, `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, and `VIBRATE`. **No microphone or location permissions requested.**
+### 4. Seamless 260m × 260m 3D Open World Frontier & 4-Chapter Story Campaign
+- **6 Biomes:** Central City Plaza, Military Airbase (runway + control tower), Industrial Warehouses, Desert FOB, Pine Forest Village, and Swimmable Azure Lake + Pier.
+- **7 Drivable 3D Vehicles:** Military Jeep, Armored SUV, Sports Car, Combat Motorcycle, Cargo Truck, Patrol Speedboat (watercraft), and Recon Helicopter (vertical takeoff & flight physics).
+- **World Interaction & Weather:** 4 enterable buildings with interactive swinging doors, 8 collectible supply caches (with auto-pickup toggle), Mission Command NPC, Day / Dusk / Night / Rain dynamic weather cycle, and **4-Chapter 12-Mission Story Campaign**.
+
+### 5. Real WebRTC Team Voice Chat & Strictly On-Demand Android Permissions
+- **WebRTC Voice Chat (`VoiceChatManager.ts`):** Real `RTCPeerConnection` peer mesh signaled over Supabase Realtime with Push-to-Talk, Mute/Unmute, Team vs All routing, and live speaking indicators.
+- **Zero Startup Permission Prompts:** Camera is requested **only** when entering AR mode, Microphone **only** when enabling Voice Chat, and Coarse Location **only** if enabling optional Location-AR. Includes Settings permission status panel + Android App Settings recovery button.
+- **100% Free Private Rooms:** Configurable **6, 8, or 10-character** collision-safe room codes, WhatsApp / Android Share links (`https://mobeen-strike-ar.vercel.app/?join=ROOM_CODE`), FFA (`2–24P`), Team Battles (`1v1`, `2v2`, `3v3`, `4v4`, `2v2v2`, `3v3v2`, Custom 2–4 Teams), Elimination, Objective Defense, and Co-op Missions.
 
 ---
 
 ## Quick Install & Build
 
-### Install the Pre-Built Signed Android APK (v4.0.0)
-Download [`release/mobeen-strike-ar-v4.0.0-signed.apk`](release/mobeen-strike-ar-v4.0.0-signed.apk) (or `release/mobeen-strike-ar-latest-signed.apk`) to any Android 12–16 device (`minSdk 28+`) and install or upgrade in-place over previous versions:
+### Install the Pre-Built Signed Android APK (v5.0.0)
+Download [`release/mobeen-strike-ar-v5.0.0-signed.apk`](release/mobeen-strike-ar-v5.0.0-signed.apk) (or `release/mobeen-strike-ar-latest-signed.apk`) to any Android 12–16 device (`minSdk 28+`) and install or upgrade in-place over previous versions:
 ```bash
-adb install -r release/mobeen-strike-ar-v4.0.0-signed.apk
+adb install -r release/mobeen-strike-ar-v5.0.0-signed.apk
 ```
 
 ### Build From Source
@@ -63,4 +63,4 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 gradle --no-daemon testDebugUnitTest assembleRelease
 ```
 
-See [`docs/UNITY_AR_FOUNDATION_MIGRATION.md`](docs/UNITY_AR_FOUNDATION_MIGRATION.md), [`docs/BACKEND_SETUP.md`](docs/BACKEND_SETUP.md), [`docs/ANDROID_COMPATIBILITY.md`](docs/ANDROID_COMPATIBILITY.md), and [`docs/TESTING_REPORT.md`](docs/TESTING_REPORT.md) for the Unity URP/AR Foundation migration plan, Supabase Auth Dashboard setup checklist, and verified test report.
+See [`docs/BACKEND_SETUP.md`](docs/BACKEND_SETUP.md), [`docs/TESTING_REPORT.md`](docs/TESTING_REPORT.md), [`docs/ANDROID_COMPATIBILITY.md`](docs/ANDROID_COMPATIBILITY.md), and [`docs/UNITY_AR_FOUNDATION_MIGRATION.md`](docs/UNITY_AR_FOUNDATION_MIGRATION.md) for full backend setup, verification results, and architecture details.

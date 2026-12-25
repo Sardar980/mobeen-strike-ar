@@ -44,111 +44,60 @@ export class ThreeLobbyScene {
     }
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x090f18, 0.068);
     applyTacticalEnvironment(this.renderer, this.scene);
 
-    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 60);
-    this.camera.position.set(0, 1.52, 4.05);
-    this.camera.lookAt(0, 1.05, 0);
+    // Frame complete head-to-toe 3D operator cleanly inside mobile & desktop viewports
+    this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 60);
+    this.camera.position.set(0, 1.08, 3.65);
+    this.camera.lookAt(0, 0.96, 0);
 
-    // Tactical Hangar 3-Point Cinematic Lighting
-    this.scene.add(new THREE.HemisphereLight(0x9fb8d8, 0x1a2029, 0.72));
+    // Tactical Hangar 3-Point Cinematic Lighting matching lobby_hangar_bg.jpg
+    this.scene.add(new THREE.HemisphereLight(0xbcd4f0, 0x161c24, 0.85));
 
-    const keyLight = new THREE.DirectionalLight(0xfff0d6, 2.3);
-    keyLight.position.set(3.5, 6.2, 4.2);
+    const keyLight = new THREE.DirectionalLight(0xfff1dc, 2.5);
+    keyLight.position.set(3.2, 5.8, 4.2);
     if (shadows) {
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.set(1024, 1024);
       keyLight.shadow.camera.near = 1;
-      keyLight.shadow.camera.far = 18;
+      keyLight.shadow.camera.far = 16;
     }
     this.scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.65);
-    rimLight.position.set(-4.2, 3.2, -3.5);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.9);
+    rimLight.position.set(-3.8, 3.0, -3.2);
     this.scene.add(rimLight);
 
-    const warmBackSpot = new THREE.PointLight(0xf59e0b, 1.9, 10);
-    warmBackSpot.position.set(2.4, 2.6, -2.5);
+    const warmBackSpot = new THREE.PointLight(0xf59e0b, 2.1, 10);
+    warmBackSpot.position.set(2.4, 2.4, -2.2);
     this.scene.add(warmBackSpot);
 
-    const floorTex = getSteelPlateTexture(6);
-    const concreteTex = getConcreteTexture('#47505c', 2);
+    const floorTex = getSteelPlateTexture(4);
+    void getConcreteTexture;
 
-    // Armored Steel Hangar Deck
-    const deckMat = new THREE.MeshStandardMaterial({
-      map: floorTex,
-      color: 0x3b4450,
-      metalness: 0.58,
-      roughness: 0.48,
-    });
-    const deck = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), deckMat);
-    deck.rotation.x = -Math.PI / 2;
-    deck.position.y = -0.02;
-    deck.receiveShadow = shadows;
-    this.scene.add(deck);
-
-    // Tactical Operator Turntable Pedestal
+    // Low-profile metallic turntable pedestal directly beneath operator's boots (alpha background reveals AAA hangar artwork!)
     const pedestalMat = new THREE.MeshStandardMaterial({
       map: floorTex,
-      color: 0x262f3b,
-      metalness: 0.78,
-      roughness: 0.32,
+      color: 0x1e2631,
+      metalness: 0.82,
+      roughness: 0.28,
     });
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.24, 0.12, 28), pedestalMat);
-    pedestal.position.y = -0.05;
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.12, 0.08, 32), pedestalMat);
+    pedestal.position.y = -0.04;
     pedestal.receiveShadow = shadows;
     this.scene.add(pedestal);
 
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 });
-    this.holoRing1 = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.014, 8, 48), ringMat);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xd4a64a, transparent: true, opacity: 0.62 });
+    this.holoRing1 = new THREE.Mesh(new THREE.TorusGeometry(1.04, 0.012, 8, 48), ringMat);
     this.holoRing1.rotation.x = Math.PI / 2;
-    this.holoRing1.position.y = 0.025;
+    this.holoRing1.position.y = 0.015;
     this.scene.add(this.holoRing1);
 
-    const ringMat2 = new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.42 });
-    this.holoRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.01, 8, 48), ringMat2);
+    const ringMat2 = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 });
+    this.holoRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.008, 8, 48), ringMat2);
     this.holoRing2.rotation.x = Math.PI / 2;
-    this.holoRing2.position.y = 0.03;
+    this.holoRing2.position.y = 0.018;
     this.scene.add(this.holoRing2);
-
-    // Reinforced Concrete Bunker Columns & Overhead Beams
-    const colMat = new THREE.MeshStandardMaterial({ map: concreteTex, roughness: 0.82, metalness: 0.12 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x1c232d, metalness: 0.75, roughness: 0.35 });
-    const lightBarMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
-
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(14, 5.5, 0.4), colMat);
-    backWall.position.set(0, 2.75, -5.2);
-    backWall.receiveShadow = shadows;
-    this.scene.add(backWall);
-
-    for (const px of [-3.6, -1.9, 1.9, 3.6]) {
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 5.0, 0.58), colMat);
-      pillar.position.set(px, 2.4, -3.9);
-      pillar.castShadow = shadows;
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.18, 0.64), trimMat);
-      cap.position.set(px, 0.08, -3.9);
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.6, 0.04), lightBarMat);
-      strip.position.set(px, 3.2, -3.59);
-      this.scene.add(pillar, cap, strip);
-    }
-
-    // Stacked Tactical Supply Crates in Hangar Flanks
-    const crateMat = new THREE.MeshStandardMaterial({ color: 0x3b4435, map: floorTex, roughness: 0.62, metalness: 0.35 });
-    const cratePositions: Array<[number, number, number, number, number, number]> = [
-      [-2.45, 0.36, -1.5, 0.85, 0.72, 0.85],
-      [-2.85, 0.28, -0.6, 0.68, 0.56, 0.68],
-      [2.55, 0.38, -1.6, 0.92, 0.76, 0.82],
-      [2.5, 0.98, -1.65, 0.64, 0.48, 0.62],
-    ];
-    for (const [cx, cy, cz, cw, ch, cd] of cratePositions) {
-      const crate = new THREE.Mesh(new THREE.BoxGeometry(cw, ch, cd), crateMat);
-      crate.position.set(cx, cy, cz);
-      crate.rotation.y = cx < 0 ? 0.28 : -0.34;
-      crate.castShadow = shadows;
-      crate.receiveShadow = shadows;
-      this.scene.add(crate);
-    }
 
     // Player's Realistic 3D Tactical Military Operator holding equipped 3D weapon
     this.characterGroup = buildCharacter3D(opts.characterId, opts.armorColor, opts.weaponId, opts.outfit);

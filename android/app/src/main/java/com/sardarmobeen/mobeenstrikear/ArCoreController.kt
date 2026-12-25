@@ -96,4 +96,40 @@ class ArCoreController(private val context: Context) {
         cachedReport = result
         return JSONObject(result.toString())
     }
+
+    @Volatile
+    private var originOffsetX = 0f
+    @Volatile
+    private var originOffsetY = 0f
+    @Volatile
+    private var originOffsetZ = 0f
+
+    fun recenterOrigin(currentX: Float = 0f, currentY: Float = 0f, currentZ: Float = 0f) {
+        originOffsetX = currentX
+        originOffsetY = currentY
+        originOffsetZ = currentZ
+    }
+
+    fun buildPosePayload(
+        tx: Float,
+        ty: Float,
+        tz: Float,
+        qx: Float,
+        qy: Float,
+        qz: Float,
+        qw: Float,
+        trackingState: String,
+        planesDetected: Int
+    ): JSONObject {
+        return JSONObject()
+            .put("tx", (tx - originOffsetX).toDouble())
+            .put("ty", (ty - originOffsetY).toDouble())
+            .put("tz", (tz - originOffsetZ).toDouble())
+            .put("qx", qx.toDouble())
+            .put("qy", qy.toDouble())
+            .put("qz", qz.toDouble())
+            .put("qw", qw.toDouble())
+            .put("trackingState", trackingState)
+            .put("planesDetected", planesDetected)
+    }
 }

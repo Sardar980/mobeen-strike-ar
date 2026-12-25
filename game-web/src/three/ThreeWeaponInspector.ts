@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import type { WeaponCustomization, WeaponId } from '../types/game';
 import { applyTacticalEnvironment, getSteelPlateTexture } from './PbrMaterials';
-import { buildWeapon3D } from './ThreeAssetFactory';
+import { buildEquipment3D, buildWeapon3D } from './ThreeAssetFactory';
 
 export class ThreeWeaponInspector {
   private renderer: THREE.WebGLRenderer;
@@ -110,6 +110,19 @@ export class ThreeWeaponInspector {
     if (custom?.energyColor) {
       this.muzzleFlash.color = new THREE.Color(custom.energyColor);
     }
+  }
+
+  setEquipment(equipmentId: string): void {
+    while (this.pivot.children.length > 0) {
+      this.pivot.remove(this.pivot.children[0]);
+    }
+    const eq = buildEquipment3D(equipmentId);
+    eq.scale.setScalar(1.15);
+    this.pivot.add(eq);
+    this.energyMats = [];
+    this.boltGroup = null;
+    this.magazineGroup = null;
+    this.finishMode = 'none';
   }
 
   triggerTestFire(): void {

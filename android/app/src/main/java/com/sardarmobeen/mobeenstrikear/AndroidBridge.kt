@@ -129,4 +129,34 @@ class AndroidBridge(
     fun shareInvite(message: String, preferWhatsApp: Boolean) {
         activity.openShareInviteSheet(message, preferWhatsApp)
     }
+
+    @JavascriptInterface
+    fun hasMicrophonePermission(): Boolean {
+        return activity.hasMicrophonePermission()
+    }
+
+    @JavascriptInterface
+    fun requestMicrophonePermission() {
+        activity.requestMicrophonePermissionFromJs()
+    }
+
+    @JavascriptInterface
+    fun hasLocationPermission(): Boolean {
+        return activity.hasLocationPermission()
+    }
+
+    @JavascriptInterface
+    fun requestLocationPermission() {
+        activity.requestLocationPermissionFromJs()
+    }
+
+    @JavascriptInterface
+    fun openAppSettings() {
+        activity.openSystemAppSettings()
+    }
+
+    @JavascriptInterface
+    fun recenterAr() {
+        activity.recenterNativeAr()
+    }
 }

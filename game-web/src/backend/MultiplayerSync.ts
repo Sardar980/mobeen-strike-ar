@@ -25,6 +25,11 @@ export interface NetCombatEvent {
     | 'match_end'
     | 'rematch'
     | 'host_changed'
+    | 'room_meta'
+    | 'voice_offer'
+    | 'voice_answer'
+    | 'voice_ice'
+    | 'voice_state'
     | 'ping'
     | 'pong';
   senderId: string;
@@ -41,10 +46,11 @@ export function sanitizeSafeChatText(raw: string): string {
   return clean;
 }
 
-function generateRoomCode(): string {
+export function generateRoomCode(length: 6 | 8 | 10 = 6): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const len = length === 8 || length === 10 ? length : 6;
   let out = '';
-  for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
   return out;
 }
 
@@ -112,7 +118,7 @@ export class MultiplayerSync {
 
   /**
    * 100% FREE private/friends room creation — zero coins, zero pass, zero purchases required.
-   * Supports Free-for-All (2–24 individual players, including 3 & 5 friends) and Team Battles (1v1..12v12 & custom).
+   * Supports Free-for-All (2–24 individual players, including 3, 5, 6, 10 friends) and Team Battles (1v1..4v4, 2v2v2 & custom).
    */
   async createRoom(opts: {
     roomName: string;
@@ -120,6 +126,7 @@ export class MultiplayerSync {
     mapId?: import('../types/game').MapId;
     teamCount?: number;
     teamSizes?: string;
+    codeLength?: 6 | 8 | 10;
     botDifficulty?: import('../types/game').BotDifficulty;
     isPrivate: boolean;
     requireHostApproval?: boolean;
@@ -137,7 +144,7 @@ export class MultiplayerSync {
     this.pendingApproval = null;
 
     const clampedMax = Math.max(2, Math.min(24, Math.round(opts.maxPlayers || 4)));
-    const roomCode = generateRoomCode();
+    const roomCode = generateRoomCode(opts.codeLength || 6);
     const isFfa = opts.gameMode === 'ffa';
     const resolvedTeamCount = isFfa
       ? 0
@@ -146,7 +153,7 @@ export class MultiplayerSync {
       : opts.gameMode === '2v2v2' || opts.gameMode === '3v3v2'
       ? 3
       : 2;
-    const resolvedMap = opts.mapId || opts.customRules.mapId || 'urban_outpost';
+    const resolvedMap = opts.mapId || opts.customRules.mapId || 'open_world';
     const resolvedBotDiff = opts.botDifficulty || opts.customRules.botDifficulty || 'normal';
     const mergedRules: RoomRules = {
       ...opts.customRules,
@@ -180,44 +187,51 @@ export class MultiplayerSync {
       lanIp = lan.ip;
       lanPort = lan.port;
     } else if (opts.transport === 'supabase_realtime') {
-      if (!backend.isSignedInCloud || !backend.client) {
+      if (!backend.client) {
         return {
           ok: false,
-          error: 'Sign in with Google or Email for Online Free Rooms (or choose Local Wi-Fi LAN / Practice Bots).',
+          error: 'Cloud connection unavailable — choose Local Wi-Fi LAN or Practice Bots.',
         };
       }
-      let passwordHash: string | null = null;
-      if (opts.password?.trim()) {
-        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${roomCode}:${opts.password.trim()}`));
-        passwordHash = Array.from(new Uint8Array(buf))
-          .map((b) => b.toString(16).padStart(2, '0'))
-          .join('');
-      }
-      const { data, error } = await backend.client
-        .from('msar_rooms')
-        .insert({
-          room_code: roomCode,
-          host_id: profile.id,
-          room_name: opts.roomName.trim() || `${profile.username}'s Arena`,
-          game_mode: opts.gameMode,
-          is_private: opts.isPrivate,
-          require_host_approval: Boolean(opts.requireHostApproval),
-          expires_at: expiresAt,
-          password_hash: passwordHash,
-          max_players: clampedMax,
-          allow_spectators: opts.allowSpectators,
-          custom_rules: mergedRules,
-          status: 'waiting',
-        })
-        .select('id')
-        .single();
+      if (backend.isSignedInCloud) {
+        try {
+          let passwordHash: string | null = null;
+          if (opts.password?.trim()) {
+            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${roomCode}:${opts.password.trim()}`));
+            passwordHash = Array.from(new Uint8Array(buf))
+              .map((b) => b.toString(16).padStart(2, '0'))
+              .join('');
+          }
+          const { data, error } = await backend.client
+            .from('msar_rooms')
+            .insert({
+              room_code: roomCode,
+              host_id: profile.id,
+              room_name: opts.roomName.trim() || `${profile.username}'s Arena`,
+              game_mode: opts.gameMode,
+              is_private: opts.isPrivate,
+              require_host_approval: Boolean(opts.requireHostApproval),
+              expires_at: expiresAt,
+              password_hash: passwordHash,
+              max_players: clampedMax,
+              allow_spectators: opts.allowSpectators,
+              custom_rules: mergedRules,
+              status: 'waiting',
+            })
+            .select('id')
+            .single();
 
-      if (error || !data) return { ok: false, error: error?.message || 'Could not create online room' };
-      roomId = data.id;
-      await backend.client.from('msar_room_participants').upsert(
-        { room_id: roomId, user_id: profile.id, team: selfPart.team, is_ready: true, is_connected: true },
-        { onConflict: 'room_id,user_id' }
-      );
+          if (!error && data) {
+            roomId = data.id;
+            await backend.client.from('msar_room_participants').upsert(
+              { room_id: roomId, user_id: profile.id, team: selfPart.team, is_ready: true, is_connected: true },
+              { onConflict: 'room_id,user_id' }
+            );
+          }
+        } catch {
+          // Graceful fallback: live Supabase Realtime Broadcast+Presence channel works immediately even before DB migration
+        }
+      }
     }
 
     const useBots = opts.transport === 'local_bots' ? true : Boolean(opts.botsEnabled);
@@ -343,55 +357,86 @@ export class MultiplayerSync {
     asSpectator = false
   ): Promise<{ ok: boolean; pendingApproval?: boolean; rejected?: boolean; message?: string; error?: string }> {
     const profile = backend.getProfile();
-    if (!profile || !backend.isSignedInCloud || !backend.client) {
-      return { ok: false, error: 'Sign in with Google or Email to join Online Free Room Codes.' };
+    if (!profile || !backend.client) {
+      return { ok: false, error: 'Sign in or initialize a profile to join Online Free Room Codes.' };
     }
-    const code = roomCode.trim().toUpperCase();
-    if (!code || code.length < 4) {
-      return { ok: false, error: 'Invalid room code. Enter a 6-character code.' };
+    const code = roomCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!code || code.length < 4 || code.length > 12) {
+      return { ok: false, error: 'Invalid room code. Enter a 6, 8, or 10-character code.' };
     }
 
-    const { data, error } = await backend.client.functions.invoke('msar-room-action', {
-      body: { action: 'request_join', room_code: code, password, as_spectator: asSpectator },
-    });
+    let fallbackToRealtime = !backend.isSignedInCloud;
+    let serverData: Record<string, unknown> | null = null;
 
-    if (error) {
-      // Surface server JSON error details clearly when Edge Function returns 4xx
-      let msg = error.message || 'Unable to join room.';
-      const ctx = (error as unknown as { context?: Response }).context;
-      if (ctx && typeof ctx.json === 'function') {
-        try {
-          const parsed = await ctx.json();
-          if (parsed?.error) msg = String(parsed.error);
-          if (parsed?.rejected) {
-            this.pendingApproval = null;
-            this.emit();
-            return { ok: false, rejected: true, error: msg };
+    if (!fallbackToRealtime) {
+      const { data, error } = await backend.client.functions.invoke('msar-room-action', {
+        body: { action: 'request_join', room_code: code, password, as_spectator: asSpectator },
+      });
+
+      if (error) {
+        let msg = error.message || 'Unable to join room.';
+        const ctx = (error as unknown as { context?: Response }).context;
+        const status = ctx?.status ?? 0;
+        // If Edge Function is not deployed yet on fresh Supabase project, fall back to live Realtime channel!
+        if (status === 404 || msg.toLowerCase().includes('not found') || msg.toLowerCase().includes('failed to send')) {
+          fallbackToRealtime = true;
+        } else {
+          if (ctx && typeof ctx.json === 'function') {
+            try {
+              const parsed = await ctx.json();
+              if (parsed?.error) msg = String(parsed.error);
+              if (parsed?.rejected) {
+                this.pendingApproval = null;
+                this.emit();
+                return { ok: false, rejected: true, error: msg };
+              }
+            } catch {
+              // keep fallback message
+            }
           }
-        } catch {
-          // keep fallback message
+          return { ok: false, error: msg };
         }
+      } else {
+        serverData = data as Record<string, unknown> | null;
       }
-      return { ok: false, error: msg };
     }
 
-    if (data?.pending_approval) {
-      const msg = data.message || 'Join request sent — waiting for host approval.';
-      this.pendingApproval = { roomCode: code, password, message: msg };
-      this.emit();
-      return { ok: true, pendingApproval: true, message: msg };
-    }
-    if (!data?.room) {
-      return { ok: false, error: data?.error || 'Room code not found, full, or expired.' };
+    if (!fallbackToRealtime && serverData) {
+      if (serverData.pending_approval) {
+        const msg = String(serverData.message || 'Join request sent — waiting for host approval.');
+        this.pendingApproval = { roomCode: code, password, message: msg };
+        this.emit();
+        return { ok: true, pendingApproval: true, message: msg };
+      }
+      if (!serverData.room) {
+        return { ok: false, error: String(serverData.error || 'Room code not found, full, or expired.') };
+      }
     }
 
     this.pendingApproval = null;
     await this.leaveRoom();
-    const r = data.room;
-    const isFfa = r.game_mode === 'ffa';
+    const r = (serverData?.room as Record<string, unknown> | undefined) || {
+      id: `rt_${code}`,
+      room_code: code,
+      host_id: 'remote_host',
+      room_name: `Room ${code}`,
+      game_mode: 'ffa',
+      is_private: true,
+      password_hash: null,
+      require_host_approval: false,
+      expires_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+      max_players: 10,
+      allow_spectators: true,
+      custom_rules: { scoreLimit: 15, timeLimitSec: 180, friendlyFire: false, abilitiesEnabled: true, mapId: 'open_world' },
+      status: 'waiting',
+      rematch_votes: [],
+    };
+    const rules = (r.custom_rules || {}) as RoomRules;
+    const gameMode = (r.game_mode as GameModeId) || 'ffa';
+    const isFfa = gameMode === 'ffa';
     const initialParticipants: RoomParticipant[] =
-      Array.isArray(data.participants) && data.participants.length > 0
-        ? (data.participants as RoomParticipant[])
+      Array.isArray(serverData?.participants) && (serverData!.participants as RoomParticipant[]).length > 0
+        ? (serverData!.participants as RoomParticipant[])
         : [
             {
               user_id: profile.id,
@@ -407,39 +452,39 @@ export class MultiplayerSync {
           ];
 
     this.activeRoom = {
-      id: r.id,
-      room_code: r.room_code,
-      host_id: r.host_id,
-      room_name: r.room_name,
-      game_mode: r.game_mode,
-      map_id: r.custom_rules?.mapId || 'urban_outpost',
-      team_count: isFfa ? 0 : r.custom_rules?.teamCount || (r.game_mode === '2v2v2' || r.game_mode === '3v3v2' ? 3 : 2),
-      team_sizes: r.custom_rules?.teamSizes || r.game_mode,
-      is_private: r.is_private,
+      id: String(r.id),
+      room_code: String(r.room_code),
+      host_id: String(r.host_id),
+      room_name: String(r.room_name || `Room ${code}`),
+      game_mode: gameMode,
+      map_id: rules.mapId || 'open_world',
+      team_count: isFfa ? 0 : rules.teamCount || (gameMode === '2v2v2' || gameMode === '3v3v2' ? 3 : 2),
+      team_sizes: rules.teamSizes || gameMode,
+      is_private: Boolean(r.is_private),
       has_password: Boolean(r.password_hash),
       require_host_approval: Boolean(r.require_host_approval),
       bots_enabled: false,
-      bot_difficulty: r.custom_rules?.botDifficulty || 'normal',
-      expires_at: r.expires_at,
-      max_players: r.max_players,
-      allow_spectators: r.allow_spectators,
-      custom_rules: r.custom_rules,
-      status: r.status,
+      bot_difficulty: rules.botDifficulty || 'normal',
+      expires_at: String(r.expires_at || ''),
+      max_players: Number(r.max_players || 10),
+      allow_spectators: Boolean(r.allow_spectators ?? true),
+      custom_rules: rules,
+      status: (r.status as MultiplayerRoom['status']) || 'waiting',
       transport: 'supabase_realtime',
       participants: initialParticipants,
       pending_requests: [],
-      rematch_votes: r.rematch_votes || [],
+      rematch_votes: Array.isArray(r.rematch_votes) ? (r.rematch_votes as string[]) : [],
     };
     this.chatMessages = [
       {
         id: `sys_${Date.now()}`,
         sender_id: 'system',
         sender_name: 'COMMAND',
-        body: `Joined FREE Room ${r.room_code} (${isFfa ? 'Free-for-All' : r.game_mode.toUpperCase()}).`,
+        body: `Joined FREE Room ${code} (${isFfa ? 'Free-for-All' : gameMode.toUpperCase()}).`,
         created_at: new Date().toISOString(),
       },
     ];
-    this.connectRealtimeChannel(r.room_code);
+    this.connectRealtimeChannel(code);
     this.emit();
     return { ok: true };
   }

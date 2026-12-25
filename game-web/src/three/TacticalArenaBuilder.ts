@@ -95,6 +95,7 @@ export function buildTacticalArena(graphics: GraphicsPreset, mapId: MapId = 'urb
   const shadows = graphics !== 'low';
 
   const theme = {
+    open_world: { sky: 0x6fa6d6, fog: 0x7aa6cc, fogDens: 0.012, sun: 0xfff4d6, sunInt: 2.3, amb: 0.95, groundTint: '#3b4a36', wallTint: '#6e7680' },
     urban_outpost: { sky: 0x182538, fog: 0x182538, fogDens: 0.016, sun: 0xfff1dc, sunInt: 2.2, amb: 0.92, groundTint: '#262a30', wallTint: '#6e7680' },
     industrial_facility: { sky: 0x1e252c, fog: 0x1e252c, fogDens: 0.018, sun: 0xdbe6f0, sunInt: 1.9, amb: 0.88, groundTint: '#323840', wallTint: '#525b66' },
     desert_outpost: { sky: 0x7aa4cc, fog: 0xc2a882, fogDens: 0.014, sun: 0xffe4b3, sunInt: 2.6, amb: 1.05, groundTint: '#b39567', wallTint: '#b89f78' },
