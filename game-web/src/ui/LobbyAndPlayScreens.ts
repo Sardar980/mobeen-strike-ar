@@ -16,7 +16,7 @@ import {
 import { nativeBridge } from '../native/NativeBridge';
 import type { MatchSummaryPayload3D } from '../three/ThreeAREngine';
 import { ThreeLobbyScene } from '../three/ThreeLobbyScene';
-import type { BotDifficulty, GameModeId, MapId, MatchLaunchConfig, MatchRecord, RoomCodeLength, TeamId } from '../types/game';
+import type { BotDifficulty, GameModeId, MapId, MatchLaunchConfig, MatchRecord, MissionDefinition, MissionDifficultyTier, RoomCodeLength, TeamId } from '../types/game';
 import {
   bindCommonNav,
   esc,
@@ -475,14 +475,16 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
   const today = new Date().toISOString().slice(0, 10);
   const dailyReady = prof.last_daily_claim_date !== today;
   let showNews = false;
+  let showCredits = false;
+  soundEngine.playMusicTrack('music_menu_theme');
 
-  const renderNewsModal = () =>
+  const renderOverlayModal = () =>
     showNews
       ? `<div style="position:fixed;inset:0;z-index:40;background:rgba(4,8,16,0.88);display:flex;align-items:center;justify-content:center;padding:16px;pointer-events:auto;">
           <div class="card card-neon" style="max-width:440px;width:100%;max-height:80vh;overflow:auto;">
             <div class="row-between" style="margin-bottom:10px;">
               <b style="color:#facc15;font-size:15px;">📰 GAME NEWS &amp; EVENTS</b>
-              <button id="btn-close-news" class="btn btn-sm btn-ghost">✕</button>
+              <button id="btn-close-overlay" class="btn btn-sm btn-ghost">✕</button>
             </div>
             ${GAME_NEWS.map(
               (n) => `<div style="padding:10px;border-radius:10px;background:rgba(15,23,42,0.75);border-left:3px solid ${n.accent};margin-bottom:8px;">
@@ -491,6 +493,27 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
                 <div style="font-size:11px;color:#cbd5e1;line-height:1.45;">${esc(n.body)}</div>
               </div>`
             ).join('')}
+          </div>
+        </div>`
+      : showCredits
+      ? `<div style="position:fixed;inset:0;z-index:40;background:rgba(4,8,16,0.92);display:flex;align-items:center;justify-content:center;padding:16px;pointer-events:auto;">
+          <div class="card card-neon" style="max-width:440px;width:100%;max-height:82vh;overflow:auto;text-align:center;">
+            <div class="row-between" style="margin-bottom:8px;">
+              <b style="color:#facc15;font-size:14px;">🎬 OFFICIAL GAME CREDITS &amp; ASSET LIBRARY</b>
+              <button id="btn-close-overlay" class="btn btn-sm btn-ghost">✕</button>
+            </div>
+            <div style="padding:12px;border-radius:12px;border:1px solid rgba(212,166,74,0.4);background:rgba(6,11,24,0.88);margin-bottom:10px;">
+              <div class="aaa-title" style="font-size:20px;margin:0;">MOBEEN STRIKE AR</div>
+              <div style="font-size:11px;color:#38bdf8;margin:4px 0;">Version 5.1.0 &bull; Production Release</div>
+              <div class="aaa-credit-gold" style="font-size:12px;margin-top:8px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
+              <div class="aaa-studio-sub" style="font-size:10px;margin-top:3px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
+            </div>
+            <div style="text-align:left;font-size:11px;color:#cbd5e1;line-height:1.65;margin-bottom:10px;">
+              <div><b>Campaign &amp; World:</b> 30 Story Missions (6 Chapters) &bull; 520m &times; 520m 8-District Open World &bull; 9 Playable Maps &bull; 10 Drivable Cockpit Vehicles</div>
+              <div><b>Verified Bundled Asset Library:</b> 14 Original AAA Artworks &bull; 12 Multi-Channel 512&times;512 PBR Material Sets (39 Maps) &bull; 24 Studio WAV Soundtracks &amp; Spatial SFX &bull; 16 Binary GLTF 2.0 (.glb) 3D Models</div>
+              <div><b>Core Technologies Used:</b> Android CameraX, ARCore 6DoF, Three.js WebGL PBR Engine, Web Audio API Spatial Audio, WebRTC Team Voice, Supabase Realtime &amp; Auth</div>
+            </div>
+            <button id="btn-close-overlay-btm" class="btn btn-gold btn-sm btn-block">Close Credits</button>
           </div>
         </div>`
       : '';
@@ -530,7 +553,7 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
           <div class="bar-track" style="height:5px;margin-bottom:4px;"><div class="bar-fill bar-fill-gold" style="width:${xpPct}%"></div></div>
           <div class="row-between" style="font-size:10px;color:#cbd5e1;">
             <span>XP ${prof.xp}/${nextLevelXp} &bull; Pass T${prof.battle_pass_tier}/15</span>
-            <span class="aaa-credit-gold" style="font-size:9px;letter-spacing:1.2px;">MOBEEN STRIKE AR</span>
+            <span class="aaa-credit-gold" style="font-size:9px;letter-spacing:1.2px;">MOBEEN STRIKE AR v5.1</span>
           </div>
           <div style="text-align:right;font-size:8px;letter-spacing:1.1px;color:#94a3b8;margin-top:1px;">
             DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN &bull; A MOBEEN DIGITAL STUDIOS PRODUCTION
@@ -559,6 +582,9 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
             <button class="btn btn-sm btn-ghost" data-nav="compatibility" style="justify-content:flex-start;">
               📱 AR Check
             </button>
+            <button id="btn-open-credits" class="btn btn-sm btn-ghost" style="justify-content:flex-start;">
+              🎬 Credits
+            </button>
           </div>
 
           <!-- Right Status Pills -->
@@ -573,9 +599,9 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
         <!-- Bottom Action Dock above Nav -->
         <div style="padding:0 12px 74px;pointer-events:auto;">
           <div class="row" style="gap:8px;margin-bottom:6px;">
-            <button id="btn-instant-openworld" class="btn btn-gold" style="flex:1.15;min-height:48px;font-size:13px;">🌍 OPEN WORLD</button>
+            <button id="btn-instant-openworld" class="btn btn-gold" style="flex:1.15;min-height:48px;font-size:13px;">🌍 OPEN WORLD 520M</button>
             <button id="btn-instant-solo" class="btn btn-emerald" style="flex:0.95;min-height:48px;font-size:12px;">📷 SOLO AR</button>
-            <button class="btn btn-primary" data-nav="play" style="flex:1.15;min-height:48px;font-size:13px;">⚔️ MULTIPLAYER</button>
+            <button class="btn btn-primary" data-nav="play" style="flex:1.15;min-height:48px;font-size:13px;">⚔️ PLAY &amp; CAMPAIGN</button>
           </div>
           <div class="grid-3">
             <button class="btn btn-sm btn-ghost" data-nav="army">🔫 Loadout</button>
@@ -592,16 +618,25 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
   bindCommonNav(root, actions.navigate);
 
   const newsSlot = root.querySelector('#lobby-news-slot') as HTMLElement;
-  const syncNews = () => {
-    newsSlot.innerHTML = renderNewsModal();
-    newsSlot.querySelector('#btn-close-news')?.addEventListener('click', () => {
+  const syncOverlay = () => {
+    newsSlot.innerHTML = renderOverlayModal();
+    const close = () => {
       showNews = false;
-      syncNews();
-    });
+      showCredits = false;
+      syncOverlay();
+    };
+    newsSlot.querySelector('#btn-close-overlay')?.addEventListener('click', close);
+    newsSlot.querySelector('#btn-close-overlay-btm')?.addEventListener('click', close);
   };
   root.querySelector('#btn-open-news')?.addEventListener('click', () => {
     showNews = true;
-    syncNews();
+    showCredits = false;
+    syncOverlay();
+  });
+  root.querySelector('#btn-open-credits')?.addEventListener('click', () => {
+    showCredits = true;
+    showNews = false;
+    syncOverlay();
   });
 
   const canvas = root.querySelector('#lobby-3d-canvas') as HTMLCanvasElement;
@@ -1000,9 +1035,18 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
       return;
     }
 
+    let activeChapter = 1;
+    let briefingMission: MissionDefinition | null = null;
+    let selectedMissionDiff: MissionDifficultyTier = 'veteran';
+
+    const selectedMapObj = PLAYABLE_MAPS.find((mp) => mp.id === selectedMap) || PLAYABLE_MAPS[1];
     const mapPickerHtml = `
       <div class="card" style="padding:10px 12px;">
-        <div class="card-title" style="margin-bottom:6px;">🗺️ 6 Playable 3D Combat Maps &amp; AI Difficulty</div>
+        <div class="card-title" style="margin-bottom:6px;">🗺️ 9 Playable 3D Combat Maps &amp; AI Difficulty</div>
+        <div style="position:relative;height:94px;border-radius:10px;overflow:hidden;margin-bottom:8px;border:1px solid rgba(56,189,248,0.32);background:linear-gradient(90deg,rgba(4,8,18,0.88) 0%,rgba(4,8,18,0.22) 70%), url('${esc(selectedMapObj.artwork || 'art/map_city_plaza.jpg')}') center/cover no-repeat;display:flex;flex-direction:column;justify-content:flex-end;padding:8px 10px;">
+          <div style="font-size:10px;color:#38bdf8;font-weight:900;letter-spacing:1.2px;">${esc(selectedMapObj.environment.toUpperCase())}</div>
+          <div style="font-size:14px;font-weight:900;color:#fff;">${esc(selectedMapObj.name)}</div>
+        </div>
         <div class="grid-2">
           <div class="field" style="margin-bottom:0;">
             <label>Tactical Map (Non-AR / Practice)</label>
@@ -1022,15 +1066,88 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
       </div>
     `;
 
+    const drawBriefingOverlay = () => {
+      const slot = root.querySelector('#mission-briefing-slot') as HTMLElement | null;
+      if (!slot) return;
+      if (!briefingMission) {
+        slot.innerHTML = '';
+        return;
+      }
+      const m = briefingMission;
+      const mult = selectedMissionDiff === 'recruit' ? 0.85 : selectedMissionDiff === 'elite' ? 1.45 : 1.0;
+      const stages = m.stages || [{ label: m.objectiveText, targetKills: m.targetKills, checkpointReward: 'Checkpoint' }];
+      slot.innerHTML = `
+        <div style="position:fixed;inset:0;z-index:45;background:rgba(4,8,18,0.92);display:flex;align-items:center;justify-content:center;padding:14px;">
+          <div class="card card-neon" style="max-width:460px;width:100%;max-height:88vh;overflow:auto;">
+            <div style="position:relative;height:142px;border-radius:12px;overflow:hidden;margin-bottom:10px;border:1px solid rgba(212,166,74,0.45);background:linear-gradient(180deg,rgba(4,8,18,0.22),rgba(4,8,18,0.92)), url('${esc(m.artwork || 'art/mission_omega_boss.jpg')}') center/cover no-repeat;display:flex;flex-direction:column;justify-content:flex-end;padding:10px;">
+              <div style="font-size:10px;font-weight:900;color:#facc15;letter-spacing:1.4px;">${esc(m.chapterTitle || `CHAPTER ${m.chapter || 1}`)} &bull; ${esc(m.location || 'CLASSIFIED')}</div>
+              <div style="font-size:18px;font-weight:900;color:#fff;">${esc(m.title)}</div>
+            </div>
+            <div style="font-size:12px;color:#e2e8f0;line-height:1.5;margin-bottom:10px;">${esc(m.storyBrief || m.description)}</div>
+            <div style="font-size:11px;font-weight:900;color:#38bdf8;margin-bottom:5px;">MULTI-STAGE OBJECTIVES &amp; CHECKPOINTS</div>
+            <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:10px;">
+              ${stages
+                .map(
+                  (st, i) => `<div style="font-size:11px;padding:6px 8px;border-radius:8px;background:rgba(15,23,42,0.8);border-left:3px solid ${st.checkpointReward ? '#facc15' : '#38bdf8'};">
+                    <b>Stage ${i + 1}:</b> ${esc(st.label)} ${st.checkpointReward ? `<span style="color:#facc15;font-size:10px;">(🚩 ${esc(st.checkpointReward)})</span>` : ''}
+                  </div>`
+                )
+                .join('')}
+            </div>
+            <div style="font-size:11px;font-weight:900;color:#cbd5e1;margin-bottom:5px;">SELECT MISSION DIFFICULTY</div>
+            <div class="grid-3" style="margin-bottom:10px;">
+              <button type="button" class="btn btn-sm ${selectedMissionDiff === 'recruit' ? 'btn-emerald' : 'btn-ghost'}" data-mdiff="recruit">Recruit (0.8x)</button>
+              <button type="button" class="btn btn-sm ${selectedMissionDiff === 'veteran' ? 'btn-primary' : 'btn-ghost'}" data-mdiff="veteran">Veteran (1.0x)</button>
+              <button type="button" class="btn btn-sm ${selectedMissionDiff === 'elite' ? 'btn-danger' : 'btn-ghost'}" data-mdiff="elite">Elite (1.45x)</button>
+            </div>
+            <div class="row-between" style="font-size:11px;color:#6ee7b7;margin-bottom:12px;">
+              <span>Rewards: <b>+${Math.round(m.xpReward * mult)} XP</b> &bull; <b>+${Math.round(m.coinReward * mult)} SC</b>${m.diamondReward ? ` &bull; <b>+${m.diamondReward} 💎</b>` : ''}</span>
+              <span>Time: ${Math.round(m.timeLimitSec / 60)}m</span>
+            </div>
+            <div class="row" style="gap:8px;">
+              <button id="btn-brief-cancel" class="btn btn-ghost btn-sm" style="flex:0.6;">Back</button>
+              <button id="btn-brief-deploy" class="btn btn-gold" style="flex:1.4;">🚀 DEPLOY MISSION</button>
+            </div>
+          </div>
+        </div>
+      `;
+      slot.querySelectorAll<HTMLElement>('[data-mdiff]').forEach((b) =>
+        b.addEventListener('click', () => {
+          selectedMissionDiff = b.getAttribute('data-mdiff') as MissionDifficultyTier;
+          drawBriefingOverlay();
+        })
+      );
+      slot.querySelector('#btn-brief-cancel')?.addEventListener('click', () => {
+        briefingMission = null;
+        drawBriefingOverlay();
+      });
+      slot.querySelector('#btn-brief-deploy')?.addEventListener('click', () => {
+        const launch = briefingMission;
+        if (!launch) return;
+        briefingMission = null;
+        cleanup();
+        actions.launchMatch({
+          mode: 'mission',
+          title: launch.title,
+          mission: launch,
+          missionDifficulty: selectedMissionDiff,
+          bossId: launch.bossId,
+          mapId: launch.mapId || selectedMap,
+          botDifficulty: selectedMissionDiff === 'recruit' ? 'easy' : selectedMissionDiff === 'elite' ? 'hard' : 'normal',
+        });
+      });
+    };
+
     root.innerHTML = `
       <div class="screen">
         ${renderTopBar('Play & Free Private Rooms')}
+        <div id="mission-briefing-slot"></div>
         <div class="scroll-body">
           <div class="tabs">
             <button class="tab ${tab === 'solo' ? 'active' : ''}" data-pt="solo">SOLO &amp; OPS</button>
             <button class="tab ${tab === 'ffa' ? 'active' : ''}" data-pt="ffa">FREE ROOMS / FFA</button>
             <button class="tab ${tab === 'teams' ? 'active' : ''}" data-pt="teams">TEAMS (2–4 TEAMS)</button>
-            <button class="tab ${tab === 'missions' ? 'active' : ''}" data-pt="missions">CAMPAIGN</button>
+            <button class="tab ${tab === 'missions' ? 'active' : ''}" data-pt="missions">30 MISSIONS</button>
           </div>
 
           ${
@@ -1051,14 +1168,14 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
           ${
             tab === 'solo'
               ? `
-              <div class="hero-card" style="border-color:rgba(212,166,74,0.45);background:linear-gradient(155deg,rgba(24,32,48,0.92),rgba(10,16,28,0.96));">
-                <div class="row-between"><span class="pill pill-gold">🌍 260m × 260m OPEN WORLD</span><span class="pill pill-emerald">7 Drivable Vehicles</span></div>
+              <div class="hero-card" style="border-color:rgba(212,166,74,0.55);background:linear-gradient(180deg,rgba(8,14,26,0.45),rgba(6,10,20,0.96)), url('art/map_open_world_frontier.jpg') center/cover no-repeat;">
+                <div class="row-between"><span class="pill pill-gold">🌍 520m × 520m OPEN WORLD</span><span class="pill pill-emerald">8 Districts &bull; 10 Vehicles</span></div>
                 <h3 style="margin:8px 0 4px;">OPEN WORLD FRONTIER — FREE ROAM</h3>
-                <div style="font-size:12px;color:#cbd5e1;margin-bottom:12px;">
-                  Explore 6 seamless biomes (City HQ, Military Airbase, Industrial Warehouses, Desert FOB, Pine Forest, Azure Lake with swimming), breach interactive doors, talk to Commander Relay, toggle Day/Night/Rain &amp; drive Jeeps, SUVs, Sports Cars, Motorcycles, Trucks, Speedboats &amp; Helicopters!
+                <div style="font-size:12px;color:#e2e8f0;margin-bottom:12px;">
+                  Explore 8 connected districts (City Plaza, Military Airbase, Industrial Complex, Desert FOB, Pine Forest Village, Alpine Mountain Ridge, Waterfront Harbor &amp; Canyon Bunker), discover 3 hidden sites, breach 6 furnished interiors &amp; drive 10 cockpit vehicles (APC, Dune Buggy, Amphibious Hovercraft, Helicopter, Boats, Sports Coupe &amp; more)!
                 </div>
                 <div class="grid-2">
-                  <button id="btn-openworld-go" class="btn btn-gold">🌍 LAUNCH OPEN WORLD</button>
+                  <button id="btn-openworld-go" class="btn btn-gold">🌍 LAUNCH 520M WORLD</button>
                   <button id="btn-solo-go" class="btn btn-emerald">📷 SOLO 3D AR</button>
                 </div>
               </div>
@@ -1071,8 +1188,8 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                 </button>
                 <button class="mode-tile" data-quick-mode="training_ground" data-quick-title="3D AR TRAINING GROUND">
                   <span class="mode-tile-icon">🎯</span>
-                  <span class="mode-tile-title">Training Ground</span>
-                  <span class="mode-tile-sub">3D targets, bots &amp; AR calibration</span>
+                  <span class="mode-tile-title">Training Range</span>
+                  <span class="mode-tile-sub">3D targets, sensitivity &amp; claw HUD test</span>
                 </button>
                 <button class="mode-tile" data-quick-mode="elimination" data-quick-title="TACTICAL ELIMINATION">
                   <span class="mode-tile-icon">💀</span>
@@ -1272,42 +1389,58 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
               </div>
             `
               : `
-              <div class="hero-card" style="border-color:rgba(212,166,74,0.4);">
-                <div style="font-weight:900;color:#facc15;font-size:13px;">📖 4-CHAPTER STORY CAMPAIGN (12 MISSIONS)</div>
-                <div style="font-size:11px;color:#cbd5e1;margin-top:4px;">Deploy across Urban Outpost, Open World Frontier, Industrial Foundry, Pine Forest, Desert FOB &amp; Night Airfield to crush Syndicate forces.</div>
+              <div class="hero-card" style="border-color:rgba(212,166,74,0.45);background:linear-gradient(165deg,rgba(12,20,38,0.6),rgba(6,10,20,0.96)), url('art/mission_omega_boss.jpg') center/cover no-repeat;">
+                <div style="font-weight:900;color:#facc15;font-size:13px;">📖 6-CHAPTER STORY CAMPAIGN (${MISSIONS.length} PLAYABLE MISSIONS)</div>
+                <div style="font-size:11px;color:#e2e8f0;margin-top:4px;">Multi-stage objectives, tactical checkpoints, Recruit/Veteran/Elite difficulty scaling, boss encounters &amp; replayable star rewards across all 9 maps.</div>
               </div>
-              ${[1, 2, 3, 4]
-                .map((chap) => {
-                  const chapMissions = MISSIONS.filter((m) => (m.chapter || 1) === chap);
-                  if (chapMissions.length === 0) return '';
-                  return `
-                    <div style="font-size:11px;font-weight:900;letter-spacing:1.4px;color:#facc15;margin:12px 0 6px;text-transform:uppercase;">
-                      ${esc(chapMissions[0].chapterTitle || `Chapter ${chap}`)}
-                    </div>
-                    ${chapMissions
-                      .map((m) => {
-                        const rec = state.missions[m.id];
-                        const unlocked = prof.level >= m.requiredLevel;
-                        const stars = rec?.stars || 0;
-                        return `
-                          <div class="card ${rec?.completed ? 'card-neon' : ''}">
-                            <div class="row-between">
-                              <div style="font-weight:800;">${esc(m.title)}</div>
-                              <span class="pill ${m.difficulty === 'Boss' ? 'pill-magenta' : ''}">${esc(m.difficulty)}</span>
-                            </div>
-                            ${m.location ? `<div style="font-size:10px;color:#38bdf8;margin-top:2px;">📍 ${esc(m.location)}</div>` : ''}
-                            <div style="font-size:11px;color:#cbd5e1;margin:4px 0;">${esc(m.storyBrief || m.description)}</div>
-                            <div class="row-between" style="margin-top:6px;">
-                              <span>${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)} <span style="font-size:11px;color:#6ee7b7;">+${m.xpReward} XP &bull; +${m.coinReward} Coins</span></span>
-                              <button class="btn btn-sm ${unlocked ? 'btn-primary' : 'btn-ghost'}" data-mis="${m.id}" ${unlocked ? '' : 'disabled'}>${unlocked ? '▶ Deploy' : `🔒 LV ${m.requiredLevel}`}</button>
-                            </div>
-                          </div>
-                        `;
-                      })
-                      .join('')}
-                  `;
-                })
-                .join('')}
+              <div class="row wrap" style="gap:5px;margin-bottom:10px;">
+                ${[1, 2, 3, 4, 5, 6]
+                  .map(
+                    (c) => `<button class="btn btn-sm ${activeChapter === c ? 'btn-gold' : 'btn-ghost'}" data-chap="${c}">Ch.${c}</button>`
+                  )
+                  .join('')}
+              </div>
+              <div id="campaign-chapter-list">
+                ${[1, 2, 3, 4, 5, 6]
+                  .map((chap) => {
+                    const chapMissions = MISSIONS.filter((m) => (m.chapter || 1) === chap);
+                    if (chapMissions.length === 0) return '';
+                    return `
+                      <div data-chap-panel="${chap}" style="display:${chap === activeChapter ? 'block' : 'none'};">
+                        <div style="font-size:11px;font-weight:900;letter-spacing:1.4px;color:#facc15;margin:6px 0 8px;text-transform:uppercase;">
+                          ${esc(chapMissions[0].chapterTitle || `Chapter ${chap}`)} (${chapMissions.length} Missions)
+                        </div>
+                        ${chapMissions
+                          .map((m) => {
+                            const rec = state.missions[m.id];
+                            const unlocked = prof.level >= m.requiredLevel;
+                            const stars = rec?.stars || 0;
+                            return `
+                              <div class="card ${rec?.completed ? 'card-neon' : ''}" style="padding:10px;">
+                                <div style="display:flex;gap:10px;align-items:center;">
+                                  <div style="width:68px;height:68px;border-radius:10px;flex-shrink:0;background:url('${esc(m.artwork || 'art/map_city_plaza.jpg')}') center/cover no-repeat;border:1px solid rgba(212,166,74,0.35);"></div>
+                                  <div style="flex:1;min-width:0;">
+                                    <div class="row-between">
+                                      <div style="font-weight:800;font-size:13px;">${esc(m.title)}</div>
+                                      <span class="pill ${m.difficulty === 'Boss' ? 'pill-magenta' : ''}">${esc(m.difficulty)}</span>
+                                    </div>
+                                    <div style="font-size:10px;color:#38bdf8;margin-top:2px;">📍 ${esc(m.location || 'Sector')} &bull; ${(m.stages || []).length} Stages</div>
+                                    <div style="font-size:11px;color:#cbd5e1;margin:3px 0;">${esc(m.description)}</div>
+                                  </div>
+                                </div>
+                                <div class="row-between" style="margin-top:8px;">
+                                  <span>${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)} <span style="font-size:11px;color:#6ee7b7;">+${m.xpReward} XP &bull; +${m.coinReward} SC${m.diamondReward ? ` &bull; +${m.diamondReward} 💎` : ''}</span></span>
+                                  <button class="btn btn-sm ${unlocked ? 'btn-gold' : 'btn-ghost'}" data-mis="${m.id}" ${unlocked ? '' : 'disabled'}>${unlocked ? '🎬 Briefing' : `🔒 LV ${m.requiredLevel}`}</button>
+                                </div>
+                              </div>
+                            `;
+                          })
+                          .join('')}
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>
             `
           }
           ${renderBrandFooter()}
@@ -1320,6 +1453,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
     root.querySelectorAll<HTMLElement>('[data-pt]').forEach((b) => b.addEventListener('click', () => { tab = b.getAttribute('data-pt') as typeof tab; draw(); }));
     root.querySelector('#sel-play-map')?.addEventListener('change', (e) => {
       selectedMap = (e.target as HTMLSelectElement).value as MapId;
+      draw();
     });
     root.querySelector('#sel-play-diff')?.addEventListener('change', (e) => {
       selectedBotDiff = (e.target as HTMLSelectElement).value as BotDifficulty;
@@ -1329,6 +1463,19 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
       const tc = root.querySelector('#tm-count') as HTMLSelectElement | null;
       if (tc && (m === '2v2v2' || m === '3v3v2')) tc.value = '3';
     });
+
+    root.querySelectorAll<HTMLElement>('[data-chap]').forEach((b) =>
+      b.addEventListener('click', () => {
+        activeChapter = Number(b.getAttribute('data-chap')) || 1;
+        root.querySelectorAll<HTMLElement>('[data-chap]').forEach((btn) => {
+          const isCur = Number(btn.getAttribute('data-chap')) === activeChapter;
+          btn.className = `btn btn-sm ${isCur ? 'btn-gold' : 'btn-ghost'}`;
+        });
+        root.querySelectorAll<HTMLElement>('[data-chap-panel]').forEach((panel) => {
+          panel.style.display = Number(panel.getAttribute('data-chap-panel')) === activeChapter ? 'block' : 'none';
+        });
+      })
+    );
 
     root.querySelector('#btn-check-approval')?.addEventListener('click', async () => {
       const check = await multiplayerSync.checkPendingApprovalAndJoin();
@@ -1350,7 +1497,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
 
     root.querySelector('#btn-openworld-go')?.addEventListener('click', () => {
       cleanup();
-      actions.launchMatch({ mode: 'open_world', title: 'OPEN WORLD FRONTIER (260M)', mapId: 'open_world', botDifficulty: selectedBotDiff });
+      actions.launchMatch({ mode: 'open_world', title: 'OPEN WORLD FRONTIER (520M)', mapId: 'open_world', botDifficulty: selectedBotDiff });
     });
 
     root.querySelector('#btn-solo-go')?.addEventListener('click', () => {
@@ -1389,8 +1536,8 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
     root.querySelectorAll<HTMLElement>('[data-mis]').forEach((b) => b.addEventListener('click', () => {
       const m = MISSIONS.find((x) => x.id === b.getAttribute('data-mis'));
       if (!m) return;
-      cleanup();
-      actions.launchMatch({ mode: 'mission', title: m.title, mission: m, bossId: m.bossId, mapId: m.mapId || selectedMap, botDifficulty: selectedBotDiff });
+      briefingMission = m;
+      drawBriefingOverlay();
     }));
 
     root.querySelector('#form-ffa')?.addEventListener('submit', async (e) => {

@@ -1,0 +1,964 @@
+{
+  "app": "Mobeen Strike AR",
+  "version": "5.1.0",
+  "generatedAt": "2026-12-25T08:37:43.053Z",
+  "totalFiles": 93,
+  "totalBytes": 32968926,
+  "totalMiB": 31.44,
+  "unusedFilesCount": 0,
+  "downloadablePackBytes": 0,
+  "categories": {
+    "AAA Artwork & Map/Character Previews": {
+      "count": 14,
+      "bytes": 11140459,
+      "delivery": "Bundled in APK (Offline Ready)"
+    },
+    "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)": {
+      "count": 39,
+      "bytes": 9446305,
+      "delivery": "Bundled in APK (Offline Ready)"
+    },
+    "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX": {
+      "count": 24,
+      "bytes": 11983906,
+      "delivery": "Bundled in APK (Offline Ready)"
+    },
+    "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models": {
+      "count": 16,
+      "bytes": 398256,
+      "delivery": "Bundled in APK (Offline Ready)"
+    }
+  },
+  "files": [
+    {
+      "path": "art/char_valkyrie_showcase.jpg",
+      "fileName": "char_valkyrie_showcase.jpg",
+      "fileType": "JPG",
+      "bytes": 734621,
+      "category": "AAA Artwork & Map/Character Previews",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
+      "path": "art/char_vanguard_showcase.jpg",
+      "fileName": "char_vanguard_showcase.jpg",
+      "fileType": "JPG",
+      "bytes": 690271,
+      "category": "AAA Artwork & Map/Character Previews",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
+      "path": "art/lobby_hangar_bg.jpg",
+      "fileName": "lobby_hangar_bg.jpg",
+      "fileType": "JPG",
+      "bytes": 712626,
+      "category": "AAA Artwork & Map/Character Previews",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
+      "path": "art/map_city_plaza.jpg",
+      "fileName": "map_city_plaza.jpg",
+      "fileType": "JPG",
+      "bytes": 772185,
+      "category": "AAA Artwork & Map/Character Previews",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
+      "path": "art/map_desert_zone.jpg",
+      "fileName": "map_desert_zone.jpg",
+      "fileType": "JPG",
+      "bytes": 910884,
+      "category": "AAA Artwork & Map/Character Previews",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
+      "path": "art/map_forest_village.jpg",
+      "fileName": "map_forest_village.jpg",
+      "fileType": "JPG",
+      "bytes": 932951,
+      "category": "AAA Artwork & Map/Character Previews",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
+      "path": "art/map_indoor_cqb.jpg",
+      "fileName": "map_indoor_cqb.jpg",
+      "fileType": "JPG",
+      "bytes": 795920,
+      "category": "AAA Artwork & Map/Character Previews",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
+      "path": "art/map_industrial_complex.jpg",
+      "fileName": "map_industrial_complex.jpg",
+      "fileType": "JPG",
+      "bytes": 737728,
+      "category": "AAA Artwork & Map/Character Previews",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
+      "path": "art/map_military_airbase.jpg",
+      "fileName": "map_military_airbase.jpg",
+      "fileType": "JPG",
+      "bytes": 698609,
+      "category": "AAA Artwork & Map/Character Previews",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
+      "path": "art/map_mountain_ridge.jpg",
+      "fileName": "map_mountain_ridge.jpg",
+      "fileType": "JPG",
+      "bytes": 872217,
+      "category": "AAA Artwork & Map/Character Previews",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
+      "path": "art/map_open_world_frontier.jpg",
+      "fileName": "map_open_world_frontier.jpg",
+      "fileType": "JPG",
+      "bytes": 974005,
+      "category": "AAA Artwork & Map/Character Previews",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
+      "path": "art/map_waterfront_harbor.jpg",
+      "fileName": "map_waterfront_harbor.jpg",
+      "fileType": "JPG",
+      "bytes": 836636,
+      "category": "AAA Artwork & Map/Character Previews",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
+      "path": "art/mission_omega_boss.jpg",
+      "fileName": "mission_omega_boss.jpg",
+      "fileType": "JPG",
+      "bytes": 733369,
+      "category": "AAA Artwork & Map/Character Previews",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
+      "path": "art/startup_hero_bg.jpg",
+      "fileName": "startup_hero_bg.jpg",
+      "fileType": "JPG",
+      "bytes": 738437,
+      "category": "AAA Artwork & Map/Character Previews",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
+      "path": "textures/pbr/asphalt_road_albedo.png",
+      "fileName": "asphalt_road_albedo.png",
+      "fileType": "PNG",
+      "bytes": 140239,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/asphalt_road_normal.png",
+      "fileName": "asphalt_road_normal.png",
+      "fileType": "PNG",
+      "bytes": 744085,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/asphalt_road_roughness.png",
+      "fileName": "asphalt_road_roughness.png",
+      "fileType": "PNG",
+      "bytes": 115022,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/carbon_fiber_albedo.png",
+      "fileName": "carbon_fiber_albedo.png",
+      "fileType": "PNG",
+      "bytes": 3486,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/carbon_fiber_metallic.png",
+      "fileName": "carbon_fiber_metallic.png",
+      "fileType": "PNG",
+      "bytes": 1704,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/carbon_fiber_normal.png",
+      "fileName": "carbon_fiber_normal.png",
+      "fileType": "PNG",
+      "bytes": 3739,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/carbon_fiber_roughness.png",
+      "fileName": "carbon_fiber_roughness.png",
+      "fileType": "PNG",
+      "bytes": 1472,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/concrete_military_albedo.png",
+      "fileName": "concrete_military_albedo.png",
+      "fileType": "PNG",
+      "bytes": 115552,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/concrete_military_normal.png",
+      "fileName": "concrete_military_normal.png",
+      "fileType": "PNG",
+      "bytes": 551102,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/concrete_military_roughness.png",
+      "fileName": "concrete_military_roughness.png",
+      "fileType": "PNG",
+      "bytes": 46628,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/desert_sand_albedo.png",
+      "fileName": "desert_sand_albedo.png",
+      "fileType": "PNG",
+      "bytes": 150418,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/desert_sand_normal.png",
+      "fileName": "desert_sand_normal.png",
+      "fileType": "PNG",
+      "bytes": 748399,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/desert_sand_roughness.png",
+      "fileName": "desert_sand_roughness.png",
+      "fileType": "PNG",
+      "bytes": 95668,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/forest_terrain_albedo.png",
+      "fileName": "forest_terrain_albedo.png",
+      "fileType": "PNG",
+      "bytes": 267089,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/forest_terrain_normal.png",
+      "fileName": "forest_terrain_normal.png",
+      "fileType": "PNG",
+      "bytes": 668156,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/forest_terrain_roughness.png",
+      "fileName": "forest_terrain_roughness.png",
+      "fileType": "PNG",
+      "bytes": 18972,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/gunmetal_weapon_albedo.png",
+      "fileName": "gunmetal_weapon_albedo.png",
+      "fileType": "PNG",
+      "bytes": 91687,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/gunmetal_weapon_metallic.png",
+      "fileName": "gunmetal_weapon_metallic.png",
+      "fileType": "PNG",
+      "bytes": 79065,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/gunmetal_weapon_normal.png",
+      "fileName": "gunmetal_weapon_normal.png",
+      "fileType": "PNG",
+      "bytes": 656820,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/gunmetal_weapon_roughness.png",
+      "fileName": "gunmetal_weapon_roughness.png",
+      "fileType": "PNG",
+      "bytes": 116409,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/industrial_steel_albedo.png",
+      "fileName": "industrial_steel_albedo.png",
+      "fileType": "PNG",
+      "bytes": 85774,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/industrial_steel_metallic.png",
+      "fileName": "industrial_steel_metallic.png",
+      "fileType": "PNG",
+      "bytes": 13385,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/industrial_steel_normal.png",
+      "fileName": "industrial_steel_normal.png",
+      "fileType": "PNG",
+      "bytes": 565486,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/industrial_steel_roughness.png",
+      "fileName": "industrial_steel_roughness.png",
+      "fileType": "PNG",
+      "bytes": 114569,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/interior_floor_albedo.png",
+      "fileName": "interior_floor_albedo.png",
+      "fileType": "PNG",
+      "bytes": 84842,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/interior_floor_normal.png",
+      "fileName": "interior_floor_normal.png",
+      "fileType": "PNG",
+      "bytes": 419395,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/interior_floor_roughness.png",
+      "fileName": "interior_floor_roughness.png",
+      "fileType": "PNG",
+      "bytes": 63147,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/mountain_rock_albedo.png",
+      "fileName": "mountain_rock_albedo.png",
+      "fileType": "PNG",
+      "bytes": 157373,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/mountain_rock_normal.png",
+      "fileName": "mountain_rock_normal.png",
+      "fileType": "PNG",
+      "bytes": 746924,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/mountain_rock_roughness.png",
+      "fileName": "mountain_rock_roughness.png",
+      "fileType": "PNG",
+      "bytes": 4332,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/tactical_camo_albedo.png",
+      "fileName": "tactical_camo_albedo.png",
+      "fileType": "PNG",
+      "bytes": 157369,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/tactical_camo_normal.png",
+      "fileName": "tactical_camo_normal.png",
+      "fileType": "PNG",
+      "bytes": 652107,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/tactical_camo_roughness.png",
+      "fileName": "tactical_camo_roughness.png",
+      "fileType": "PNG",
+      "bytes": 1300,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/water_surface_albedo.png",
+      "fileName": "water_surface_albedo.png",
+      "fileType": "PNG",
+      "bytes": 176506,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/water_surface_normal.png",
+      "fileName": "water_surface_normal.png",
+      "fileType": "PNG",
+      "bytes": 759663,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/water_surface_roughness.png",
+      "fileName": "water_surface_roughness.png",
+      "fileType": "PNG",
+      "bytes": 60644,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/wood_stock_albedo.png",
+      "fileName": "wood_stock_albedo.png",
+      "fileType": "PNG",
+      "bytes": 125017,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/wood_stock_normal.png",
+      "fileName": "wood_stock_normal.png",
+      "fileType": "PNG",
+      "bytes": 571209,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/wood_stock_roughness.png",
+      "fileName": "wood_stock_roughness.png",
+      "fileType": "PNG",
+      "bytes": 71551,
+      "category": "512x512 Multi-Channel PBR Textures (Albedo/Normal/Roughness/Metallic)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "audio/music_boss_reckoning.wav",
+      "fileName": "music_boss_reckoning.wav",
+      "fileType": "WAV",
+      "bytes": 2116844,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/music_menu_theme.wav",
+      "fileName": "music_menu_theme.wav",
+      "fileType": "WAV",
+      "bytes": 2293244,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/music_mission_combat.wav",
+      "fileName": "music_mission_combat.wav",
+      "fileType": "WAV",
+      "bytes": 2116844,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/music_mission_stealth.wav",
+      "fileName": "music_mission_stealth.wav",
+      "fileType": "WAV",
+      "bytes": 2116844,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_ambience_rain.wav",
+      "fileName": "sfx_ambience_rain.wav",
+      "fileType": "WAV",
+      "bytes": 705644,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_ambience_wind.wav",
+      "fileName": "sfx_ambience_wind.wav",
+      "fileType": "WAV",
+      "bytes": 705644,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_drone_rotor.wav",
+      "fileName": "sfx_drone_rotor.wav",
+      "fileType": "WAV",
+      "bytes": 154394,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_explosion_heavy.wav",
+      "fileName": "sfx_explosion_heavy.wav",
+      "fileType": "WAV",
+      "bytes": 145574,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_footstep_tactical.wav",
+      "fileName": "sfx_footstep_tactical.wav",
+      "fileType": "WAV",
+      "bytes": 15920,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_reload_bolt.wav",
+      "fileName": "sfx_reload_bolt.wav",
+      "fileType": "WAV",
+      "bytes": 30912,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_reload_mag.wav",
+      "fileName": "sfx_reload_mag.wav",
+      "fileType": "WAV",
+      "bytes": 28268,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_stinger_victory.wav",
+      "fileName": "sfx_stinger_victory.wav",
+      "fileType": "WAV",
+      "bytes": 396944,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_vehicle_boat.wav",
+      "fileName": "sfx_vehicle_boat.wav",
+      "fileType": "WAV",
+      "bytes": 198494,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_vehicle_heli.wav",
+      "fileName": "sfx_vehicle_heli.wav",
+      "fileType": "WAV",
+      "bytes": 198494,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_vehicle_jeep.wav",
+      "fileName": "sfx_vehicle_jeep.wav",
+      "fileType": "WAV",
+      "bytes": 198494,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_vehicle_sports.wav",
+      "fileName": "sfx_vehicle_sports.wav",
+      "fileType": "WAV",
+      "bytes": 198494,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_weapon_ak47.wav",
+      "fileName": "sfx_weapon_ak47.wav",
+      "fileType": "WAV",
+      "bytes": 44144,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_weapon_deagle.wav",
+      "fileName": "sfx_weapon_deagle.wav",
+      "fileType": "WAV",
+      "bytes": 45908,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_weapon_lmg.wav",
+      "fileName": "sfx_weapon_lmg.wav",
+      "fileType": "WAV",
+      "bytes": 42380,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_weapon_pistol.wav",
+      "fileName": "sfx_weapon_pistol.wav",
+      "fileType": "WAV",
+      "bytes": 33560,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_weapon_rifle.wav",
+      "fileName": "sfx_weapon_rifle.wav",
+      "fileType": "WAV",
+      "bytes": 39734,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_weapon_shotgun.wav",
+      "fileName": "sfx_weapon_shotgun.wav",
+      "fileType": "WAV",
+      "bytes": 57374,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_weapon_smg.wav",
+      "fileName": "sfx_weapon_smg.wav",
+      "fileType": "WAV",
+      "bytes": 24740,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_weapon_sniper.wav",
+      "fileName": "sfx_weapon_sniper.wav",
+      "fileType": "WAV",
+      "bytes": 75014,
+      "category": "Original Studio WAV Soundtracks & Spatial Combat/Vehicle SFX",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "models/alpine_boulder.glb",
+      "fileName": "alpine_boulder.glb",
+      "fileType": "GLB",
+      "bytes": 26632,
+      "category": "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "models/armored_apc_hull.glb",
+      "fileName": "armored_apc_hull.glb",
+      "fileType": "GLB",
+      "bytes": 78396,
+      "category": "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "models/command_desk.glb",
+      "fileName": "command_desk.glb",
+      "fileType": "GLB",
+      "bytes": 6580,
+      "category": "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "models/hangar_arch.glb",
+      "fileName": "hangar_arch.glb",
+      "fileType": "GLB",
+      "bytes": 21932,
+      "category": "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "models/helipad_beacon.glb",
+      "fileName": "helipad_beacon.glb",
+      "fileType": "GLB",
+      "bytes": 55544,
+      "category": "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "models/military_barricade.glb",
+      "fileName": "military_barricade.glb",
+      "fileType": "GLB",
+      "bytes": 8388,
+      "category": "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "models/patrol_boat_hull.glb",
+      "fileName": "patrol_boat_hull.glb",
+      "fileType": "GLB",
+      "bytes": 6452,
+      "category": "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "models/pine_tree.glb",
+      "fileName": "pine_tree.glb",
+      "fileType": "GLB",
+      "bytes": 12256,
+      "category": "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "models/radar_dome.glb",
+      "fileName": "radar_dome.glb",
+      "fileType": "GLB",
+      "bytes": 49996,
+      "category": "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "models/recon_drone_chassis.glb",
+      "fileName": "recon_drone_chassis.glb",
+      "fileType": "GLB",
+      "bytes": 31732,
+      "category": "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "models/server_rack.glb",
+      "fileName": "server_rack.glb",
+      "fileType": "GLB",
+      "bytes": 19364,
+      "category": "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "models/shipping_container.glb",
+      "fileName": "shipping_container.glb",
+      "fileType": "GLB",
+      "bytes": 20252,
+      "category": "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "models/street_lamp.glb",
+      "fileName": "street_lamp.glb",
+      "fileType": "GLB",
+      "bytes": 6136,
+      "category": "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "models/supply_crate.glb",
+      "fileName": "supply_crate.glb",
+      "fileType": "GLB",
+      "bytes": 5656,
+      "category": "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "models/tactical_bunker.glb",
+      "fileName": "tactical_bunker.glb",
+      "fileType": "GLB",
+      "bytes": 9276,
+      "category": "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "models/watchtower.glb",
+      "fileName": "watchtower.glb",
+      "fileType": "GLB",
+      "bytes": 39664,
+      "category": "Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    }
+  ]
+}

@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import type { GraphicsPreset, MapId } from '../types/game';
+import { assetManager } from './AssetManager';
 import {
   getAsphaltTexture,
   getConcreteTexture,
@@ -100,38 +101,66 @@ export function buildTacticalArena(graphics: GraphicsPreset, mapId: MapId = 'urb
     industrial_facility: { sky: 0x1e252c, fog: 0x1e252c, fogDens: 0.018, sun: 0xdbe6f0, sunInt: 1.9, amb: 0.88, groundTint: '#323840', wallTint: '#525b66' },
     desert_outpost: { sky: 0x7aa4cc, fog: 0xc2a882, fogDens: 0.014, sun: 0xffe4b3, sunInt: 2.6, amb: 1.05, groundTint: '#b39567', wallTint: '#b89f78' },
     forest_tactical: { sky: 0x2a3b34, fog: 0x263831, fogDens: 0.022, sun: 0xdff2d8, sunInt: 1.85, amb: 0.9, groundTint: '#2e3c28', wallTint: '#555d52' },
+    mountain_ridge: { sky: 0x4b5c6e, fog: 0x64748b, fogDens: 0.018, sun: 0xe2e8f0, sunInt: 2.1, amb: 0.95, groundTint: '#cbd5e1', wallTint: '#64748b' },
+    waterfront_harbor: { sky: 0x3b4d63, fog: 0x4a5e75, fogDens: 0.015, sun: 0xfdba74, sunInt: 2.35, amb: 0.94, groundTint: '#475569', wallTint: '#64748b' },
     indoor_cqb: { sky: 0x121720, fog: 0x121720, fogDens: 0.02, sun: 0xdbeafe, sunInt: 1.4, amb: 1.05, groundTint: '#3a414a', wallTint: '#616a75' },
     night_ops: { sky: 0x070d1a, fog: 0x070d1a, fogDens: 0.024, sun: 0x8eb8f0, sunInt: 1.15, amb: 0.55, groundTint: '#1b2029', wallTint: '#343c47' },
   }[mapId];
 
-  const asphaltTex = getAsphaltTexture(10);
-  const concreteLight = getConcreteTexture(theme.wallTint, 2);
-  const concreteDark = getConcreteTexture('#444b54', 2);
-  const steelTex = getSteelPlateTexture(2);
-  const camoTex = getTacticalFabricTexture('#3b4534', '#262d21');
-
-  const matGround = new THREE.MeshStandardMaterial({
-    map: mapId === 'desert_outpost' || mapId === 'forest_tactical' ? getConcreteTexture(theme.groundTint, 8) : asphaltTex,
-    color: new THREE.Color(mapId === 'urban_outpost' || mapId === 'night_ops' ? 0xffffff : theme.groundTint),
-    roughness: 0.9,
+  // Genuine v5.1 Multi-Channel 512x512 PBR Texture Materials (with instant procedural fallback)
+  const groundPbrId =
+    mapId === 'desert_outpost'
+      ? 'desert_sand'
+      : mapId === 'forest_tactical'
+      ? 'forest_terrain'
+      : mapId === 'mountain_ridge'
+      ? 'mountain_rock'
+      : mapId === 'indoor_cqb'
+      ? 'interior_floor'
+      : 'asphalt_road';
+  const matGround = assetManager.getPbrMaterial(groundPbrId, {
+    repeat: 8,
+    roughness: 0.88,
     metalness: 0.06,
+    tint: mapId === 'urban_outpost' || mapId === 'night_ops' ? 0xffffff : theme.groundTint,
   });
-  const matWall = new THREE.MeshStandardMaterial({ map: concreteLight, roughness: 0.86, metalness: 0.07 });
-  const matConcreteDark = new THREE.MeshStandardMaterial({ map: concreteDark, roughness: 0.9, metalness: 0.1 });
-  const matSteel = new THREE.MeshStandardMaterial({ map: steelTex, roughness: 0.42, metalness: 0.72 });
-  const matContainerRust = new THREE.MeshStandardMaterial({ map: steelTex, color: 0x8a3d2b, roughness: 0.58, metalness: 0.5 });
-  const matContainerBlue = new THREE.MeshStandardMaterial({ map: steelTex, color: 0x264869, roughness: 0.55, metalness: 0.52 });
-  const matArmorOlive = new THREE.MeshStandardMaterial({ map: camoTex, color: mapId === 'desert_outpost' ? 0x9e8a64 : 0x5c6654, roughness: 0.52, metalness: 0.42 });
+  const matWall = assetManager.getPbrMaterial(mapId === 'mountain_ridge' ? 'mountain_rock' : 'concrete_military', {
+    repeat: 2,
+    roughness: 0.85,
+    metalness: 0.08,
+    tint: theme.wallTint,
+  });
+  const matConcreteDark = assetManager.getPbrMaterial('concrete_military', {
+    repeat: 2,
+    roughness: 0.9,
+    metalness: 0.1,
+    tint: 0x525b66,
+  });
+  const matSteel = assetManager.getPbrMaterial('industrial_steel', { repeat: 2, roughness: 0.42, metalness: 0.72 });
+  const matContainerRust = assetManager.getPbrMaterial('industrial_steel', { repeat: 2, roughness: 0.56, metalness: 0.52, tint: 0x8a3d2b });
+  const matContainerBlue = assetManager.getPbrMaterial('industrial_steel', { repeat: 2, roughness: 0.54, metalness: 0.54, tint: 0x264869 });
+  const matArmorOlive = assetManager.getPbrMaterial('tactical_camo', {
+    repeat: 2,
+    roughness: 0.54,
+    metalness: 0.35,
+    tint: mapId === 'desert_outpost' ? 0x9e8a64 : 0x6b7760,
+  });
+  const matWater = assetManager.getPbrMaterial('water_surface', { repeat: 6, roughness: 0.18, metalness: 0.35, tint: 0x1e6091 });
   const matDarkTrim = new THREE.MeshStandardMaterial({ color: 0x1a1f26, roughness: 0.5, metalness: 0.65 });
   const matRubber = new THREE.MeshStandardMaterial({ color: 0x141619, roughness: 0.92, metalness: 0.05 });
   const matGlass = new THREE.MeshStandardMaterial({ color: 0x1d3447, emissive: 0x0b1c2a, emissiveIntensity: 0.35, roughness: 0.14, metalness: 0.88, transparent: true, opacity: 0.82 });
   const matSandbag = new THREE.MeshStandardMaterial({ color: 0x8c7b60, roughness: 0.95, metalness: 0.02 });
-  const matWood = new THREE.MeshStandardMaterial({ color: 0x5c432b, roughness: 0.88, metalness: 0.04 });
+  const matWood = assetManager.getPbrMaterial('wood_stock', { repeat: 2, roughness: 0.84, metalness: 0.05 });
   const matBark = new THREE.MeshStandardMaterial({ color: 0x3b2c20, roughness: 0.95, metalness: 0.02 });
   const matFoliage = new THREE.MeshStandardMaterial({ color: 0x243e26, roughness: 0.88, metalness: 0.02 });
   const matFoliageLight = new THREE.MeshStandardMaterial({ color: 0x335334, roughness: 0.85, metalness: 0.02 });
   const matWarmLamp = new THREE.MeshBasicMaterial({ color: mapId === 'night_ops' ? 0xbae6fd : 0xffdf9e });
   const matRoadStripe = new THREE.MeshStandardMaterial({ color: 0xd4b252, roughness: 0.85 });
+  // Keep procedural helpers referenced for lightweight texture compatibility
+  void getAsphaltTexture;
+  void getConcreteTexture;
+  void getSteelPlateTexture;
+  void getTacticalFabricTexture;
 
   const addBox = (
     w: number,
@@ -316,7 +345,51 @@ export function buildTacticalArena(graphics: GraphicsPreset, mapId: MapId = 'urb
     for (const [rx, rz] of [[-2.0, -3.5], [3.5, -7.2], [7.5, 1.2], [-6.5, -2.5]]) {
       addBox(2.2, 1.15, 1.5, rx, 0.58, rz, matConcreteDark, true);
     }
+    assetManager.mountGlbInto(group, 'pine_tree', [-13, 0, -14], 0, 1.4, shadows);
+    assetManager.mountGlbInto(group, 'watchtower', [13, 0, -15], 0, 1.0, shadows);
     spawnPoints = [[0, -5], [-7, -12], [5, -10], [-2, 1], [8, -6], [-10, -2]];
+  } else if (mapId === 'mountain_ridge') {
+    // Alpine Mountain Ridge Radar & Concrete Bunker Outpost
+    indoorZones.push({ minX: -12, maxX: -4, minZ: -17, maxZ: -10 });
+    addBox(8.4, 0.4, 7.4, -8, 3.8, -13.5, matConcreteDark, false, shadows);
+    addBox(8, 3.6, 0.5, -8, 1.8, -17, matWall, true);
+    addBox(0.5, 3.6, 7, -12, 1.8, -13.5, matWall, true);
+    addBox(0.5, 3.6, 7, -4, 1.8, -13.5, matWall, true);
+    addBox(2.8, 3.6, 0.5, -10.6, 1.8, -10, matWall, true);
+    addBox(2.8, 3.6, 0.5, -5.4, 1.8, -10, matWall, true);
+    assetManager.mountGlbInto(group, 'radar_dome', [-8, 4.0, -13.5], 0, 1.0, shadows);
+    assetManager.mountGlbInto(group, 'tactical_bunker', [10, 0, -13], -0.4, 1.1, shadows);
+    assetManager.mountGlbInto(group, 'watchtower', [14, 0, -16], 0, 1.0, shadows);
+    for (const [bx, bz, sc] of [[-5, -2, 1.4], [4, -6, 1.6], [11, 2, 1.5], [-13, 5, 1.7], [0, -14, 1.5]]) {
+      addBox(2.2 * sc * 0.7, 1.35 * sc * 0.6, 1.8 * sc * 0.7, bx, 0.65, bz, matWall, true);
+      assetManager.mountGlbInto(group, 'alpine_boulder', [bx, 0, bz], 0, sc, shadows);
+    }
+    for (const [tx, tz] of [[-16, -12], [16, -8], [-15, 11], [15, 10]]) {
+      addTree(tx, tz, 1.15);
+      assetManager.mountGlbInto(group, 'pine_tree', [tx + 1.8, 0, tz], 0, 1.2, shadows);
+    }
+    spawnPoints = [[0, -5], [-8, -13], [8, -10], [-3, 2], [9, -3], [-10, -4]];
+  } else if (mapId === 'waterfront_harbor') {
+    // Waterfront Naval Harbor with Pier, Cargo Containers & Moored Patrol Craft
+    const harborWater = new THREE.Mesh(new THREE.PlaneGeometry(46, 16), matWater);
+    harborWater.rotation.x = -Math.PI / 2;
+    harborWater.position.set(0, 0.04, -14.5);
+    group.add(harborWater);
+    // Raised concrete dock deck
+    addBox(44, 0.6, 26, 0, 0.3, 6.5, matConcreteDark, false, false);
+    addBox(12, 0.6, 14, -10, 0.3, -12, matConcreteDark, false, false);
+    addBox(12, 0.6, 14, 10, 0.3, -12, matConcreteDark, false, false);
+    addBox(2.6, 2.6, 6.4, -8.5, 1.6, -11, matContainerBlue, true);
+    addBox(2.6, 2.6, 6.4, 8.5, 1.6, -10, matContainerRust, true);
+    addBox(6.4, 2.6, 2.6, 0, 1.6, -1.5, matContainerBlue, true);
+    addBox(2.6, 1.15, 0.7, -5.5, 0.9, 3.2, matWall, true);
+    addBox(2.6, 1.15, 0.7, 5.5, 0.9, 3.2, matWall, true);
+    assetManager.mountGlbInto(group, 'patrol_boat_hull', [0, 0.25, -14.5], Math.PI / 2, 1.25, shadows);
+    assetManager.mountGlbInto(group, 'shipping_container', [-14, 0.6, 4], 0, 1.0, shadows);
+    assetManager.mountGlbInto(group, 'helipad_beacon', [13, 0.6, 6], 0, 1.1, false);
+    assetManager.mountGlbInto(group, 'street_lamp', [-5, 0.6, -5], 0, 1.0, false);
+    assetManager.mountGlbInto(group, 'street_lamp', [5, 0.6, -5], 0, 1.0, false);
+    spawnPoints = [[0, -5], [-9, -12], [9, -12], [-6, 2], [6, 2], [0, 6]];
   } else {
     // URBAN OUTPOST, DESERT OUTPOST & NIGHT OPS share high-detail compound architecture with distinct biome assets & lighting
     if (mapId === 'urban_outpost' || mapId === 'night_ops') {
@@ -350,6 +423,8 @@ export function buildTacticalArena(graphics: GraphicsPreset, mapId: MapId = 'urb
     addBox(2.55, 0.16, 0.55, -9, 2.65, -8, matDarkTrim, false, false);
     addBox(2.4, 1.0, 1.1, -11.4, 0.5, -15.0, matSteel, true);
     addBox(1.8, 0.12, 0.32, -9, 3.22, -13, matWarmLamp, false, false);
+    assetManager.mountGlbInto(group, 'command_desk', [-9.0, 0.18, -15.0], 0, 1.0, false);
+    assetManager.mountGlbInto(group, 'server_rack', [-12.5, 0.18, -12.5], 0, 1.0, false);
 
     // East Watch-House Bunker (walkable interior x: 7..15, z: -16..-9, doorway x: 9.8..12.2)
     indoorZones.push({ minX: 7, maxX: 15, minZ: -16, maxZ: -9 });
@@ -361,6 +436,8 @@ export function buildTacticalArena(graphics: GraphicsPreset, mapId: MapId = 'urb
     addBox(2.8, 3.5, 0.42, 8.4, 1.75, -9, matWall, true);
     addBox(2.8, 3.5, 0.42, 13.6, 1.75, -9, matWall, true);
     addBox(2.5, 0.9, 0.46, 11, 3.05, -9, matWall, false);
+    assetManager.mountGlbInto(group, 'supply_crate', [12.8, 0, -14.2], 0, 1.1, false);
+    assetManager.mountGlbInto(group, 'military_barricade', [-2.4, 0, 2.2], 0, 1.0, false);
 
     // Armored Tactical APC / Military Humvee
     addApc(4.6, -3.4, -0.28);

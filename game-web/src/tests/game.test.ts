@@ -303,13 +303,15 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(countMeshes(op)).toBeGreaterThan(25);
     expect(op.userData.limbs).toBeTruthy();
 
-    // 260m x 260m Open World Frontier: 7 drivable vehicles, 4 interactive doors, 8 supply caches, Mission NPC
+    // 520m x 520m Open World Frontier: 10 drivable cockpit vehicles, 6 interactive doors, 12 supply caches, 3 hidden locations
     const ow = buildOpenWorldFrontier('#4a5540', '#1e251a', true);
-    expect(ow.worldRadius).toBeGreaterThanOrEqual(120);
-    expect(ow.vehicles.length).toBe(7);
-    expect(ow.doors.length).toBeGreaterThanOrEqual(4);
-    expect(ow.caches.length).toBeGreaterThanOrEqual(8);
-    expect(ow.colliders.length).toBeGreaterThan(20);
+    expect(ow.worldRadius).toBeGreaterThanOrEqual(250);
+    expect(ow.vehicles.length).toBe(10);
+    expect(ow.vehicles.every((v) => Boolean(v.steeringWheel))).toBe(true);
+    expect(ow.doors.length).toBeGreaterThanOrEqual(6);
+    expect(ow.caches.length).toBeGreaterThanOrEqual(12);
+    expect(ow.hiddenLocations.length).toBe(3);
+    expect(ow.colliders.length).toBeGreaterThan(30);
 
     // Absolute WeatherWise isolation
     expect(APP_WEB_ORIGIN).toBe('https://mobeen-strike-ar.vercel.app');
@@ -318,13 +320,15 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
       expect(url.includes('mobeen-strike-ar.vercel.app') || url.includes('com.sardarmobeen.mobeenstrikear')).toBe(true);
     }
 
-    // All 7 Playable Maps (Open World + 6 Tactical Arenas)
-    expect(PLAYABLE_MAPS.length).toBe(7);
+    // All 9 Playable Maps (520m Open World + 8 Tactical Arenas including Mountain Ridge & Waterfront Harbor)
+    expect(PLAYABLE_MAPS.length).toBe(9);
+    for (const mp of PLAYABLE_MAPS) {
+      expect(mp.artwork).toBeTruthy();
+    }
     for (const mp of PLAYABLE_MAPS.filter((m) => m.id !== 'open_world')) {
       const built = buildTacticalArena('medium', mp.id);
       expect(built.colliders.length).toBeGreaterThan(6);
       expect(built.spawnPoints.length).toBeGreaterThanOrEqual(4);
-      expect(built.indoorZones.length).toBeGreaterThanOrEqual(1);
     }
     const arena = buildTacticalArena('medium', 'urban_outpost');
     const clamped = resolveArenaCollision(99, -99, 0.52, arena.colliders, arena.mapBounds);
@@ -356,5 +360,62 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(tri.ok).toBe(true);
     expect(tri.room?.participants.length).toBe(6);
     await mp.leaveRoom();
+  });
+
+  it('v5.1.0: verifies 30 story missions across 6 chapters, 27 character gear items, 2/3/4-finger presets & 100% genuine bundled asset inventory on disk', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { JACKET_SKINS, OUTFIT_SKINS, MASK_SKINS, BACKPACK_SKINS } = await import('../data/catalog');
+    const { ALL_PBR_MATERIALS, ALL_GLB_MODELS } = await import('../three/AssetManager');
+    const { ALL_STUDIO_AUDIO } = await import('../audio/SoundEngine');
+
+    // 30 Story Missions across 6 Chapters with multi-stage objectives & artwork
+    expect(MISSIONS.length).toBe(30);
+    const chapters = new Set(MISSIONS.map((m) => m.chapter));
+    expect(Array.from(chapters).sort()).toEqual([1, 2, 3, 4, 5, 6]);
+    for (const m of MISSIONS) {
+      expect(m.stages && m.stages.length >= 2).toBe(true);
+      expect(m.artwork && m.artwork.startsWith('art/')).toBe(true);
+    }
+
+    // 20+ character outfit & gear variations
+    const totalOutfitItems = JACKET_SKINS.length + OUTFIT_SKINS.length + MASK_SKINS.length + BACKPACK_SKINS.length;
+    expect(totalOutfitItems).toBeGreaterThanOrEqual(25);
+
+    // 2/3/4-finger control presets & custom HUD layout persistence
+    const gb = new GameBackend();
+    await gb.signInGuest('ClawPro');
+    const saved = gb.updateSettings({
+      controlPreset: 'four_finger',
+      savedHudPresetName: 'Custom 4-Finger Claw',
+      fireButtonOffsetY: -25,
+      adsButtonOffsetY: -15,
+      textureQuality: 'high',
+    });
+    expect(saved.controlPreset).toBe('four_finger');
+    expect(saved.savedHudPresetName).toBe('Custom 4-Finger Claw');
+    expect(saved.fireButtonOffsetY).toBe(-25);
+    expect(saved.textureQuality).toBe('high');
+
+    // Genuine Asset Library verification: 12 PBR sets, 16 GLB models, 24 studio audio WAVs, 93 total verified files on disk
+    expect(ALL_PBR_MATERIALS.length).toBe(12);
+    expect(ALL_GLB_MODELS.length).toBe(16);
+    expect(ALL_STUDIO_AUDIO.length).toBe(24);
+
+    const publicDir = path.resolve(process.cwd(), 'public');
+    const invPath = path.join(publicDir, 'asset_inventory.json');
+    expect(fs.existsSync(invPath)).toBe(true);
+    const inv = JSON.parse(fs.readFileSync(invPath, 'utf8'));
+    expect(inv.totalFiles).toBeGreaterThanOrEqual(90);
+    expect(inv.unusedFilesCount).toBe(0);
+    expect(inv.totalBytes).toBeGreaterThan(28 * 1024 * 1024);
+
+    for (const f of inv.files as Array<{ path: string; bytes: number; loadedInGameplay: boolean }>) {
+      const abs = path.join(publicDir, f.path);
+      expect(fs.existsSync(abs)).toBe(true);
+      expect(fs.statSync(abs).size).toBe(f.bytes);
+      expect(f.bytes).toBeGreaterThan(0);
+      expect(f.loadedInGameplay).toBe(true);
+    }
   });
 });

@@ -6,10 +6,12 @@ import { backend } from '../backend/GameBackend';
 import { multiplayerSync } from '../backend/MultiplayerSync';
 import { AVATARS, getWeaponById, PLAYER_BADGES, PLAYER_TITLES } from '../data/catalog';
 import { nativeBridge } from '../native/NativeBridge';
+import { assetManager } from '../three/AssetManager';
 import type {
   CameraMode,
   CameraQuality,
   ColorblindMode,
+  ControlFingerPreset,
   CrosshairStyle,
   FpsLimit,
   GameModeId,
@@ -522,14 +524,27 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
                   <div class="field"><label>Effects Quality</label><select class="select" id="g-fx"><option value="low" ${s.effectsQuality === 'low' ? 'selected' : ''}>Low</option><option value="medium" ${s.effectsQuality === 'medium' ? 'selected' : ''}>Medium</option><option value="high" ${s.effectsQuality === 'high' ? 'selected' : ''}>High</option></select></div>
                   <div class="field"><label>Camera Quality</label><select class="select" id="g-cam"><option value="low" ${s.cameraQuality === 'low' ? 'selected' : ''}>Low (540p Sharp)</option><option value="medium" ${s.cameraQuality === 'medium' ? 'selected' : ''}>Medium (720p HD)</option><option value="high" ${s.cameraQuality === 'high' ? 'selected' : ''}>High (1080p Full HD)</option></select></div>
                   <div class="field"><label>Orientation Mode</label><select class="select" id="g-orient"><option value="auto_rotate" ${s.orientationMode === 'auto_rotate' ? 'selected' : ''}>Auto Rotate</option><option value="landscape_lock" ${s.orientationMode === 'landscape_lock' ? 'selected' : ''}>Landscape Lock</option><option value="portrait_menu" ${s.orientationMode === 'portrait_menu' ? 'selected' : ''}>Portrait Menu</option></select></div>
-                  <div class="field"><label>HUD Layout</label><select class="select" id="g-hudl"><option value="standard" ${s.hudLayout === 'standard' ? 'selected' : ''}>Standard</option><option value="compact" ${s.hudLayout === 'compact' ? 'selected' : ''}>Compact</option><option value="claw" ${s.hudLayout === 'claw' ? 'selected' : ''}>4-Finger Claw</option></select></div>
+                  <div class="field"><label>Finger Control Preset</label><select class="select" id="g-ctrl-preset"><option value="two_finger" ${(s.controlPreset || 'two_finger') === 'two_finger' ? 'selected' : ''}>2-Finger Standard</option><option value="three_finger" ${s.controlPreset === 'three_finger' ? 'selected' : ''}>3-Finger Tactical (Top-Left Fire)</option><option value="four_finger" ${s.controlPreset === 'four_finger' ? 'selected' : ''}>4-Finger Pro Claw (Top-Left Fire + Top-Right ADS/Jump)</option></select></div>
+                  <div class="field"><label>HUD Layout Density</label><select class="select" id="g-hudl"><option value="standard" ${s.hudLayout === 'standard' ? 'selected' : ''}>Standard</option><option value="compact" ${s.hudLayout === 'compact' ? 'selected' : ''}>Compact</option><option value="claw" ${s.hudLayout === 'claw' ? 'selected' : ''}>Pro Claw</option></select></div>
                   <div class="field"><label>Crosshair</label><select class="select" id="g-xh"><option value="tactical_cross" ${s.crosshairStyle === 'tactical_cross' ? 'selected' : ''}>Tactical Cross</option><option value="cyber_dot" ${s.crosshairStyle === 'cyber_dot' ? 'selected' : ''}>Cyber Dot</option><option value="ring_pulse" ${s.crosshairStyle === 'ring_pulse' ? 'selected' : ''}>Ring Pulse</option><option value="chevron" ${s.crosshairStyle === 'chevron' ? 'selected' : ''}>Chevron</option></select></div>
                   <div class="field"><label>Colorblind Mode</label><select class="select" id="g-cb"><option value="default" ${s.colorblindMode === 'default' ? 'selected' : ''}>Default</option><option value="protanopia" ${s.colorblindMode === 'protanopia' ? 'selected' : ''}>Protanopia</option><option value="deuteranopia" ${s.colorblindMode === 'deuteranopia' ? 'selected' : ''}>Deuteranopia</option><option value="tritanopia" ${s.colorblindMode === 'tritanopia' ? 'selected' : ''}>Tritanopia</option></select></div>
                   <div class="field"><label>WebRTC Voice Chat</label><select class="select" id="g-vc"><option value="muted" ${s.voiceChatMode === 'muted' ? 'selected' : ''}>Muted (No Mic Needed)</option><option value="ptt" ${s.voiceChatMode === 'ptt' ? 'selected' : ''}>Push-to-Talk (Team/All)</option><option value="open" ${s.voiceChatMode === 'open' ? 'selected' : ''}>Open Mic (Squad)</option></select></div>
                   <div class="field"><label>Language</label><select class="select" id="g-lang"><option value="en" ${s.language === 'en' ? 'selected' : ''}>English</option><option value="ur" ${s.language === 'ur' ? 'selected' : ''}>اردو</option><option value="ar" ${s.language === 'ar' ? 'selected' : ''}>العربية</option><option value="es" ${s.language === 'es' ? 'selected' : ''}>Español</option></select></div>
                 </div>
+                <div class="card" style="background:rgba(6,11,24,0.75);margin:8px 0;">
+                  <div class="row-between" style="margin-bottom:6px;">
+                    <b style="font-size:12px;color:#facc15;">🎮 Saved Custom HUD Layout (${esc(s.savedHudPresetName || 'Default Tactical')})</b>
+                    <button type="button" id="btn-test-range" class="btn btn-sm btn-emerald" style="min-height:28px;">🎯 Training Range</button>
+                  </div>
+                  <div class="field"><label>Touch Button Size (${Math.round((s.buttonSize || 1) * 100)}%)</label><input type="range" id="g-btnsz" min="0.8" max="1.35" step="0.05" value="${s.buttonSize || 1}" style="width:100%;" /></div>
+                  <div class="field"><label>Fire Trigger Vertical Offset (${s.fireButtonOffsetY || 0}px)</label><input type="range" id="g-fire-y" min="-60" max="40" step="5" value="${s.fireButtonOffsetY || 0}" style="width:100%;" /></div>
+                  <div class="field"><label>ADS / Stance Row Vertical Offset (${s.adsButtonOffsetY || 0}px)</label><input type="range" id="g-ads-y" min="-60" max="40" step="5" value="${s.adsButtonOffsetY || 0}" style="width:100%;" /></div>
+                  <div class="row" style="gap:6px;">
+                    <button type="button" id="btn-save-hud" class="btn btn-sm btn-gold" style="flex:1;">💾 Save HUD Layout</button>
+                    <button type="button" id="btn-reset-hud" class="btn btn-sm btn-ghost">↺ Reset HUD</button>
+                  </div>
+                </div>
                 <div class="field"><label>Resolution Scale (${Math.round(s.resolutionScale * 100)}%)</label><input type="range" id="g-res" min="0.6" max="1" step="0.05" value="${s.resolutionScale}" style="width:100%;" /></div>
-                <div class="field"><label>Touch Button Size (${Math.round((s.buttonSize || 1) * 100)}%)</label><input type="range" id="g-btnsz" min="0.8" max="1.35" step="0.05" value="${s.buttonSize || 1}" style="width:100%;" /></div>
                 <div class="field"><label>Camera Sensitivity (${s.cameraSensitivity.toFixed(1)}x)</label><input type="range" id="g-csens" min="0.4" max="2.5" step="0.1" value="${s.cameraSensitivity}" style="width:100%;" /></div>
                 <div class="field"><label>Aim Sensitivity (${s.aimSensitivity.toFixed(1)}x)</label><input type="range" id="g-asens" min="0.4" max="2.5" step="0.1" value="${s.aimSensitivity}" style="width:100%;" /></div>
                 <div class="field"><label>ADS Sensitivity (${s.adsSensitivity.toFixed(1)}x)</label><input type="range" id="g-adssens" min="0.3" max="2.0" step="0.1" value="${s.adsSensitivity}" style="width:100%;" /></div>
@@ -622,7 +637,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           }
 
           <div class="card" style="text-align:center;background:rgba(6,11,24,0.88);">
-            <div style="font-size:11px;font-weight:900;color:#00f0ff;letter-spacing:1.6px;">MOBEEN STRIKE AR • v5.0.0</div>
+            <div style="font-size:11px;font-weight:900;color:#00f0ff;letter-spacing:1.6px;">MOBEEN STRIKE AR • v5.1.0</div>
             <div class="aaa-credit-gold" style="font-size:11px;margin-top:4px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
             <div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
           </div>
@@ -684,6 +699,35 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
       showToast('Opening Android App Settings...');
     });
 
+    // Saved HUD Layout & Training Range Quick-Launch
+    root.querySelector('#btn-test-range')?.addEventListener('click', () => {
+      actions.launchMatch({ mode: 'training_ground', title: 'TRAINING RANGE — HUD & SENSITIVITY TEST', mapId: 'urban_outpost', practiceBots: true });
+    });
+    root.querySelector('#btn-save-hud')?.addEventListener('click', () => {
+      const preset = (root.querySelector('#g-ctrl-preset') as HTMLSelectElement)?.value as ControlFingerPreset;
+      const label = preset === 'four_finger' ? 'Custom 4-Finger Claw' : preset === 'three_finger' ? 'Custom 3-Finger Tactical' : 'Custom 2-Finger Layout';
+      backend.updateSettings({
+        controlPreset: preset,
+        savedHudPresetName: label,
+        fireButtonOffsetY: Number((root.querySelector('#g-fire-y') as HTMLInputElement)?.value || 0),
+        adsButtonOffsetY: Number((root.querySelector('#g-ads-y') as HTMLInputElement)?.value || 0),
+        buttonSize: Number((root.querySelector('#g-btnsz') as HTMLInputElement)?.value || 1),
+      });
+      showToast(`Saved HUD Layout: ${label}`);
+      draw();
+    });
+    root.querySelector('#btn-reset-hud')?.addEventListener('click', () => {
+      backend.updateSettings({
+        controlPreset: 'two_finger',
+        savedHudPresetName: 'Default Tactical',
+        fireButtonOffsetY: 0,
+        adsButtonOffsetY: 0,
+        buttonSize: 1.0,
+      });
+      showToast('HUD Layout reset to default.');
+      draw();
+    });
+
     // Game listeners
     root.querySelector('#btn-mute-all')?.addEventListener('click', () => {
       const cur = backend.getSettings();
@@ -693,7 +737,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
       showToast(nextVol === 0 ? 'All Audio Muted' : 'Audio Unmuted');
       draw();
     });
-    root.querySelectorAll('#g-cam-mode,#g-gfx,#g-fps,#g-tex,#g-shd,#g-fx,#g-cam,#g-orient,#g-hudl,#g-xh,#g-cb,#g-vc,#g-lang,#g-res,#g-btnsz,#g-csens,#g-asens,#g-adssens,#g-hud,#g-vol,#g-sfx,#g-mus,#g-vvol,#g-autopick,#g-gyro,#g-dynres,#g-vib,#g-rot,#g-lh,#g-batt').forEach((el) =>
+    root.querySelectorAll('#g-cam-mode,#g-gfx,#g-fps,#g-tex,#g-shd,#g-fx,#g-cam,#g-orient,#g-ctrl-preset,#g-hudl,#g-xh,#g-cb,#g-vc,#g-lang,#g-res,#g-btnsz,#g-fire-y,#g-ads-y,#g-csens,#g-asens,#g-adssens,#g-hud,#g-vol,#g-sfx,#g-mus,#g-vvol,#g-autopick,#g-gyro,#g-dynres,#g-vib,#g-rot,#g-lh,#g-batt').forEach((el) =>
       el.addEventListener('change', () => {
         const next = backend.updateSettings({
           cameraMode: (root.querySelector('#g-cam-mode') as HTMLSelectElement).value as CameraMode,
@@ -704,6 +748,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           effectsQuality: (root.querySelector('#g-fx') as HTMLSelectElement).value as 'low' | 'medium' | 'high',
           cameraQuality: (root.querySelector('#g-cam') as HTMLSelectElement).value as CameraQuality,
           orientationMode: (root.querySelector('#g-orient') as HTMLSelectElement).value as OrientationMode,
+          controlPreset: (root.querySelector('#g-ctrl-preset') as HTMLSelectElement).value as ControlFingerPreset,
           hudLayout: (root.querySelector('#g-hudl') as HTMLSelectElement).value as HudLayoutPreset,
           crosshairStyle: (root.querySelector('#g-xh') as HTMLSelectElement).value as CrosshairStyle,
           colorblindMode: (root.querySelector('#g-cb') as HTMLSelectElement).value as ColorblindMode,
@@ -711,6 +756,8 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           language: (root.querySelector('#g-lang') as HTMLSelectElement).value as LanguageCode,
           resolutionScale: Number((root.querySelector('#g-res') as HTMLInputElement).value),
           buttonSize: Number((root.querySelector('#g-btnsz') as HTMLInputElement).value),
+          fireButtonOffsetY: Number((root.querySelector('#g-fire-y') as HTMLInputElement).value),
+          adsButtonOffsetY: Number((root.querySelector('#g-ads-y') as HTMLInputElement).value),
           cameraSensitivity: Number((root.querySelector('#g-csens') as HTMLInputElement).value),
           aimSensitivity: Number((root.querySelector('#g-asens') as HTMLInputElement).value),
           adsSensitivity: Number((root.querySelector('#g-adssens') as HTMLInputElement).value),
@@ -727,6 +774,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           leftHanded: (root.querySelector('#g-lh') as HTMLInputElement).checked,
           batterySaver: (root.querySelector('#g-batt') as HTMLInputElement).checked,
         });
+        assetManager.setTextureQuality(next.textureQuality);
         soundEngine.configure(next.masterVolume, next.sfxVolume, next.musicVolume, next.voiceVolume);
         nativeBridge.setCameraQuality(next.cameraQuality);
         nativeBridge.setOrientationMode(next.orientationMode);

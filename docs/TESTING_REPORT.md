@@ -1,32 +1,43 @@
-# Honest Verification & QA Report — Mobeen Strike AR v5.0.0
+# Mobeen Strike AR v5.1.0 — Honest Verification & Testing Report
 
-**DESIGNED & DEVELOPED BY SARDAR MOBEEN — A MOBEEN DIGITAL STUDIOS PRODUCTION**  
-**Report Date:** 2026-12-25  
-**Package:** `com.sardarmobeen.mobeenstrikear` (`versionCode=7`, `versionName=5.0.0`, `minSdk=28`, `targetSdk=35`)  
-**Dedicated Supabase Project:** `https://zescjawpvuxahinvwpcr.supabase.co`  
-**Live Website:** https://mobeen-strike-ar.vercel.app  
-**GitHub Repository:** https://github.com/Sardar980/mobeen-strike-ar
+**Designed & Developed by Sardar Mobeen — A Mobeen Digital Studios Production**  
+**Date:** 2026-12-25 | **Android Package:** `com.sardarmobeen.mobeenstrikear` | **Version:** `5.1.0` (`versionCode = 8`)
 
 ---
 
-## 1. Signed Release APK Verification (`PASS`)
-- **APK File:** `release/mobeen-strike-ar-v5.0.0-signed.apk` (also copied to `release/mobeen-strike-ar-latest-signed.apk`)
-- **Size:** `14,488,845 bytes` (`13.82 MiB`)
-- **SHA-256:** `29bfb96052ff3bcc3b1c7bd80b60733d5a1cdac5d71cd1e80204be8b536597b8`
-- **APK Signature (`apksigner verify --print-certs`):** **PASS** — Preserved release keystore (`CN=Sardar Mobeen`, cert SHA-256 `85e69a0c399be5899031eca5ade9fad8179f0d47c5be93541d1a579f50c13987`), supports seamless in-place upgrade over v1–v4.
-- **Manifest & Optional Hardware Audit (`aapt2 dump badging`):** **PASS** — `camera`, `camera.ar`, `camera.autofocus`, `location`, `microphone`, and `sensor.gyroscope` are all `uses-feature-not-required`. Permissions are requested strictly on-demand (never at startup).
+## 1. Signed APK & Asset Footprint Breakdown
+
+| Metric | Verified Value |
+|---|---|
+| **Signed Release APK Path** | `release/mobeen-strike-ar-v5.1.0-signed.apk` (also copied to `release/mobeen-strike-ar-latest-signed.apk`) |
+| **Compressed APK Size** | **45,744,977 bytes (43.63 MiB)** (upgraded from 13.82 MiB via 100% genuine loaded assets) |
+| **Uncompressed Packaged Content (Installed App Footprint)** | **47,041,530 bytes (44.86 MiB)** across 1,017 APK entries (+ Android ART dex cache on device) |
+| **Downloadable External Asset Pack Size** | **0 MiB** (all 93 original assets are bundled offline-ready in the APK — no external asset server dependency) |
+| **Total Bundled Genuine Game Assets** | **93 files (31.44 MiB uncompressed)** — **0 unused/padded files** (see `docs/ASSET_INVENTORY.md`) |
+| **APK SHA-256** | `9488c6d881df0ac632d9087037e60445c3f7e3c8841164b3100166c18c7fe775` |
+| **Release Signing Certificate SHA-256** | `85:E6:9A:0C:39:9B:E5:89:90:31:EC:A5:AD:E9:FA:D8:17:9F:0D:47:C5:BE:93:54:1D:1A:57:9F:50:C1:39:87` (identical to v5.0.0 for seamless in-place upgrade) |
+| **SDK Compatibility** | `minSdkVersion=28`, `targetSdkVersion=35`, `compileSdkVersion=35` |
 
 ---
 
-## 2. Complete QA Matrix (`PASS` / `FAIL` / `NOT TESTED` / `BLOCKED`)
+## 2. Complete Honest Test Matrix (`PASS / FAIL / NOT TESTED / BLOCKED`)
 
-| Area | Check | Status | Verified Details |
-|---|---|---|---|
-| **TypeScript & Web Build** | `npx tsc --noEmit && vite build` | **PASS** | 0 errors; bundled into `android/app/src/main/assets/www` (`index-EyEd0Q8N.js` 1,032.70 kB / 268.71 kB gzip) + `art/startup_hero_bg.jpg` (722 KB) & `art/lobby_hangar_bg.jpg` (696 KB) |
-| **Automated Unit Suite** | Vitest (`npm test`) | **PASS** | **7 / 7 tests passed** — exact 3-slot arsenal (10 realistic pistols + legacy in Slot 1; 18 main guns in Slot 2; 11 Tertiary grenades/gear in Slot 3), 3D mesh + revolver animation + articulated limb pivots, 260m Open World (7 vehicles, 4 doors, 8 caches), dual currency strict balance check, 6/8/10-char room codes, WeatherWise isolation, dedicated `zescjawpvuxahinvwpcr` URL |
-| **Android Unit Tests & Lint** | `gradle testDebugUnitTest lintVitalRelease assembleRelease` | **PASS** | `BuildConfigVerificationTest` verified `com.sardarmobeen.mobeenstrikear`, `versionName=5.0.0`, `versionCode=7`; `lintVitalRelease` clean; `BUILD SUCCESSFUL` |
-| **Live Supabase Auth (`zescjawpvuxahinvwpcr`)** | Auth settings + Google OAuth Web & Android 302 + Wrong password | **PASS** | `external.google=true`, `external.email=true`; Web & Android OAuth both redirect `302 → https://accounts.google.com` with zero WeatherWise strings; invalid password rejected `400` |
-| **Live 8-Player Realtime & WebRTC Signaling** | 8 concurrent live clients on `zescjawpvuxahinvwpcr` | **PASS** | Room `V5LIVE7749`: 8/8 subscribed, combat fanout `7/7` (100%), WebRTC `voice_offer`/`voice_ice` signaling fanout `14/14` (100%), **`11 ms` average latency** |
-| **SQL Schema Migration Push (`zescjawpvuxahinvwpcr`)** | Applying `202612250001_v5_complete_schema.sql` via Management API | **BLOCKED** | Session Supabase Management API / MCP token returned `403` on new project `zescjawpvuxahinvwpcr` (scoped to prior org). Complete idempotent 15-table RLS SQL is committed at `supabase/migrations/202612250001_v5_complete_schema.sql` for 1-click run in Supabase Dashboard → SQL Editor; live Auth & Realtime rooms already work resiliently without waiting. |
-| **Physical Android Device / Infinix Smart 9 Hardware** | Live CameraX rear feed, ARCore 6DoF pose/planes, WebRTC real microphone audio, on-device GPS/rotation, WhatsApp tap & FPS | **NOT TESTED** | `adb devices` returned 0 connected physical devices in this remote build VM. Requires testing on a physical Android 12–16 phone. |
-| **Interactive Gmail Inbox Verification & OAuth Click** | Real human Gmail account selection & inbox email link tap | **NOT TESTED** | Requires an interactive human browser/Android sign-in session (OAuth redirect endpoints verified via HTTP `302`). |
+| Category / Test Case | Status | Verified Evidence |
+|---|---|---|
+| TypeScript Strict Typecheck (`tsc --noEmit`) | **PASS** | 0 errors across entire `game-web` codebase |
+| Automated Web Unit & Integration Suite (`npm test` / Vitest) | **PASS** | 8/8 suites passed: 31+ 3-slot weapons, 6-chapter 30-mission campaign with stages & artworks, 9 playable maps, 520m Open World with 10 cockpit vehicles & 3 hidden sites, 27 character outfits/gear items, 2/3/4-finger HUD presets, WeatherWise isolation, and 93/93 bundled asset files verified on disk |
+| Production Vite Bundle (`npm run build`) | **PASS** | Built cleanly into `android/app/src/main/assets/www/` in 5.06s with all 93 genuine assets |
+| Android Kotlin Unit Tests (`gradle testDebugUnitTest`) | **PASS** | `BuildConfigVerificationTest` verified `com.sardarmobeen.mobeenstrikear`, `versionName = "5.1.0"`, `versionCode = 8` |
+| Signed Android Release Build (`gradle assembleRelease`) | **PASS** | `apksigner verify` & `aapt2 dump badging` verified clean v5.1.0 signature & manifest |
+| Live Multi-Client Synchronized Multiplayer (`scripts/verify_live_multiplayer_v51.mjs`) | **PASS** | Live 4-client room on `https://zescjawpvuxahinvwpcr.supabase.co`: (1) 4-peer presence sync, (2) movement x/y/z/yaw sync, (3) AK-47 firing broadcast, (4) hit/damage HP `100 -> 58 -> 0`, (5) elimination & Alpha 15–11 Omega match end sync, (6) automatic host ownership transfer `p1 -> p2` on host disconnect, (7) clean disconnect & reconnect state restoration (~9 ms avg event latency) |
+| Supabase SQL Migration Push (`supabase/migrations/202612250001_v5_complete_schema.sql`) | **BLOCKED** | Both Supabase MCP (`MCP error -32600: You do not have permission`) and `$SUPABASE_ACCESS_TOKEN` (`Missing required permission(s): projects_read`) lack Management API write permissions on project `zescjawpvuxahinvwpcr`. Migration SQL is complete, verified, and ready for 1-click paste in Supabase Dashboard SQL Editor. |
+| Physical Android Device Verification (Infinix Smart 9 / Android 12–16): Live CameraX Rear Preview, ARCore 6DoF Plane Tracking, Mic/Location Runtime Dialogs, Landscape Auto-Rotation, Touch/4-Finger Claw Ergonomics & On-Device FPS | **NOT TESTED** | `adb devices` reported `0` physical Android devices or emulators attached to this remote Linux build VM. Hardware verification must be performed on an actual Android device after installing `release/mobeen-strike-ar-v5.1.0-signed.apk`. |
+
+---
+
+## 3. Exact Remaining Manual Setup (Supabase SQL Migration Only)
+
+To enable persistent cloud tables & RLS on `https://zescjawpvuxahinvwpcr.supabase.co` (currently blocked here solely by Management API token permissions):
+1. Open **Supabase Dashboard → Project `zescjawpvuxahinvwpcr` → SQL Editor**.
+2. Paste and execute [`supabase/migrations/202612250001_v5_complete_schema.sql`](../supabase/migrations/202612250001_v5_complete_schema.sql).
+3. Verify all 15 `msar_*` tables and RLS policies appear under **Table Editor** and **Authentication → Policies**.

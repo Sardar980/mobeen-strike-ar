@@ -31,6 +31,7 @@ import type {
   WeaponId,
 } from '../types/game';
 import { applyTacticalEnvironment } from './PbrMaterials';
+import { assetManager } from './AssetManager';
 import { buildOpenWorldFrontier, type BuiltOpenWorld, type DrivableVehicle } from './OpenWorldBuilder';
 import {
   buildTacticalArena,
@@ -282,7 +283,7 @@ export class ThreeAREngine {
   private decoyUntil = 0;
   private companionNextShot = 0;
 
-  // Match Progression
+  // Match Progression & v5.1 Cinematic / Animation Timers
   private kills = 0;
   private deaths = 0;
   private shotsFired = 0;
@@ -298,6 +299,12 @@ export class ThreeAREngine {
   private bossDefeated = false;
   private timeLimitSec = 180;
   private killFeed: string[] = [];
+  private introCinematicStartMs = 0;
+  private introCinematicUntil = 0;
+  private missionStageIndex = 0;
+  private difficultyMult = 1.0;
+  private switchAnimUntil = 0;
+  private throwAnimUntil = 0;
 
   private myTeam: TeamId = 'alpha';
   private playerScores = new Map<string, { id: string; username: string; kills: number; deaths: number; team: string }>();
@@ -322,6 +329,9 @@ export class ThreeAREngine {
     this.settings = backend.getSettings();
     this.onHudUpdate = onHudUpdate;
     this.onMatchComplete = onMatchComplete;
+    this.difficultyMult =
+      config.missionDifficulty === 'recruit' ? 0.8 : config.missionDifficulty === 'elite' ? 1.35 : 1.0;
+    assetManager.setTextureQuality(this.settings.textureQuality || 'medium');
 
     const enableShadows = this.settings.graphics !== 'low' && !this.settings.batterySaver;
     this.renderer = new THREE.WebGLRenderer({
@@ -510,6 +520,14 @@ export class ThreeAREngine {
       this.sunLight.intensity = 1.25;
       this.hemiLight.intensity = 0.6;
     }
+    soundEngine.setWeatherAmbience(this.weatherMode === 'rain' ? 'rain' : 'wind');
+  }
+
+  private getVehicleSoundKind(v: DrivableVehicle): 'jeep' | 'sports' | 'boat' | 'heli' {
+    if (v.isAircraft) return 'heli';
+    if (v.isWatercraft || v.isAmphibious) return 'boat';
+    if (v.type === 'sports_car' || v.type === 'combat_moto' || v.type === 'dune_buggy') return 'sports';
+    return 'jeep';
   }
 
   toggleVehicle(): boolean {
@@ -522,6 +540,7 @@ export class ThreeAREngine {
       this.activeVehicle.speed = 0;
       if (this.activeVehicle.isAircraft) this.activeVehicle.position.y = Math.max(0, this.activeVehicle.position.y);
       this.activeVehicle = null;
+      soundEngine.setVehicleEngine('none');
       this.weaponPivot.visible = this.cameraMode === 'fp';
       if (this.playerThirdPersonMesh) this.playerThirdPersonMesh.visible = this.cameraMode === 'tp';
       this.killFeed = ['Exited vehicle — on foot', ...this.killFeed].slice(0, 4);
@@ -543,7 +562,8 @@ export class ThreeAREngine {
     this.activeVehicle = nearest;
     this.weaponPivot.visible = false;
     if (this.playerThirdPersonMesh) this.playerThirdPersonMesh.visible = false;
-    this.killFeed = [`Driving ${nearest.name}`, ...this.killFeed].slice(0, 4);
+    soundEngine.setVehicleEngine(this.getVehicleSoundKind(nearest), 0.15);
+    this.killFeed = [`Driving ${nearest.name} (${this.cameraMode === 'fp' ? 'Cockpit' : 'Chase'} View)`, ...this.killFeed].slice(0, 4);
     this.pushHud(performance.now());
     return true;
   }
@@ -570,7 +590,7 @@ export class ThreeAREngine {
       this.shield = this.maxShield;
       const msg = this.npcTalkedOnce
         ? 'Commander Relay: Full ammo & armor resupplied! Clear Syndicate zones.'
-        : 'Commander Relay: Welcome to Open World Frontier! Drive vehicles, breach HQ & neutralize hostiles.';
+        : 'Commander Relay: Welcome to Open World Frontier (520m)! Drive 10 vehicles, discover 3 hidden sites & neutralize hostiles.';
       this.npcTalkedOnce = true;
       this.killFeed = [msg, ...this.killFeed].slice(0, 4);
       this.pushHud(performance.now());
@@ -670,6 +690,8 @@ export class ThreeAREngine {
     this.renderer.setClearColor(0x000000, 0);
     this.camera.position.set(0, 0, 0);
     soundEngine.setIndoorAcoustics(false);
+    soundEngine.setVehicleEngine('none');
+    soundEngine.setWeatherAmbience('none');
   }
 
   async retryCamera(): Promise<boolean> {
@@ -743,6 +765,11 @@ export class ThreeAREngine {
       : 'practice_fallback';
     if (!camStarted) {
       this.buildNonArFallbackRoom();
+      // Trigger smooth 2.2s cinematic camera fly-in on Story Missions & Open World Frontier
+      if (this.openWorld || this.config.mode === 'mission') {
+        this.introCinematicStartMs = nowPerf;
+        this.introCinematicUntil = nowPerf + 2200;
+      }
     } else {
       this.removeNonArFallbackRoom();
     }
@@ -769,7 +796,19 @@ export class ThreeAREngine {
     this.unsubNet = multiplayerSync.onCombatEvent((ev) => this.handleNetEvent(ev));
 
     this.initializeEntities();
-    soundEngine.startAmbientPulse();
+    soundEngine.preloadCoreSfx();
+    const isBossMode =
+      this.config.mode === 'boss_hunt' ||
+      this.config.mode === 'coop_boss_raid' ||
+      this.config.mode === 'mech_battles' ||
+      Boolean(this.config.mission?.bossId);
+    const isStealthMap = this.config.mapId === 'night_ops' || this.config.mapId === 'indoor_cqb';
+    soundEngine.playMusicTrack(
+      isBossMode ? 'music_boss_reckoning' : isStealthMap ? 'music_mission_stealth' : 'music_mission_combat'
+    );
+    if (!this.openWorld && (this.config.mapId === 'mountain_ridge' || this.config.mapId === 'waterfront_harbor')) {
+      soundEngine.setWeatherAmbience('wind');
+    }
     this.pushHud(performance.now());
     this.rafId = requestAnimationFrame(this.loop);
   }
@@ -801,6 +840,7 @@ export class ThreeAREngine {
     this.reloading = false;
     this.adsActive = false;
     this.activeSlot = slot;
+    this.switchAnimUntil = performance.now() + 340;
     this.rebuildFirstPersonWeapon();
     this.buildThirdPersonOperator();
     soundEngine.playWeaponSwitch();
@@ -823,6 +863,8 @@ export class ThreeAREngine {
     this.unsubArPose?.();
     this.unsubNet?.();
     soundEngine.stopAmbientPulse();
+    soundEngine.setVehicleEngine('none');
+    soundEngine.setWeatherAmbience('none');
     soundEngine.setIndoorAcoustics(false);
     nativeBridge.stopCamera();
     // Restore menu orientation preference cleanly when leaving combat
@@ -1006,6 +1048,7 @@ export class ThreeAREngine {
 
     this.abilityReadyAt[id] = now + def.cooldownSec * 1000;
     this.abilityCharges[id] -= 1;
+    this.throwAnimUntil = now + 420;
     soundEngine.playAbility();
     nativeBridge.triggerHaptic('hit', this.settings.hapticsEnabled);
 
@@ -1211,10 +1254,10 @@ export class ThreeAREngine {
       rotors: built.rotors,
       anchorPos: pos.clone(),
       velocity: new THREE.Vector3(bossKey === 'cyber_valkyrie' ? 2.4 : 1.3, 0.45, 0),
-      hp: def.maxHp,
-      maxHp: def.maxHp,
-      shield: def.maxShield,
-      maxShield: def.maxShield,
+      hp: Math.round(def.maxHp * this.difficultyMult),
+      maxHp: Math.round(def.maxHp * this.difficultyMult),
+      shield: Math.round(def.maxShield * this.difficultyMult),
+      maxShield: Math.round(def.maxShield * this.difficultyMult),
       hitRadius: 2.1,
       color: def.color,
       isBoss: true,
@@ -1293,10 +1336,10 @@ export class ThreeAREngine {
         type === 'virtual_opponent' && this.tacticalArena ? 0 : (Math.random() - 0.5) * 0.7,
         0
       ),
-      hp: s.hp,
-      maxHp: s.hp,
-      shield: s.shield,
-      maxShield: s.shield,
+      hp: Math.round(s.hp * this.difficultyMult),
+      maxHp: Math.round(s.hp * this.difficultyMult),
+      shield: Math.round(s.shield * this.difficultyMult),
+      maxShield: Math.round(s.shield * this.difficultyMult),
       hitRadius: s.radius,
       color: s.color,
       stunUntil: 0,
@@ -1565,10 +1608,28 @@ export class ThreeAREngine {
     }
     if (this.config.mode === 'mission' && this.config.mission) {
       const m = this.config.mission;
+      if (m.stages && m.stages.length > 0) {
+        const curStage = m.stages[this.missionStageIndex];
+        if (curStage && this.kills >= curStage.targetKills && this.missionStageIndex < m.stages.length - 1) {
+          this.missionStageIndex += 1;
+          const nextStage = m.stages[this.missionStageIndex];
+          if (curStage.checkpointReward) {
+            this.hp = Math.min(this.maxHp, this.hp + 35);
+            this.shield = this.maxShield;
+            const lo = backend.getActiveLoadout();
+            this.ammoMap.primary = backend.getWeaponStats(lo.primary).ammoCapacity;
+            soundEngine.playVictoryStinger();
+            this.dynamicEventBanner = `🚩 CHECKPOINT (${curStage.checkpointReward}) • STAGE ${this.missionStageIndex + 1}/${m.stages.length}: ${nextStage.label}`;
+            this.dynamicEventUntil = performance.now() + 5500;
+            this.killFeed = [this.dynamicEventBanner, ...this.killFeed].slice(0, 4);
+          }
+        }
+      }
       const acc = this.shotsFired > 0 ? (this.shotsHit / this.shotsFired) * 100 : 100;
       const killsOk = m.bossId ? this.bossDefeated : this.kills >= m.targetKills;
       const reloadOk = !m.requiredReloads || this.reloadsCompleted >= m.requiredReloads;
       if (killsOk && reloadOk) {
+        soundEngine.playVictoryStinger();
         setTimeout(() => this.finishMatch(!m.minAccuracy || acc >= m.minAccuracy ? 'win' : 'loss'), 700);
         return;
       }
@@ -1913,6 +1974,26 @@ export class ThreeAREngine {
         }
       }
 
+      // Discover Hidden Open World Locations (+Strike Coins & Elite Diamonds!)
+      for (const hl of ow.hiddenLocations) {
+        if (hl.discovered) continue;
+        const d = Math.hypot(hl.position.x - this.playerPos.x, hl.position.z - this.playerPos.z);
+        if (d < hl.radius) {
+          hl.discovered = true;
+          soundEngine.playVictoryStinger();
+          const curProf = backend.getProfile();
+          if (curProf) {
+            void backend.updateProfile({
+              coins: curProf.coins + hl.rewardCoins,
+              diamonds: (curProf.diamonds || 0) + hl.rewardDiamonds,
+            });
+          }
+          this.dynamicEventBanner = `🗺️ HIDDEN LOCATION DISCOVERED: ${hl.name.toUpperCase()} (+${hl.rewardCoins} SC, +${hl.rewardDiamonds} 💎)`;
+          this.dynamicEventUntil = now + 6000;
+          this.killFeed = [this.dynamicEventBanner, ...this.killFeed].slice(0, 4);
+        }
+      }
+
       // Animate rain drops around player when Rain weather is active
       if (ow.rainPoints.visible) {
         ow.rainPoints.position.set(this.playerPos.x, 0, this.playerPos.z);
@@ -1937,6 +2018,15 @@ export class ThreeAREngine {
           const dirSign = v.speed >= -0.1 ? 1 : -1;
           v.yaw -= moveX * v.turnRate * dt * dirSign;
         }
+        if (v.steeringWheel) {
+          v.steeringWheel.rotation.z += (-moveX * 0.9 - v.steeringWheel.rotation.z) * Math.min(1, dt * 10);
+        }
+        if (v.damageSmoke) {
+          v.damageSmoke.visible = v.hp < v.maxHp * 0.55;
+          if (v.damageSmoke.visible) v.damageSmoke.rotation.y += dt * 1.4;
+        }
+        soundEngine.setVehicleEngine(this.getVehicleSoundKind(v), Math.abs(v.speed) / Math.max(1, v.maxSpeed));
+
         const fwdX = -Math.sin(v.yaw);
         const fwdZ = -Math.cos(v.yaw);
         const nx = v.position.x + fwdX * v.speed * dt;
@@ -1945,17 +2035,24 @@ export class ThreeAREngine {
         if (v.isAircraft) {
           // Helicopter altitude control: Jump/Space climbs, Crouch descends
           const climb = !this.isGrounded || this.keysPressed.has('Space') ? 9 : this.crouching ? -8 : 0;
-          v.position.y = THREE.MathUtils.clamp(v.position.y + climb * dt, 0, 32);
+          v.position.y = THREE.MathUtils.clamp(v.position.y + climb * dt, 0, 38);
           v.position.x = THREE.MathUtils.clamp(nx, -ow.worldRadius, ow.worldRadius);
           v.position.z = THREE.MathUtils.clamp(nz, -ow.worldRadius, ow.worldRadius);
           v.rotors.forEach((r, idx) => {
             r.rotation.y += dt * (idx === 0 ? 28 : 40);
           });
-        } else if (v.isWatercraft) {
-          // Patrol Boat moves smoothly inside Azure Lake Basin
+        } else if (v.isWatercraft && !v.isAmphibious) {
+          // Patrol Boat moves smoothly inside Waterfront Harbor & Lake Basin
           v.position.x = THREE.MathUtils.clamp(nx, ow.waterBounds.minX + 2.5, ow.waterBounds.maxX - 2.5);
           v.position.z = THREE.MathUtils.clamp(nz, ow.waterBounds.minZ + 2.5, ow.waterBounds.maxZ - 2.5);
           v.position.y = ow.waterBounds.surfaceY + Math.sin(now * 0.004) * 0.08;
+        } else if (v.isAmphibious) {
+          // Amphibious Hovercraft glides seamlessly over both terrain & lake water!
+          const resolved = resolveArenaCollision(nx, nz, 1.4, ow.colliders, ow.worldRadius);
+          v.position.x = resolved.x;
+          v.position.z = resolved.z;
+          const onWater = ow.isInWater(v.position.x, v.position.z);
+          v.position.y = (onWater ? ow.waterBounds.surfaceY + 0.14 : 0.12) + Math.sin(now * 0.006) * 0.05;
         } else {
           const resolved = resolveArenaCollision(nx, nz, 1.35, ow.colliders, ow.worldRadius);
           v.position.x = resolved.x;
@@ -1969,17 +2066,29 @@ export class ThreeAREngine {
         this.playerPos.set(v.position.x, v.position.y + v.seatHeight, v.position.z);
         this.swimming = false;
 
-        // Smooth vehicle chase camera behind vehicle
-        const camBack = v.isAircraft ? 9.5 : 6.4;
-        const camUp = v.isAircraft ? 3.8 : 2.3;
-        this.camera.position.set(
-          v.position.x + Math.sin(v.yaw) * camBack,
-          v.position.y + camUp,
-          v.position.z + Math.cos(v.yaw) * camBack
-        );
-        this.camera.lookAt(v.position.x, v.position.y + 1.4, v.position.z);
+        if (this.cameraMode === 'fp') {
+          // Authentic First-Person Vehicle Cockpit Interior View over Steering Wheel & Dashboard
+          const cockpitX = v.position.x - Math.sin(v.yaw) * v.cockpitOffsetZ;
+          const cockpitZ = v.position.z - Math.cos(v.yaw) * v.cockpitOffsetZ;
+          this.camera.position.set(cockpitX, v.position.y + v.seatHeight, cockpitZ);
+          this.camera.lookAt(
+            cockpitX - Math.sin(v.yaw) * 18,
+            v.position.y + v.seatHeight - 0.15,
+            cockpitZ - Math.cos(v.yaw) * 18
+          );
+        } else {
+          // Smooth Third-Person Vehicle Chase Camera
+          const camBack = v.isAircraft ? 9.5 : 6.4;
+          const camUp = v.isAircraft ? 3.8 : 2.3;
+          this.camera.position.set(
+            v.position.x + Math.sin(v.yaw) * camBack,
+            v.position.y + camUp,
+            v.position.z + Math.cos(v.yaw) * camBack
+          );
+          this.camera.lookAt(v.position.x, v.position.y + 1.4, v.position.z);
+        }
       } else {
-        // On-foot / Swimming exploration across 260m Open World
+        // On-foot / Swimming exploration across 520m Open World
         const inWater = ow.isInWater(this.playerPos.x, this.playerPos.z);
         this.swimming = inWater;
         if (isMoving) {
@@ -2015,7 +2124,7 @@ export class ThreeAREngine {
         const targetEyeY = inWater ? 1.05 : this.crouching ? 1.08 : 1.68;
         this.playerPos.y += (targetEyeY - this.playerPos.y) * Math.min(1, dt * 10);
         const headBob = isMoving && this.isGrounded ? Math.sin(this.bobPhase) * (activeSprint ? 0.055 : 0.028) : 0;
-        this.applyFpOrTpCamera(headBob, isMoving, activeSprint, dt);
+        this.applyFpOrTpCamera(headBob, isMoving, activeSprint, dt, now);
       }
     } else if (this.tacticalArena) {
       if (isMoving) {
@@ -2062,13 +2171,28 @@ export class ThreeAREngine {
       const targetEyeY = this.crouching ? 1.08 : 1.68;
       this.playerPos.y += (targetEyeY - this.playerPos.y) * Math.min(1, dt * 10);
       const headBob = isMoving && this.isGrounded ? Math.sin(this.bobPhase) * (activeSprint ? 0.055 : 0.028) : 0;
-      this.applyFpOrTpCamera(headBob, isMoving, activeSprint, dt);
+      this.applyFpOrTpCamera(headBob, isMoving, activeSprint, dt, now);
 
       // Drift atmospheric dust/weather particles smoothly
       this.tacticalArena.weatherParticles.rotation.y += dt * 0.015;
     } else if (this.cameraActive) {
       // Live AR mode with real ARCore 6DoF room movement offset
       this.camera.position.lerp(this.arPoseOffset, Math.min(1, dt * 12));
+    }
+
+    // Cinematic 2.2s Tactical Intro Camera Fly-In for Missions & Open World
+    if (now < this.introCinematicUntil && !this.activeVehicle && (this.openWorld || this.tacticalArena)) {
+      const t = Math.min(1, (now - this.introCinematicStartMs) / 2200);
+      const ease = 1 - Math.pow(1 - t, 3);
+      const orbitR = (1 - ease) * 14;
+      const orbitAng = (1 - ease) * 1.15;
+      const liftY = (1 - ease) * 7.5;
+      this.camera.position.set(
+        this.playerPos.x + Math.sin(orbitAng) * orbitR,
+        this.playerPos.y + liftY,
+        this.playerPos.z + Math.cos(orbitAng) * orbitR
+      );
+      this.camera.lookAt(this.playerPos.x, this.playerPos.y - 0.1, this.playerPos.z - 8);
     }
 
     // Smooth ADS + Sprint FOV zoom
@@ -2131,7 +2255,7 @@ export class ThreeAREngine {
         this.weaponMagGroup.position.y = this.weaponMagRestY;
       }
 
-      // Smooth ADS weapon alignment vs hip-fire + tactical walk/sprint weapon sway
+      // Smooth ADS weapon alignment vs hip-fire + weapon-switch dip + grenade throw swing + walk/sprint sway
       const leftSign = this.settings.leftHanded ? -1 : 1;
       if (this.weaponModelGroup) {
         const adsX = 0;
@@ -2145,14 +2269,26 @@ export class ThreeAREngine {
         this.weaponModelGroup.rotation.y = THREE.MathUtils.lerp(leftSign * 0.06, 0, this.adsBlend);
       }
 
+      const switchDip = now < this.switchAnimUntil ? Math.sin(((this.switchAnimUntil - now) / 340) * Math.PI) : 0;
+      const throwSwing = now < this.throwAnimUntil ? Math.sin(((this.throwAnimUntil - now) / 420) * Math.PI) : 0;
+      const flinchKick = now < this.damageFlashUntil ? 0.07 : 0;
       const swayScale = (1 - this.adsBlend * 0.8) * (isMoving ? (activeSprint ? 1.8 : 1.0) : 0.25);
       const swayX = Math.cos(this.bobPhase * 0.5) * 0.016 * swayScale;
-      const swayY = Math.abs(Math.sin(this.bobPhase)) * -0.014 * swayScale;
-      this.weaponPivot.position.set(swayX, swayY, this.recoil * (this.adsActive ? 0.045 : 0.085));
+      const swayY = Math.abs(Math.sin(this.bobPhase)) * -0.014 * swayScale - switchDip * 0.18;
+      this.weaponPivot.position.set(
+        swayX + throwSwing * 0.08 * leftSign,
+        swayY + throwSwing * 0.05,
+        this.recoil * (this.adsActive ? 0.045 : 0.085) - throwSwing * 0.12
+      );
       this.weaponPivot.rotation.set(
-        this.recoil * (this.adsActive ? 0.055 : 0.11) + Math.sin(now * 0.0028) * 0.006 * (1 - this.adsBlend * 0.7) - (activeSprint ? 0.14 : 0),
+        this.recoil * (this.adsActive ? 0.055 : 0.11) +
+          Math.sin(now * 0.0028) * 0.006 * (1 - this.adsBlend * 0.7) -
+          (activeSprint ? 0.14 : 0) -
+          switchDip * 0.45 +
+          throwSwing * 0.35 +
+          flinchKick,
         activeSprint ? -leftSign * 0.22 : 0,
-        activeSprint ? leftSign * 0.18 : 0
+        (activeSprint ? leftSign * 0.18 : 0) + flinchKick * leftSign
       );
     }
 
@@ -2261,7 +2397,8 @@ export class ThreeAREngine {
           }
         } else {
           soundEngine.playDamage(this.computeSpatialPan(origin));
-          this.applyPlayerDamage(e.isBoss ? 18 : e.type === 'heavy_shield_drone' ? 14 : 9, e.name);
+          const rawDmg = e.isBoss ? 18 : e.type === 'heavy_shield_drone' ? 14 : 9;
+          this.applyPlayerDamage(Math.round(rawDmg * this.difficultyMult), e.name);
         }
       }
     }
@@ -2313,7 +2450,7 @@ export class ThreeAREngine {
     }
   }
 
-  private applyFpOrTpCamera(headBob: number, isMoving: boolean, activeSprint: boolean, dt: number): void {
+  private applyFpOrTpCamera(headBob: number, isMoving: boolean, activeSprint: boolean, dt: number, now = performance.now()): void {
     const yaw = this.camera.rotation.y;
     if (this.cameraMode === 'tp' && this.playerThirdPersonMesh && !this.activeVehicle) {
       this.playerThirdPersonMesh.visible = true;
@@ -2328,11 +2465,20 @@ export class ThreeAREngine {
         | { leftLeg: THREE.Group; rightLeg: THREE.Group; leftArm: THREE.Group; rightArm: THREE.Group; upperBody: THREE.Group }
         | undefined;
       if (limbs) {
-        const stride = isMoving && this.isGrounded ? Math.sin(this.bobPhase) * (activeSprint ? 0.65 : 0.42) : 0;
-        limbs.leftLeg.rotation.x = stride;
-        limbs.rightLeg.rotation.x = -stride;
-        limbs.upperBody.position.y = this.crouching ? -0.28 : 0;
-        limbs.leftArm.rotation.x = -stride * 0.25;
+        // Complete v5.1 3D Character Animation State Machine (Idle, Walk, Sprint, Jump, Crouch, ADS, Fire, Reload, Throw, Flinch)
+        const breathe = Math.sin(now * 0.0032) * 0.025;
+        const jumpTuck = !this.isGrounded ? 0.55 : 0;
+        const stride = isMoving && this.isGrounded ? Math.sin(this.bobPhase) * (activeSprint ? 0.72 : 0.44) : 0;
+        const throwArc = now < this.throwAnimUntil ? Math.sin(((this.throwAnimUntil - now) / 420) * Math.PI) * 1.15 : 0;
+        const reloadLift = this.reloading ? 0.42 : 0;
+        const flinch = now < this.damageFlashUntil ? -0.18 : 0;
+
+        limbs.leftLeg.rotation.x = !this.isGrounded ? -jumpTuck : stride;
+        limbs.rightLeg.rotation.x = !this.isGrounded ? jumpTuck * 0.7 : -stride;
+        limbs.upperBody.position.y = (this.crouching ? -0.28 : 0) + breathe;
+        limbs.upperBody.rotation.x = (activeSprint ? 0.16 : this.crouching ? 0.12 : 0) + flinch;
+        limbs.leftArm.rotation.x = -stride * 0.28 - (this.adsActive ? 0.35 : 0) - reloadLift - throwArc;
+        limbs.rightArm.rotation.x = -this.recoil * 0.24 - (this.adsActive ? 0.32 : 0) - reloadLift * 0.6;
       }
       // Over-the-right-shoulder Third-Person tactical chase camera
       const distBack = this.adsActive ? 1.85 : 3.15;
@@ -2401,9 +2547,12 @@ export class ThreeAREngine {
     let objectiveBanner = this.config.title;
     if (this.config.mission) {
       const m = this.config.mission;
-      objectiveBanner = m.bossId ? m.objectiveText : `${m.objectiveText} (${this.kills}/${m.targetKills})`;
+      const stage = m.stages?.[this.missionStageIndex];
+      const stagePrefix = stage ? `STAGE ${this.missionStageIndex + 1}/${m.stages!.length} • ${stage.label}` : m.objectiveText;
+      objectiveBanner = m.bossId ? stagePrefix : `${stagePrefix} (${this.kills}/${m.targetKills})`;
     } else if (this.openWorld) {
-      objectiveBanner = `OPEN WORLD • ${zoneName || 'FRONTIER'} • ELIMS ${this.kills}`;
+      const foundCount = this.openWorld.hiddenLocations.filter((h) => h.discovered).length;
+      objectiveBanner = `OPEN WORLD 520M • ${zoneName || 'FRONTIER'} • SITES ${foundCount}/${this.openWorld.hiddenLocations.length} • ELIMS ${this.kills}`;
     } else if (this.config.mode === 'extraction') {
       objectiveBanner = `EXTRACTION • DATA CORES ${this.extractionCores}/6`;
     } else if (this.config.mode === 'capture_core') {
@@ -2431,7 +2580,7 @@ export class ThreeAREngine {
         : this.arMode === 'estimated_vision'
         ? '3D CameraX AR'
         : this.openWorld
-        ? 'OPEN WORLD 3D (260M)'
+        ? 'OPEN WORLD 3D (520M)'
         : 'TACTICAL 3D (NON-AR)';
 
     const coverStatus =

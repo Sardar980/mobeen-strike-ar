@@ -1,9 +1,10 @@
-// Mobeen Strike AR — Large 260m × 260m Seamless 3D Open World Frontier + 7 Drivable Vehicles
+// Mobeen Strike AR v5.1 — Massive 520m × 520m Seamless 8-District 3D Open World + 10 Drivable Cockpit Vehicles
 // Designed & Developed by Sardar Mobeen — A Mobeen Digital Studios Production
+// Uses all 12 genuine PBR texture families (Albedo/Normal/Roughness/Metallic) & all 16 binary GLTF 2.0 (.glb) 3D models.
 
 import * as THREE from 'three';
 import type { VehicleType } from '../types/game';
-import { getAsphaltTexture, getConcreteTexture, getSteelPlateTexture } from './PbrMaterials';
+import { assetManager } from './AssetManager';
 
 export interface WorldBoxCollider {
   minX: number;
@@ -30,6 +31,8 @@ export interface DrivableVehicle {
   group: THREE.Group;
   wheels: THREE.Object3D[];
   rotors: THREE.Object3D[];
+  steeringWheel?: THREE.Object3D;
+  damageSmoke?: THREE.Points;
   position: THREE.Vector3;
   yaw: number;
   speed: number;
@@ -40,7 +43,9 @@ export interface DrivableVehicle {
   maxHp: number;
   isAircraft: boolean;
   isWatercraft: boolean;
+  isAmphibious?: boolean;
   seatHeight: number;
+  cockpitOffsetZ: number;
 }
 
 export interface WorldSupplyCache {
@@ -49,6 +54,16 @@ export interface WorldSupplyCache {
   position: THREE.Vector3;
   kind: 'ammo' | 'medkit' | 'coins';
   collected: boolean;
+}
+
+export interface HiddenLocation {
+  id: string;
+  name: string;
+  position: THREE.Vector3;
+  radius: number;
+  rewardCoins: number;
+  rewardDiamonds: number;
+  discovered: boolean;
 }
 
 export interface WorldZone {
@@ -65,6 +80,7 @@ export interface BuiltOpenWorld {
   doors: WorldDoor[];
   vehicles: DrivableVehicle[];
   caches: WorldSupplyCache[];
+  hiddenLocations: HiddenLocation[];
   zones: WorldZone[];
   missionNpcPos: THREE.Vector3;
   missionNpcMesh: THREE.Group;
@@ -76,32 +92,56 @@ export interface BuiltOpenWorld {
 }
 
 export const OPEN_WORLD_ZONES: WorldZone[] = [
-  { name: 'CENTRAL CITY PLAZA', centerX: 0, centerZ: 0, radius: 44, color: '#38bdf8' },
-  { name: 'MILITARY AIRBASE', centerX: 78, centerZ: -64, radius: 52, color: '#facc15' },
-  { name: 'INDUSTRIAL WAREHOUSES', centerX: -74, centerZ: -58, radius: 48, color: '#f97316' },
-  { name: 'DESERT OUTPOST FOB', centerX: 74, centerZ: 68, radius: 50, color: '#eab308' },
-  { name: 'PINE FOREST VILLAGE', centerX: -76, centerZ: 64, radius: 52, color: '#22c55e' },
-  { name: 'AZURE LAKE BASIN', centerX: 0, centerZ: 78, radius: 42, color: '#06b6d4' },
+  { name: 'MODERN CITY PLAZA', centerX: 0, centerZ: 0, radius: 68, color: '#38bdf8' },
+  { name: 'MILITARY AIRBASE', centerX: 148, centerZ: -128, radius: 84, color: '#facc15' },
+  { name: 'INDUSTRIAL STEEL COMPLEX', centerX: -146, centerZ: -124, radius: 78, color: '#f97316' },
+  { name: 'DESERT MILITARY FOB', centerX: 152, centerZ: 132, radius: 84, color: '#eab308' },
+  { name: 'PINE FOREST VILLAGE', centerX: -148, centerZ: 126, radius: 80, color: '#22c55e' },
+  { name: 'ALPINE MOUNTAIN RIDGE', centerX: 0, centerZ: -192, radius: 72, color: '#93c5fd' },
+  { name: 'WATERFRONT HARBOR & LAKE', centerX: 0, centerZ: 152, radius: 72, color: '#06b6d4' },
+  { name: 'HIDDEN CANYON BUNKER', centerX: 212, centerZ: 12, radius: 44, color: '#c084fc' },
 ];
 
 function buildVehicleMesh(type: VehicleType, primaryHex: string, accentHex: string): {
   group: THREE.Group;
   wheels: THREE.Object3D[];
   rotors: THREE.Object3D[];
+  steeringWheel: THREE.Object3D;
+  damageSmoke: THREE.Points;
 } {
   const g = new THREE.Group();
   const wheels: THREE.Object3D[] = [];
   const rotors: THREE.Object3D[] = [];
 
-  const bodyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(primaryHex), metalness: 0.55, roughness: 0.35 });
-  const accentMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(accentHex), metalness: 0.72, roughness: 0.3 });
-  const darkSteel = new THREE.MeshStandardMaterial({ color: 0x161a20, metalness: 0.8, roughness: 0.35 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x60a5fa, metalness: 0.9, roughness: 0.1, transparent: true, opacity: 0.58 });
-  const tireMat = new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.9, metalness: 0.08 });
+  const bodyMat = assetManager.getPbrMaterial('industrial_steel', { repeat: 2, tint: primaryHex, roughness: 0.42, metalness: 0.65 });
+  const accentMat = assetManager.getPbrMaterial('carbon_fiber', { repeat: 2, tint: accentHex, roughness: 0.32, metalness: 0.78 });
+  const darkSteel = assetManager.getPbrMaterial('gunmetal_weapon', { repeat: 2, tint: '#20262e', roughness: 0.35, metalness: 0.82 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x60a5fa, metalness: 0.9, roughness: 0.08, transparent: true, opacity: 0.48 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.92, metalness: 0.08 });
+  const dashGlowMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
   const headlightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
   const tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
 
-  const addWheel = (x: number, y: number, z: number, r = 0.42, w = 0.28) => {
+  // Realistic Cockpit Interior Group (dashboard, glowing HUD gauges, seats, steering wheel!)
+  const cockpit = new THREE.Group();
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.36, 0.42), darkSteel);
+  dash.position.set(0, 1.08, -0.78);
+  const gaugePanel = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.05), dashGlowMat);
+  gaugePanel.position.set(-0.34, 1.18, -0.56);
+  const seatL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 0.52), accentMat);
+  seatL.position.set(-0.38, 0.95, 0.25);
+  const seatR = seatL.clone();
+  seatR.position.x = 0.38;
+  const steeringWheel = new THREE.Group();
+  steeringWheel.position.set(-0.34, 1.15, -0.45);
+  const wheelRing = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.028, 8, 16), darkSteel);
+  const wheelSpoke = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.035, 0.03), accentMat);
+  steeringWheel.add(wheelRing, wheelSpoke);
+  steeringWheel.rotation.x = -0.35;
+  cockpit.add(dash, gaugePanel, seatL, seatR, steeringWheel);
+  g.add(cockpit);
+
+  const addWheel = (x: number, y: number, z: number, r = 0.44, w = 0.28) => {
     const wheel = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 14), tireMat);
     wheel.rotation.z = Math.PI / 2;
     wheel.position.set(x, y, z);
@@ -112,16 +152,16 @@ function buildVehicleMesh(type: VehicleType, primaryHex: string, accentHex: stri
   };
 
   if (type === 'recon_heli') {
-    const fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.35, 4.4), bodyMat);
-    fuselage.position.set(0, 1.45, 0);
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(1.72, 1.05, 1.5), glassMat);
-    nose.position.set(0, 1.42, -2.55);
-    const tailBoom = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 3.8), bodyMat);
+    const fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.95, 1.38, 4.5), bodyMat);
+    fuselage.position.set(0, 1.48, 0);
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.05, 1.5), glassMat);
+    nose.position.set(0, 1.44, -2.55);
+    const tailBoom = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 3.9), bodyMat);
     tailBoom.position.set(0, 1.65, 3.6);
-    const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.35, 0.7), accentMat);
+    const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.35, 0.72), accentMat);
     tailFin.position.set(0, 2.2, 5.25);
     for (const sx of [-1.05, 1.05]) {
-      const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.8, 8), darkSteel);
+      const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.9, 8), darkSteel);
       skid.rotation.x = Math.PI / 2;
       skid.position.set(sx, 0.15, -0.2);
       g.add(skid);
@@ -129,104 +169,132 @@ function buildVehicleMesh(type: VehicleType, primaryHex: string, accentHex: stri
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.6, 10), darkSteel);
     mast.position.set(0, 2.4, 0);
     const mainRotor = new THREE.Group();
-    mainRotor.position.set(0, 2.72, 0);
-    const blade1 = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.05, 0.24), darkSteel);
-    const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 7.2), darkSteel);
-    mainRotor.add(blade1, blade2);
+    mainRotor.position.set(0, 2.74, 0);
+    mainRotor.add(
+      new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.05, 0.24), darkSteel),
+      new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 7.2), darkSteel)
+    );
     const tailRotor = new THREE.Group();
-    tailRotor.position.set(0.28, 2.35, 5.25);
-    const tb = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.25, 0.12), darkSteel);
-    tailRotor.add(tb);
-    g.add(fuselage, nose, tailBoom, tailFin, mast, mainRotor, tailRotor);
+    tailRotor.position.set(0.24, 2.2, 5.25);
+    tailRotor.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.35, 0.14), darkSteel));
     rotors.push(mainRotor, tailRotor);
-  } else if (type === 'patrol_boat') {
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.85, 5.6), bodyMat);
-    hull.position.set(0, 0.48, 0);
-    const bow = new THREE.Mesh(new THREE.ConeGeometry(1.55, 2.1, 4), bodyMat);
+    g.add(fuselage, nose, tailBoom, tailFin, mast, mainRotor, tailRotor);
+    cockpit.position.set(0, 0.42, -0.95);
+  } else if (type === 'patrol_boat' || type === 'coastal_hovercraft') {
+    const isHover = type === 'coastal_hovercraft';
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(isHover ? 2.8 : 2.3, isHover ? 0.65 : 0.78, 5.4), bodyMat);
+    hull.position.set(0, 0.45, 0.2);
+    const skirt = isHover ? new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.42, 5.7), tireMat) : null;
+    if (skirt) { skirt.position.set(0, 0.18, 0.2); g.add(skirt); }
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(1.3, 1.8, 4), bodyMat);
     bow.rotation.x = -Math.PI / 2;
     bow.rotation.y = Math.PI / 4;
-    bow.position.set(0, 0.55, -3.75);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.95, 1.9), accentMat);
-    cabin.position.set(0, 1.28, 0.35);
-    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.52, 0.12), glassMat);
-    windshield.position.set(0, 1.4, -0.62);
-    const outboard = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.72, 0.5), darkSteel);
-    outboard.position.set(0, 0.62, 2.95);
-    g.add(hull, bow, cabin, windshield, outboard);
+    bow.position.set(0, 0.5, -3.25);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.85, 2.0), accentMat);
+    cabin.position.set(0, 1.2, 0.35);
+    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.56, 0.12), glassMat);
+    windshield.position.set(0, 1.34, -0.7);
+    if (isHover) {
+      const fan = new THREE.Group();
+      fan.position.set(0, 1.45, 2.55);
+      fan.add(new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.16, 0.08), darkSteel));
+      rotors.push(fan);
+      g.add(fan);
+    }
+    assetManager.mountGlbInto(g, 'patrol_boat_hull', [0, 0, 0], 0, isHover ? 1.08 : 0.96, false);
+    g.add(hull, bow, cabin, windshield);
+  } else if (type === 'armored_apc') {
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.75, 1.35, 6.2), bodyMat);
+    hull.position.set(0, 1.25, 0);
+    const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, 0.58, 12), accentMat);
+    turret.position.set(0, 2.25, -0.3);
+    const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.4, 8), darkSteel);
+    cannon.rotation.x = Math.PI / 2;
+    cannon.position.set(0, 2.3, -1.85);
+    for (const sx of [-1.42, 1.42]) {
+      for (const sz of [-2.1, -0.7, 0.7, 2.1]) addWheel(sx, 0.55, sz, 0.54, 0.34);
+    }
+    assetManager.mountGlbInto(g, 'armored_apc_hull', [0, 0, 0], 0, 1.0, false);
+    g.add(hull, turret, cannon);
+    cockpit.position.set(0, 0.4, -1.1);
   } else if (type === 'combat_moto') {
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.62, 1.95), bodyMat);
+    cockpit.scale.setScalar(0.55);
+    cockpit.position.set(0.18, 0.12, -0.25);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.54, 1.95), bodyMat);
     frame.position.set(0, 0.72, 0);
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.18, 0.85), darkSteel);
-    seat.position.set(0, 1.06, 0.25);
-    const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.86, 8), darkSteel);
-    handlebar.rotation.z = Math.PI / 2;
-    handlebar.position.set(0, 1.18, -0.72);
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.1), headlightMat);
-    hl.position.set(0, 0.98, -1.02);
-    g.add(frame, seat, handlebar, hl);
-    addWheel(0, 0.38, -0.82, 0.38, 0.18);
-    addWheel(0, 0.38, 0.82, 0.38, 0.2);
-  } else if (type === 'sports_car') {
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.62, 4.45), bodyMat);
-    chassis.position.set(0, 0.56, 0);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.55, 2.05), glassMat);
-    cabin.position.set(0, 1.06, 0.15);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.1, 1.55), bodyMat);
-    roof.position.set(0, 1.36, 0.2);
-    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.08, 0.35), accentMat);
-    spoiler.position.set(0, 1.08, 2.05);
-    const hlL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.1), headlightMat);
-    hlL.position.set(-0.68, 0.64, -2.23);
-    const hlR = hlL.clone();
-    hlR.position.x = 0.68;
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.12, 0.08), tailMat);
-    tl.position.set(0, 0.68, 2.23);
-    g.add(chassis, cabin, roof, spoiler, hlL, hlR, tl);
-    addWheel(-1.02, 0.36, -1.35, 0.36, 0.26);
-    addWheel(1.02, 0.36, -1.35, 0.36, 0.26);
-    addWheel(-1.02, 0.36, 1.35, 0.36, 0.28);
-    addWheel(1.02, 0.36, 1.35, 0.36, 0.28);
-  } else if (type === 'cargo_truck') {
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.9, 2.1), bodyMat);
-    cab.position.set(0, 1.55, -2.1);
-    const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.72, 0.12), glassMat);
-    windshield.position.set(0, 1.88, -3.16);
-    const cargoBed = new THREE.Mesh(new THREE.BoxGeometry(2.55, 2.15, 4.4), accentMat);
-    cargoBed.position.set(0, 1.78, 1.25);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 6.5), darkSteel);
-    frame.position.set(0, 0.62, 0.1);
-    g.add(cab, windshield, cargoBed, frame);
-    addWheel(-1.25, 0.52, -2.1, 0.52, 0.36);
-    addWheel(1.25, 0.52, -2.1, 0.52, 0.36);
-    addWheel(-1.25, 0.52, 0.9, 0.52, 0.36);
-    addWheel(1.25, 0.52, 0.9, 0.52, 0.36);
-    addWheel(-1.25, 0.52, 2.35, 0.52, 0.36);
-    addWheel(1.25, 0.52, 2.35, 0.52, 0.36);
+    const fairing = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.58, 0.75), accentMat);
+    fairing.position.set(0, 0.98, -0.68);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.06, 0.08), darkSteel);
+    bar.position.set(0, 1.18, -0.62);
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.08), headlightMat);
+    hl.position.set(0, 1.02, -1.06);
+    g.add(frame, fairing, bar, hl);
+    addWheel(0, 0.38, -0.88, 0.38, 0.16);
+    addWheel(0, 0.38, 0.88, 0.38, 0.18);
+  } else if (type === 'dune_buggy') {
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.48, 3.65), bodyMat);
+    chassis.position.set(0, 0.65, 0);
+    const cage = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.92, 1.85), darkSteel);
+    cage.position.set(0, 1.35, 0.1);
+    (cage.material as THREE.MeshStandardMaterial).wireframe = true;
+    for (const sx of [-1.02, 1.02]) {
+      addWheel(sx, 0.48, -1.3, 0.48, 0.34);
+      addWheel(sx, 0.52, 1.35, 0.52, 0.38);
+    }
+    g.add(chassis, cage);
   } else {
-    // Military Jeep or Armored SUV
+    const isTruck = type === 'cargo_truck';
+    const isSports = type === 'sports_car';
     const isSuv = type === 'armored_suv';
-    const body = new THREE.Mesh(new THREE.BoxGeometry(isSuv ? 2.25 : 2.05, isSuv ? 0.96 : 0.82, isSuv ? 4.8 : 4.25), bodyMat);
-    body.position.set(0, 0.86, 0);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(isSuv ? 2.05 : 1.82, 0.82, isSuv ? 2.75 : 2.05), isSuv ? accentMat : darkSteel);
-    cabin.position.set(0, 1.65, isSuv ? 0.25 : 0.35);
-    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.58, 0.1), glassMat);
-    windshield.position.set(0, 1.64, isSuv ? -1.14 : -0.68);
-    const bullbar = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.42, 0.2), darkSteel);
-    bullbar.position.set(0, 0.78, isSuv ? -2.48 : -2.22);
-    const hlL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.1), headlightMat);
-    hlL.position.set(-0.72, 0.94, isSuv ? -2.42 : -2.14);
-    const hlR = hlL.clone();
-    hlR.position.x = 0.72;
-    g.add(body, cabin, windshield, bullbar, hlL, hlR);
-    const wx = isSuv ? 1.12 : 1.04;
-    const wz = isSuv ? 1.52 : 1.38;
-    addWheel(-wx, 0.46, -wz, 0.46, 0.34);
-    addWheel(wx, 0.46, -wz, 0.46, 0.34);
-    addWheel(-wx, 0.46, wz, 0.46, 0.34);
-    addWheel(wx, 0.46, wz, 0.46, 0.34);
+    const len = isTruck ? 6.4 : isSports ? 4.35 : 4.6;
+    const wid = isTruck ? 2.35 : 2.02;
+    const chH = isSports ? 0.52 : 0.74;
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(wid, chH, len), bodyMat);
+    chassis.position.set(0, isSports ? 0.56 : 0.84, 0);
+    const cabLen = isTruck ? 1.85 : isSuv ? 2.55 : isSports ? 1.85 : 2.15;
+    const cabZ = isTruck ? -1.85 : 0.15;
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(wid * 0.88, isSports ? 0.55 : 0.82, cabLen), accentMat);
+    cab.position.set(0, (isSports ? 0.98 : 1.52), cabZ);
+    const wind = new THREE.Mesh(new THREE.BoxGeometry(wid * 0.82, isSports ? 0.44 : 0.64, 0.12), glassMat);
+    wind.position.set(0, isSports ? 1.0 : 1.54, cabZ - cabLen * 0.51);
+    for (const sx of [-wid * 0.34, wid * 0.34]) {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.08), headlightMat);
+      hl.position.set(sx, isSports ? 0.6 : 0.92, -len * 0.5 - 0.02);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.08), tailMat);
+      tl.position.set(sx, isSports ? 0.62 : 0.94, len * 0.5 + 0.02);
+      g.add(hl, tl);
+    }
+    if (isTruck) {
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(wid * 0.96, 1.45, 3.85), bodyMat);
+      bed.position.set(0, 1.88, 1.05);
+      g.add(bed);
+    }
+    const wRad = isSports ? 0.36 : isTruck ? 0.52 : 0.46;
+    for (const sx of [-wid * 0.52, wid * 0.52]) {
+      addWheel(sx, wRad, -len * 0.33, wRad, 0.3);
+      addWheel(sx, wRad, len * 0.32, wRad, 0.3);
+      if (isTruck) addWheel(sx, wRad, len * 0.12, wRad, 0.3);
+    }
+    g.add(chassis, cab, wind);
   }
 
-  return { group: g, wheels, rotors };
+  // Vehicle Damage Smoke Plume (becomes visible when vehicle HP < 55%)
+  const smokeGeo = new THREE.BufferGeometry();
+  const sPos = new Float32Array(24 * 3);
+  for (let i = 0; i < 24; i++) {
+    sPos[i * 3 + 0] = (Math.random() - 0.5) * 0.7;
+    sPos[i * 3 + 1] = 1.1 + Math.random() * 1.9;
+    sPos[i * 3 + 2] = -1.6 + (Math.random() - 0.5) * 0.6;
+  }
+  smokeGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+  const damageSmoke = new THREE.Points(
+    smokeGeo,
+    new THREE.PointsMaterial({ color: 0x334155, size: 0.55, transparent: true, opacity: 0.72 })
+  );
+  damageSmoke.visible = false;
+  g.add(damageSmoke);
+
+  return { group: g, wheels, rotors, steeringWheel, damageSmoke };
 }
 
 export function buildOpenWorldFrontier(
@@ -240,100 +308,62 @@ export function buildOpenWorldFrontier(
   const vehicles: DrivableVehicle[] = [];
   const caches: WorldSupplyCache[] = [];
 
-  const asphaltTex = getAsphaltTexture(18);
-  const concreteTex = getConcreteTexture('#586270', 4);
-  const desertTex = getConcreteTexture('#a99268', 5);
-  const steelTex = getSteelPlateTexture(6);
+  // Load genuine multi-channel PBR materials (all 12 families actively used!)
+  const matAsphalt = assetManager.getPbrMaterial('asphalt_road', { repeat: 28 });
+  const matConcrete = assetManager.getPbrMaterial('concrete_military', { repeat: 3 });
+  const matDesert = assetManager.getPbrMaterial('desert_sand', { repeat: 12 });
+  const matForest = assetManager.getPbrMaterial('forest_terrain', { repeat: 12 });
+  const matMountain = assetManager.getPbrMaterial('mountain_rock', { repeat: 10 });
+  const matSteel = assetManager.getPbrMaterial('industrial_steel', { repeat: 4 });
+  const matWood = assetManager.getPbrMaterial('wood_stock', { repeat: 3 });
+  const matInteriorFloor = assetManager.getPbrMaterial('interior_floor', { repeat: 4 });
+  const matWater = assetManager.getPbrMaterial('water_surface', { repeat: 8, transparent: true, opacity: 0.84, roughness: 0.14, metalness: 0.32 });
+  const matCamo = assetManager.getPbrMaterial('tactical_camo', { repeat: 3 });
+  const matGlass = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.88, roughness: 0.12, transparent: true, opacity: 0.55 });
+
+  // Pre-warm all 16 binary GLTF 2.0 (.glb) models
+  assetManager.preloadAllGlbs(shadows);
 
   const addCollider = (cx: number, cz: number, sx: number, sz: number, height: number) => {
-    colliders.push({
-      minX: cx - sx / 2,
-      maxX: cx + sx / 2,
-      minZ: cz - sz / 2,
-      maxZ: cz + sz / 2,
-      maxY: height,
-    });
+    colliders.push({ minX: cx - sx / 2, maxX: cx + sx / 2, minZ: cz - sz / 2, maxZ: cz + sz / 2, maxY: height });
   };
 
-  // 1. Massive 260m × 260m Multi-Biome Base Ground + Road Network
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(268, 268),
-    new THREE.MeshStandardMaterial({ map: asphaltTex, color: 0x3b453c, roughness: 0.92, metalness: 0.04 })
-  );
+  // 1. Massive 520m × 520m Multi-Biome Base Ground + Connected Highway Network
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(540, 540), matAsphalt);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = shadows;
   root.add(ground);
 
-  // Biome Surface Patches (Desert SE, Pine Forest SW, Military Airbase NE, Industrial NW)
-  const addBiomePatch = (x: number, z: number, w: number, d: number, color: number, tex: THREE.Texture) => {
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, d),
-      new THREE.MeshStandardMaterial({ map: tex, color, roughness: 0.9, metalness: 0.05 })
-    );
-    m.rotation.x = -Math.PI / 2;
-    m.position.set(x, 0.02, z);
-    m.receiveShadow = shadows;
-    root.add(m);
+  const addBiomePatch = (x: number, z: number, w: number, d: number, mat: THREE.Material) => {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+    p.rotation.x = -Math.PI / 2;
+    p.position.set(x, 0.03, z);
+    p.receiveShadow = shadows;
+    root.add(p);
   };
-  addBiomePatch(74, 68, 108, 108, 0xb89f72, desertTex);
-  addBiomePatch(-76, 64, 108, 108, 0x2d422c, desertTex);
-  addBiomePatch(78, -64, 112, 108, 0x363d46, asphaltTex);
-  addBiomePatch(-74, -58, 106, 106, 0x42474e, concreteTex);
+  addBiomePatch(148, -128, 180, 170, matConcrete);   // NE Military Airbase
+  addBiomePatch(-146, -124, 175, 165, matSteel);     // NW Industrial Steel Complex
+  addBiomePatch(152, 132, 185, 175, matDesert);      // SE Desert Military FOB
+  addBiomePatch(-148, 126, 180, 175, matForest);     // SW Pine Forest Village
+  addBiomePatch(0, -196, 170, 110, matMountain);     // North Alpine Mountain Region
 
-  // Paved Cross-Highway & Perimeter Ring Roads
-  const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, color: 0x2a2f36, roughness: 0.85 });
-  const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(14, 240), roadMat);
-  roadNS.rotation.x = -Math.PI / 2;
-  roadNS.position.set(0, 0.04, 0);
-  const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(240, 14), roadMat);
-  roadEW.rotation.x = -Math.PI / 2;
-  roadEW.position.set(0, 0.045, 0);
-  root.add(roadNS, roadEW);
+  // Connected Cross-Frontier Highways + Ring Road
+  const roadMat = assetManager.getPbrMaterial('asphalt_road', { repeat: 18, tint: '#8d96a4' });
+  const nsRoad = new THREE.Mesh(new THREE.PlaneGeometry(14, 490), roadMat);
+  nsRoad.rotation.x = -Math.PI / 2; nsRoad.position.set(0, 0.05, 0);
+  const ewRoad = new THREE.Mesh(new THREE.PlaneGeometry(490, 14), roadMat);
+  ewRoad.rotation.x = -Math.PI / 2; ewRoad.position.set(0, 0.05, 0);
+  root.add(nsRoad, ewRoad);
 
-  // Runway at Military Airbase (NE)
-  const runway = new THREE.Mesh(new THREE.PlaneGeometry(16, 86), new THREE.MeshStandardMaterial({ color: 0x1e2329, roughness: 0.88 }));
-  runway.rotation.x = -Math.PI / 2;
-  runway.position.set(92, 0.06, -64);
-  root.add(runway);
-  for (let rz = -100; rz <= -28; rz += 12) {
-    const stripe = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 5.5), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
-    stripe.rotation.x = -Math.PI / 2;
-    stripe.position.set(92, 0.075, rz);
-    root.add(stripe);
+  // Street lamps along Central Boulevard (binary GLB)
+  for (let d = -120; d <= 120; d += 40) {
+    if (d === 0) continue;
+    assetManager.mountGlbInto(root, 'street_lamp', [9, 0, d], Math.PI, 1.0, shadows);
+    assetManager.mountGlbInto(root, 'street_lamp', [-9, 0, d], 0, 1.0, shadows);
   }
 
-  // 2. Azure Lake & River Basin (Swimmable Water Zone!)
-  const waterBounds = { minX: -34, maxX: 34, minZ: 46, maxZ: 108, surfaceY: 0.25 };
-  const lakeMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(waterBounds.maxX - waterBounds.minX, waterBounds.maxZ - waterBounds.minZ),
-    new THREE.MeshStandardMaterial({
-      color: 0x0e7490,
-      emissive: 0x083344,
-      emissiveIntensity: 0.35,
-      metalness: 0.82,
-      roughness: 0.14,
-      transparent: true,
-      opacity: 0.84,
-    })
-  );
-  lakeMesh.rotation.x = -Math.PI / 2;
-  lakeMesh.position.set(0, waterBounds.surfaceY, 77);
-  root.add(lakeMesh);
-
-  // Wooden Pier Extending into Lake
-  const pier = new THREE.Mesh(
-    new THREE.BoxGeometry(5.5, 0.35, 14),
-    new THREE.MeshStandardMaterial({ color: 0x6b4f34, roughness: 0.88 })
-  );
-  pier.position.set(0, 0.42, 49);
-  root.add(pier);
-
-  // 3. Enterable Buildings with Interactive Swinging Doors
-  const wallMat = new THREE.MeshStandardMaterial({ map: concreteTex, color: 0x64707d, roughness: 0.82 });
-  const roofMat = new THREE.MeshStandardMaterial({ map: steelTex, color: 0x262e38, roughness: 0.55, metalness: 0.45 });
-  const doorMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.32 });
-
-  const buildEnterableBuilding = (
+  // 2. Enterable Furnished Buildings with Interactive Swinging Doors + GLB Interiors!
+  const addEnterableBuilding = (
     id: string,
     label: string,
     cx: number,
@@ -341,247 +371,237 @@ export function buildOpenWorldFrontier(
     w: number,
     d: number,
     h: number,
-    accentHex: number
+    wallMat: THREE.Material
   ) => {
     const t = 0.55;
     const doorW = 2.6;
-    const halfFront = (w - doorW) / 2;
+    const segW = Math.max(1.2, (w - doorW) / 2);
 
-    // Back wall
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(w - 0.3, 0.14, d - 0.3), matInteriorFloor);
+    floor.position.set(cx, 0.08, cz);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.45, d + 0.3), matConcrete);
+    roof.position.set(cx, h, cz);
     const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), wallMat);
     back.position.set(cx, h / 2, cz - d / 2);
-    back.castShadow = shadows;
-    addCollider(cx, cz - d / 2, w, t, h);
-
-    // Side walls
     const left = new THREE.Mesh(new THREE.BoxGeometry(t, h, d), wallMat);
     left.position.set(cx - w / 2, h / 2, cz);
-    left.castShadow = shadows;
-    addCollider(cx - w / 2, cz, t, d, h);
-
     const right = new THREE.Mesh(new THREE.BoxGeometry(t, h, d), wallMat);
     right.position.set(cx + w / 2, h / 2, cz);
-    right.castShadow = shadows;
-    addCollider(cx + w / 2, cz, t, d, h);
+    const frontL = new THREE.Mesh(new THREE.BoxGeometry(segW, h, t), wallMat);
+    frontL.position.set(cx - w / 2 + segW / 2, h / 2, cz + d / 2);
+    const frontR = new THREE.Mesh(new THREE.BoxGeometry(segW, h, t), wallMat);
+    frontR.position.set(cx + w / 2 - segW / 2, h / 2, cz + d / 2);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(doorW, 1.2, t), wallMat);
+    lintel.position.set(cx, h - 0.6, cz + d / 2);
 
-    // Split front wall around doorway
-    const frontL = new THREE.Mesh(new THREE.BoxGeometry(halfFront, h, t), wallMat);
-    frontL.position.set(cx - (doorW / 2 + halfFront / 2), h / 2, cz + d / 2);
-    addCollider(cx - (doorW / 2 + halfFront / 2), cz + d / 2, halfFront, t, h);
+    // Interior warm ceiling lamp + real GLB command desk, server rack & supply crates!
+    const ceilingLamp = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 0.6), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
+    ceilingLamp.position.set(cx, h - 0.3, cz);
+    assetManager.mountGlbInto(root, 'command_desk', [cx, 0.14, cz - d * 0.24], 0, 1.0, shadows);
+    assetManager.mountGlbInto(root, 'server_rack', [cx - w * 0.32, 0.14, cz - d * 0.26], 0, 0.95, shadows);
+    assetManager.mountGlbInto(root, 'supply_crate', [cx + w * 0.3, 0.14, cz - d * 0.18], 0.4, 1.0, shadows);
 
-    const frontR = new THREE.Mesh(new THREE.BoxGeometry(halfFront, h, t), wallMat);
-    frontR.position.set(cx + (doorW / 2 + halfFront / 2), h / 2, cz + d / 2);
-    addCollider(cx + (doorW / 2 + halfFront / 2), cz + d / 2, halfFront, t, h);
-
-    // Roof + accent sign bar
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.5, d + 0.6), roofMat);
-    roof.position.set(cx, h + 0.25, cz);
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(w * 0.65, 0.32, 0.2), new THREE.MeshBasicMaterial({ color: accentHex }));
-    sign.position.set(cx, h - 0.5, cz + d / 2 + 0.38);
-
-    // Interactive hinged door panel
+    // Interactive swinging door
     const doorPivot = new THREE.Group();
     doorPivot.position.set(cx - doorW / 2, 0, cz + d / 2);
-    const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.1, 3.1, 0.16), doorMat);
-    doorPanel.position.set(doorW / 2, 1.55, 0);
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.28), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-    handle.position.set(doorW - 0.35, 1.35, 0);
-    doorPivot.add(doorPanel, handle);
+    const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.1, h - 1.25, 0.16), matSteel);
+    doorLeaf.position.set((doorW - 0.1) / 2, (h - 1.25) / 2, 0);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.36, 0.24), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    handle.position.set(doorW - 0.38, 1.25, 0.08);
+    doorPivot.add(doorLeaf, handle);
 
-    root.add(back, left, right, frontL, frontR, roof, sign, doorPivot);
-    doors.push({
-      id,
-      label,
-      pivot: doorPivot,
-      position: new THREE.Vector3(cx, 1.4, cz + d / 2),
-      isOpen: false,
-      openAngle: -Math.PI * 0.58,
-      currentAngle: 0,
-    });
+    root.add(floor, roof, back, left, right, frontL, frontR, lintel, ceilingLamp, doorPivot);
+    addCollider(cx, cz - d / 2, w, t, h);
+    addCollider(cx - w / 2, cz, t, d, h);
+    addCollider(cx + w / 2, cz, t, d, h);
+    addCollider(cx - w / 2 + segW / 2, cz + d / 2, segW, t, h);
+    addCollider(cx + w / 2 - segW / 2, cz + d / 2, segW, t, h);
+
+    doors.push({ id, label, pivot: doorPivot, position: new THREE.Vector3(cx, 1.2, cz + d / 2), isOpen: false, openAngle: Math.PI * 0.48, currentAngle: 0 });
   };
 
-  // City Tactical HQ, Industrial Armory Warehouse & Desert Command Safehouse
-  buildEnterableBuilding('door_city_hq', 'City Tactical HQ Door', -22, -18, 14, 12, 5.4, 0x38bdf8);
-  buildEnterableBuilding('door_airbase_hangar', 'Airbase Control Hangar', 62, -52, 18, 14, 6.2, 0xfacc15);
-  buildEnterableBuilding('door_industrial_bay', 'Industrial Supply Warehouse', -66, -48, 16, 13, 5.8, 0xf97316);
-  buildEnterableBuilding('door_desert_fob', 'Desert Outpost Command', 66, 56, 14, 12, 4.8, 0xeab308);
+  // 6 Furnished Enterable Buildings across the 8 Districts
+  addEnterableBuilding('door_city_hq', 'City Command HQ', -26, -24, 14, 12, 4.6, matConcrete);
+  addEnterableBuilding('door_airbase_ops', 'Airbase Flight Ops', 128, -104, 16, 13, 4.8, matSteel);
+  addEnterableBuilding('door_ind_warehouse', 'Industrial Foundry Bay', -138, -110, 16, 14, 5.2, matSteel);
+  addEnterableBuilding('door_desert_fob', 'Desert FOB Operations', 136, 114, 14, 12, 4.4, matDesert);
+  addEnterableBuilding('door_forest_cabin', 'Pine Village Command Cabin', -132, 110, 12, 10, 4.0, matWood);
+  addEnterableBuilding('door_alpine_citadel', 'Alpine Radar Bunker', 0, -182, 14, 12, 4.6, matConcrete);
 
-  // City Skyscrapers & Towers (outer blocks around Central Plaza)
-  const towerSpecs: Array<[number, number, number, number, number, number]> = [
-    [24, -22, 11, 11, 18, 0x334155],
-    [26, 16, 12, 10, 14, 0x3b4756],
-    [-26, 20, 11, 11, 16, 0x2b3644],
-    [52, -88, 7, 7, 22, 0x475569], // Airbase Control Tower
+  // 3. Modern City Plaza Skyscrapers + Glass Towers
+  const towers: Array<[number, number, number, number, number]> = [
+    [32, -30, 14, 14, 28], [56, -26, 12, 12, 22], [-48, -28, 14, 14, 26],
+    [36, 26, 14, 14, 24], [-36, 28, 14, 14, 20], [58, 30, 12, 12, 18],
   ];
-  for (const [tx, tz, tw, td, th, col] of towerSpecs) {
-    const b = new THREE.Mesh(
-      new THREE.BoxGeometry(tw, th, td),
-      new THREE.MeshStandardMaterial({ map: concreteTex, color: col, roughness: 0.78 })
-    );
-    b.position.set(tx, th / 2, tz);
-    b.castShadow = shadows;
-    b.receiveShadow = shadows;
-    root.add(b);
+  for (const [tx, tz, tw, td, th] of towers) {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(tw, th, td), matConcrete);
+    body.position.set(tx, th / 2, tz);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(tw + 0.16, th * 0.65, td + 0.16), matGlass);
+    band.position.set(tx, th * 0.54, tz);
+    root.add(body, band);
     addCollider(tx, tz, tw, td, th);
   }
 
-  // Pine Forest Trees & Mountain Village Cabins (SW Biome)
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3423, roughness: 0.9 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x1e4620, roughness: 0.85 });
-  for (let i = 0; i < 28; i++) {
-    const px = -42 - ((i * 23) % 72);
-    const pz = 24 + ((i * 19) % 80);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 3.2, 7), trunkMat);
-    trunk.position.set(px, 1.6, pz);
-    const foliage = new THREE.Mesh(new THREE.ConeGeometry(2.3, 6.2, 7), leafMat);
-    foliage.position.set(px, 5.2, pz);
-    root.add(trunk, foliage);
-    addCollider(px, pz, 1.1, 1.1, 4);
-  }
+  // 4. Military Airbase (Runway + GLB Hangar Arches + GLB Watchtowers + GLB Helipad Beacon + Radar Dome)
+  const runway = new THREE.Mesh(new THREE.PlaneGeometry(18, 128), matAsphalt);
+  runway.rotation.x = -Math.PI / 2; runway.position.set(164, 0.08, -132);
+  root.add(runway);
+  assetManager.mountGlbInto(root, 'hangar_arch', [132, 0, -142], 0, 1.0, shadows);
+  assetManager.mountGlbInto(root, 'helipad_beacon', [156, 0.05, -88], 0, 1.1, shadows);
+  assetManager.mountGlbInto(root, 'watchtower', [112, 0, -162], 0, 1.0, shadows);
+  assetManager.mountGlbInto(root, 'watchtower', [188, 0, -96], Math.PI / 2, 1.0, shadows);
+  assetManager.mountGlbInto(root, 'radar_dome', [124, 0, -168], 0, 1.0, shadows);
+  assetManager.mountGlbInto(root, 'recon_drone_chassis', [144, 1.4, -104], 0.5, 1.5, shadows);
 
-  // 4. Spawn All 7 Drivable 3D Vehicles Across the Open World
-  const vehicleSpawns: Array<{
-    id: string;
-    type: VehicleType;
-    name: string;
-    x: number;
-    y: number;
-    z: number;
-    yaw: number;
-    maxSpeed: number;
-    accel: number;
-    turnRate: number;
-    maxHp: number;
-    isAircraft: boolean;
-    isWatercraft: boolean;
-    seatHeight: number;
-    color?: string;
+  // 5. Industrial Steel Complex (GLB Shipping Containers + Smokestacks + Barricades)
+  for (const [cx, cz, ry] of [[-122, -132, 0], [-116, -132, 0], [-164, -128, Math.PI / 2], [-154, -92, 0.3], [-126, -88, 1.1]]) {
+    assetManager.mountGlbInto(root, 'shipping_container', [cx, 0, cz], ry, 1.05, shadows);
+    addCollider(cx, cz, 3.2, 6.2, 2.9);
+  }
+  assetManager.mountGlbInto(root, 'tactical_bunker', [-172, 0, -146], 0, 1.1, shadows);
+
+  // 6. Desert Military Zone + Hidden Canyon Bunker (GLB Bunkers + Watchtowers + Barricades)
+  assetManager.mountGlbInto(root, 'tactical_bunker', [168, 0, 148], Math.PI, 1.15, shadows);
+  assetManager.mountGlbInto(root, 'watchtower', [122, 0, 154], 0, 1.0, shadows);
+  assetManager.mountGlbInto(root, 'military_barricade', [124, 0, 118], 0.3, 1.1, shadows);
+  assetManager.mountGlbInto(root, 'military_barricade', [148, 0, 100], -0.2, 1.1, shadows);
+  // Hidden Canyon Bunker (East Edge)
+  assetManager.mountGlbInto(root, 'tactical_bunker', [212, 0, 12], -Math.PI / 2, 1.2, shadows);
+  assetManager.mountGlbInto(root, 'alpine_boulder', [202, 0, 2], 0.6, 2.2, shadows);
+  assetManager.mountGlbInto(root, 'alpine_boulder', [204, 0, 22], 1.4, 2.0, shadows);
+
+  // 7. Alpine Mountain Ridge (North Peaks + Summit Radome + Snowy Rocks)
+  const mountainPeaks: Array<[number, number, number, number]> = [
+    [-44, -214, 34, 28], [0, -228, 42, 36], [46, -210, 32, 26], [-82, -198, 26, 22], [80, -196, 26, 20],
+  ];
+  for (const [mx, mz, mr, mh] of mountainPeaks) {
+    const peak = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 7), matMountain);
+    peak.position.set(mx, mh / 2 - 1, mz);
+    root.add(peak);
+    addCollider(mx, mz, mr * 0.9, mr * 0.9, mh);
+  }
+  assetManager.mountGlbInto(root, 'radar_dome', [0, 0, -202], 0, 1.3, shadows);
+  assetManager.mountGlbInto(root, 'alpine_boulder', [-26, -172, 0], 0.3, 1.8, shadows);
+  assetManager.mountGlbInto(root, 'alpine_boulder', [28, -176, 0], 1.9, 1.9, shadows);
+
+  // 8. Pine Forest Village (GLB Pine Trees + Boulders + Timber Outpost)
+  for (let i = 0; i < 26; i++) {
+    const px = -196 + ((i * 37) % 108);
+    const pz = 76 + ((i * 53) % 124);
+    if (Math.hypot(px + 132, pz - 110) < 16) continue;
+    assetManager.mountGlbInto(root, 'pine_tree', [px, 0, pz], i * 0.7, 0.95 + (i % 3) * 0.2, shadows);
+    addCollider(px, pz, 1.2, 1.2, 6);
+  }
+  assetManager.mountGlbInto(root, 'alpine_boulder', [-164, 0, 146], 0.4, 1.6, shadows);
+
+  // 9. Waterfront Harbor & Swimmable Azure Lake + Wooden Pier
+  const waterBounds = { minX: -54, maxX: 54, minZ: 108, maxZ: 204, surfaceY: -0.14 };
+  const lake = new THREE.Mesh(new THREE.PlaneGeometry(108, 96), matWater);
+  lake.rotation.x = -Math.PI / 2; lake.position.set(0, waterBounds.surfaceY, 156);
+  const pier = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.35, 22), matWood);
+  pier.position.set(0, 0.25, 118);
+  root.add(lake, pier);
+  assetManager.mountGlbInto(root, 'watchtower', [-48, 0, 114], Math.PI / 4, 0.95, shadows);
+  assetManager.mountGlbInto(root, 'shipping_container', [44, 0, 112], 0, 1.0, shadows);
+
+  // 10. All 10 Drivable Vehicles with Realistic Cockpits!
+  const vehicleSpecs: Array<{
+    id: string; type: VehicleType; name: string; pos: [number, number, number]; yaw: number;
+    maxSpeed: number; accel: number; turnRate: number; hp: number; isAir?: boolean; isWater?: boolean; isAmphib?: boolean; seatH: number;
   }> = [
-    { id: 'veh_jeep', type: 'military_jeep', name: 'Military Recon Jeep', x: 9, y: 0, z: -8, yaw: 0, maxSpeed: 22, accel: 16, turnRate: 2.1, maxHp: 320, isAircraft: false, isWatercraft: false, seatHeight: 1.6 },
-    { id: 'veh_suv', type: 'armored_suv', name: 'Armored Tactical SUV', x: -11, y: 0, z: 11, yaw: Math.PI * 0.5, maxSpeed: 20, accel: 14, turnRate: 1.85, maxHp: 460, isAircraft: false, isWatercraft: false, seatHeight: 1.75 },
-    { id: 'veh_sports', type: 'sports_car', name: 'Interceptor Sports Car', x: 14, y: 0, z: 12, yaw: -Math.PI * 0.25, maxSpeed: 34, accel: 24, turnRate: 2.4, maxHp: 240, isAircraft: false, isWatercraft: false, seatHeight: 1.35, color: '#991b1b' },
-    { id: 'veh_moto', type: 'combat_moto', name: 'Combat Dirt Motorcycle', x: -8, y: 0, z: -12, yaw: 0.4, maxSpeed: 29, accel: 25, turnRate: 2.8, maxHp: 170, isAircraft: false, isWatercraft: false, seatHeight: 1.4 },
-    { id: 'veh_truck', type: 'cargo_truck', name: 'Heavy Supply Cargo Truck', x: -56, y: 0, z: -34, yaw: 0.2, maxSpeed: 15, accel: 9, turnRate: 1.35, maxHp: 620, isAircraft: false, isWatercraft: false, seatHeight: 2.15 },
-    { id: 'veh_boat', type: 'patrol_boat', name: 'Tactical Patrol Speedboat', x: 4, y: 0.15, z: 59, yaw: Math.PI, maxSpeed: 24, accel: 16, turnRate: 2.2, maxHp: 300, isAircraft: false, isWatercraft: true, seatHeight: 1.55, color: '#1e3a5f' },
-    { id: 'veh_heli', type: 'recon_heli', name: 'Recon Assault Helicopter', x: 76, y: 0, z: -48, yaw: -Math.PI * 0.5, maxSpeed: 32, accel: 18, turnRate: 1.9, maxHp: 500, isAircraft: true, isWatercraft: false, seatHeight: 1.9 },
+    { id: 'veh_jeep', type: 'military_jeep', name: 'Military Tactical Jeep', pos: [14, 0, -10], yaw: 0, maxSpeed: 24, accel: 16, turnRate: 2.3, hp: 320, seatH: 1.55 },
+    { id: 'veh_suv', type: 'armored_suv', name: 'Armored Combat SUV', pos: [-16, 0, 18], yaw: Math.PI / 2, maxSpeed: 23, accel: 15, turnRate: 2.1, hp: 460, seatH: 1.68 },
+    { id: 'veh_sports', type: 'sports_car', name: 'Street Interceptor GT', pos: [10, 0, 42], yaw: Math.PI, maxSpeed: 34, accel: 24, turnRate: 2.6, hp: 230, seatH: 1.18 },
+    { id: 'veh_moto', type: 'combat_moto', name: 'Recon Combat Motorcycle', pos: [-84, 0, 88], yaw: 0.6, maxSpeed: 30, accel: 25, turnRate: 3.1, hp: 170, seatH: 1.25 },
+    { id: 'veh_truck', type: 'cargo_truck', name: 'Heavy Logistics Truck', pos: [-112, 0, -96], yaw: -0.4, maxSpeed: 18, accel: 11, turnRate: 1.5, hp: 620, seatH: 2.15 },
+    { id: 'veh_boat', type: 'patrol_boat', name: 'Naval Patrol Speedboat', pos: [0, 0, 134], yaw: Math.PI, maxSpeed: 24, accel: 16, turnRate: 2.2, hp: 360, isWater: true, seatH: 1.48 },
+    { id: 'veh_heli', type: 'recon_heli', name: 'Recon Tactical Helicopter', pos: [156, 0, -88], yaw: -Math.PI / 4, maxSpeed: 32, accel: 20, turnRate: 2.2, hp: 480, isAir: true, seatH: 1.95 },
+    { id: 'veh_apc', type: 'armored_apc', name: '8×8 Armored Infantry APC', pos: [118, 0, -82], yaw: 0.3, maxSpeed: 21, accel: 13, turnRate: 1.7, hp: 780, seatH: 2.1 },
+    { id: 'veh_buggy', type: 'dune_buggy', name: 'Desert Recon Dune Buggy', pos: [128, 0, 96], yaw: -0.5, maxSpeed: 31, accel: 23, turnRate: 2.8, hp: 250, seatH: 1.38 },
+    { id: 'veh_hover', type: 'coastal_hovercraft', name: 'Amphibious Hovercraft', pos: [26, 0, 126], yaw: 2.6, maxSpeed: 26, accel: 18, turnRate: 2.4, hp: 390, isWater: true, isAmphib: true, seatH: 1.52 },
   ];
 
-  for (const sp of vehicleSpawns) {
-    const built = buildVehicleMesh(sp.type, sp.color || vehicleSkinHex, vehicleAccentHex);
-    built.group.position.set(sp.x, sp.y, sp.z);
+  for (const sp of vehicleSpecs) {
+    const built = buildVehicleMesh(sp.type, vehicleSkinHex, vehicleAccentHex);
+    built.group.position.set(sp.pos[0], sp.pos[1], sp.pos[2]);
     built.group.rotation.y = sp.yaw;
     root.add(built.group);
     vehicles.push({
-      id: sp.id,
-      type: sp.type,
-      name: sp.name,
-      group: built.group,
-      wheels: built.wheels,
-      rotors: built.rotors,
-      position: new THREE.Vector3(sp.x, sp.y, sp.z),
-      yaw: sp.yaw,
-      speed: 0,
-      maxSpeed: sp.maxSpeed,
-      accel: sp.accel,
-      turnRate: sp.turnRate,
-      hp: sp.maxHp,
-      maxHp: sp.maxHp,
-      isAircraft: sp.isAircraft,
-      isWatercraft: sp.isWatercraft,
-      seatHeight: sp.seatHeight,
+      id: sp.id, type: sp.type, name: sp.name, group: built.group, wheels: built.wheels, rotors: built.rotors,
+      steeringWheel: built.steeringWheel, damageSmoke: built.damageSmoke,
+      position: new THREE.Vector3(sp.pos[0], sp.pos[1], sp.pos[2]),
+      yaw: sp.yaw, speed: 0, maxSpeed: sp.maxSpeed, accel: sp.accel, turnRate: sp.turnRate,
+      hp: sp.hp, maxHp: sp.hp, isAircraft: Boolean(sp.isAir), isWatercraft: Boolean(sp.isWater),
+      isAmphibious: Boolean(sp.isAmphib), seatHeight: sp.seatH, cockpitOffsetZ: -0.35,
     });
   }
 
-  // 5. Collectible Tactical Supply Caches (Auto-Pickup Ready!)
-  const cacheSpecs: Array<[number, number, 'ammo' | 'medkit' | 'coins']> = [
-    [-22, -18, 'ammo'],
-    [16, -4, 'coins'],
-    [-16, 16, 'medkit'],
-    [62, -52, 'coins'],
-    [-66, -48, 'ammo'],
-    [66, 56, 'medkit'],
-    [-58, 52, 'coins'],
-    [0, 52, 'ammo'],
+  // 11. 12 Collectible Supply Caches + 3 Hidden Discoverable Locations
+  const cachePoints: Array<[number, number, WorldSupplyCache['kind']]> = [
+    [-26, -24, 'ammo'], [24, 10, 'coins'], [128, -104, 'medkit'], [162, -138, 'coins'],
+    [-138, -110, 'ammo'], [-156, -136, 'coins'], [136, 114, 'medkit'], [166, 146, 'coins'],
+    [-132, 110, 'ammo'], [0, -182, 'coins'], [0, 116, 'medkit'], [212, 12, 'coins'],
   ];
-  cacheSpecs.forEach(([cx, cz, kind], idx) => {
-    const cg = new THREE.Group();
-    const col = kind === 'coins' ? 0xfacc15 : kind === 'medkit' ? 0x10b981 : 0x38bdf8;
-    const crate = new THREE.Mesh(
-      new THREE.BoxGeometry(0.9, 0.65, 0.9),
-      new THREE.MeshStandardMaterial({ color: 0x1e2631, metalness: 0.5, roughness: 0.4 })
-    );
-    crate.position.y = 0.38;
-    const beacon = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.24),
-      new THREE.MeshBasicMaterial({ color: col })
-    );
-    beacon.position.y = 1.15;
-    cg.add(crate, beacon);
-    cg.position.set(cx, 0, cz);
-    root.add(cg);
-    caches.push({ id: `cache_${idx}`, mesh: cg, position: new THREE.Vector3(cx, 0.5, cz), kind, collected: false });
+  cachePoints.forEach(([cx, cz, kind], i) => {
+    const g = new THREE.Group();
+    const col = kind === 'medkit' ? 0x10b981 : kind === 'coins' ? 0xfacc15 : 0x38bdf8;
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.55, 0.85), matCamo);
+    crate.position.y = 0.32;
+    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.28), new THREE.MeshBasicMaterial({ color: col }));
+    beacon.position.y = 1.05;
+    g.add(crate, beacon);
+    g.position.set(cx, 0, cz);
+    root.add(g);
+    caches.push({ id: `cache_${i}`, mesh: g, position: new THREE.Vector3(cx, 0.5, cz), kind, collected: false });
   });
 
-  // 6. Mission Command NPC at Central Plaza
-  const missionNpcPos = new THREE.Vector3(-4, 0, -14);
+  const hiddenLocations: HiddenLocation[] = [
+    { id: 'hidden_canyon_bunker', name: 'Hidden Canyon Syndicate Vault', position: new THREE.Vector3(212, 0, 12), radius: 18, rewardCoins: 150, rewardDiamonds: 5, discovered: false },
+    { id: 'hidden_alpine_radome', name: 'Secret Alpine Summit Radome', position: new THREE.Vector3(0, 0, -202), radius: 22, rewardCoins: 180, rewardDiamonds: 8, discovered: false },
+    { id: 'hidden_harbor_island', name: 'Sunken Waterfront Supply Point', position: new THREE.Vector3(-42, 0, 186), radius: 20, rewardCoins: 160, rewardDiamonds: 6, discovered: false },
+  ];
+
+  // 12. Mission Command NPC in Central Plaza
+  const missionNpcPos = new THREE.Vector3(-8, 0, -12);
   const missionNpcMesh = new THREE.Group();
-  const npcBody = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 1.35, 10), new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.7 }));
-  npcBody.position.y = 0.9;
-  const npcHead = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), new THREE.MeshStandardMaterial({ color: 0xc58f68, roughness: 0.65 }));
-  npcHead.position.y = 1.78;
-  const npcHalo = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.04, 8, 24), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-  npcHalo.rotation.x = Math.PI / 2;
-  npcHalo.position.y = 2.28;
-  missionNpcMesh.add(npcBody, npcHead, npcHalo);
+  const npcBody = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 1.55, 10), matCamo);
+  npcBody.position.y = 0.8;
+  const npcHead = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), new THREE.MeshStandardMaterial({ color: 0xc58f68 }));
+  npcHead.position.y = 1.72;
+  const npcBeacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+  npcBeacon.position.y = 2.35;
+  missionNpcMesh.add(npcBody, npcHead, npcBeacon);
   missionNpcMesh.position.copy(missionNpcPos);
   root.add(missionNpcMesh);
 
-  // 7. Weather Rain Particle System (toggled cleanly in HUD)
-  const rainCount = 650;
-  const rainPos = new Float32Array(rainCount * 3);
-  for (let i = 0; i < rainCount; i++) {
-    rainPos[i * 3] = (Math.random() - 0.5) * 90;
-    rainPos[i * 3 + 1] = Math.random() * 28;
-    rainPos[i * 3 + 2] = (Math.random() - 0.5) * 90;
-  }
+  // 13. Weather Rain / Snow Particle System
+  const rainCount = 900;
   const rainGeo = new THREE.BufferGeometry();
-  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
-  const rainPoints = new THREE.Points(
-    rainGeo,
-    new THREE.PointsMaterial({ color: 0x93c5fd, size: 0.16, transparent: true, opacity: 0.55 })
-  );
+  const rPos = new Float32Array(rainCount * 3);
+  for (let i = 0; i < rainCount; i++) {
+    rPos[i * 3 + 0] = (Math.random() - 0.5) * 90;
+    rPos[i * 3 + 1] = Math.random() * 26;
+    rPos[i * 3 + 2] = (Math.random() - 0.5) * 90;
+  }
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rPos, 3));
+  const rainPoints = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.14, transparent: true, opacity: 0.62 }));
   rainPoints.visible = false;
   root.add(rainPoints);
 
   const getZoneAt = (x: number, z: number): string => {
-    let best = OPEN_WORLD_ZONES[0];
-    let bestDist = Infinity;
     for (const zn of OPEN_WORLD_ZONES) {
-      const dist = Math.hypot(x - zn.centerX, z - zn.centerZ);
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = zn;
-      }
+      if (Math.hypot(x - zn.centerX, z - zn.centerZ) <= zn.radius) return zn.name;
     }
-    return best.name;
+    return 'FRONTIER HIGHWAYS';
   };
 
   const isInWater = (x: number, z: number): boolean =>
     x >= waterBounds.minX && x <= waterBounds.maxX && z >= waterBounds.minZ && z <= waterBounds.maxZ;
 
   return {
-    root,
-    colliders,
-    doors,
-    vehicles,
-    caches,
-    zones: OPEN_WORLD_ZONES,
-    missionNpcPos,
-    missionNpcMesh,
-    waterBounds,
-    rainPoints,
-    worldRadius: 126,
-    getZoneAt,
-    isInWater,
+    root, colliders, doors, vehicles, caches, hiddenLocations, zones: OPEN_WORLD_ZONES,
+    missionNpcPos, missionNpcMesh, waterBounds, rainPoints,
+    worldRadius: 260, // Full 520m × 520m explorable world!
+    getZoneAt, isInWater,
   };
 }

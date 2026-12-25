@@ -1,20 +1,87 @@
-// Mobeen Strike AR — Realistic Tactical Spatial WebAudio Engine (v4.0)
-// Created & Designed by Sardar Mobeen — A Mobeen Digital Studios Production
-// Zero repetitive "ding ding" beeps. Distinct ballistic weapon profiles, mechanical reload & switch sounds,
-// indoor/outdoor acoustic filtering, directional stereo panning, footsteps, jump/landing, and rotor buzz.
+// Mobeen Strike AR v5.1 — Studio Spatial Audio Engine (Original WAV Library + Spatial Panner + Synth Fallback)
+// Designed & Developed by Sardar Mobeen — A Mobeen Digital Studios Production
+// Loads & plays all 24 original studio WAV files (soundtracks, 8 weapon classes, reload Foley,
+// footsteps, 4 vehicle engines, drone rotors, rain/wind ambience, victory stinger) with distance attenuation.
 
 import type { WeaponDefinition } from '../types/game';
+
+export type StudioAudioId =
+  | 'music_menu_theme'
+  | 'music_mission_stealth'
+  | 'music_mission_combat'
+  | 'music_boss_reckoning'
+  | 'sfx_weapon_pistol'
+  | 'sfx_weapon_deagle'
+  | 'sfx_weapon_rifle'
+  | 'sfx_weapon_ak47'
+  | 'sfx_weapon_smg'
+  | 'sfx_weapon_shotgun'
+  | 'sfx_weapon_sniper'
+  | 'sfx_weapon_lmg'
+  | 'sfx_reload_mag'
+  | 'sfx_reload_bolt'
+  | 'sfx_explosion_heavy'
+  | 'sfx_footstep_tactical'
+  | 'sfx_vehicle_jeep'
+  | 'sfx_vehicle_sports'
+  | 'sfx_vehicle_boat'
+  | 'sfx_vehicle_heli'
+  | 'sfx_drone_rotor'
+  | 'sfx_ambience_rain'
+  | 'sfx_ambience_wind'
+  | 'sfx_stinger_victory';
+
+export const ALL_STUDIO_AUDIO: StudioAudioId[] = [
+  'music_menu_theme',
+  'music_mission_stealth',
+  'music_mission_combat',
+  'music_boss_reckoning',
+  'sfx_weapon_pistol',
+  'sfx_weapon_deagle',
+  'sfx_weapon_rifle',
+  'sfx_weapon_ak47',
+  'sfx_weapon_smg',
+  'sfx_weapon_shotgun',
+  'sfx_weapon_sniper',
+  'sfx_weapon_lmg',
+  'sfx_reload_mag',
+  'sfx_reload_bolt',
+  'sfx_explosion_heavy',
+  'sfx_footstep_tactical',
+  'sfx_vehicle_jeep',
+  'sfx_vehicle_sports',
+  'sfx_vehicle_boat',
+  'sfx_vehicle_heli',
+  'sfx_drone_rotor',
+  'sfx_ambience_rain',
+  'sfx_ambience_wind',
+  'sfx_stinger_victory',
+];
 
 export class SoundEngine {
   private ctx: AudioContext | null = null;
   private masterVolume = 0.85;
   private sfxVolume = 0.9;
-  private musicVolume = 0.25;
-  private voiceVolume = 0.8;
+  private musicVolume = 0.28;
+  private voiceVolume = 0.85;
   private muted = false;
   private indoorMode = false;
-  private ambientNode: AudioBufferSourceNode | null = null;
-  private ambientGain: GainNode | null = null;
+
+  private bufferCache = new Map<StudioAudioId, AudioBuffer>();
+  private loadingBuffers = new Map<StudioAudioId, Promise<AudioBuffer | null>>();
+
+  private musicSource: AudioBufferSourceNode | null = null;
+  private musicGain: GainNode | null = null;
+  private currentMusicId: StudioAudioId | null = null;
+
+  private weatherSource: AudioBufferSourceNode | null = null;
+  private weatherGain: GainNode | null = null;
+  private currentWeatherId: StudioAudioId | null = null;
+
+  private vehicleSource: AudioBufferSourceNode | null = null;
+  private vehicleGain: GainNode | null = null;
+  private currentVehicleId: StudioAudioId | null = null;
+
   private lastDroneBuzzMs = 0;
 
   configure(master: number, sfx: number, music: number, voice = this.voiceVolume): void {
@@ -22,18 +89,23 @@ export class SoundEngine {
     this.sfxVolume = Math.max(0, Math.min(1, sfx));
     this.musicVolume = Math.max(0, Math.min(1, music));
     this.voiceVolume = Math.max(0, Math.min(1, voice));
-    if (this.ambientGain && this.ctx) {
-      const target = this.muted ? 0 : this.masterVolume * this.musicVolume * 0.045;
-      this.ambientGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.12);
+    if (this.musicGain && this.ctx) {
+      const target = this.muted ? 0 : this.masterVolume * this.musicVolume * 0.42;
+      this.musicGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.12);
+    }
+    if (this.weatherGain && this.ctx) {
+      const target = this.muted ? 0 : this.masterVolume * this.sfxVolume * 0.22;
+      this.weatherGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.12);
+    }
+    if (this.vehicleGain && this.ctx) {
+      const target = this.muted ? 0 : this.masterVolume * this.sfxVolume * 0.28;
+      this.vehicleGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.12);
     }
   }
 
   setMuted(muted: boolean): void {
     this.muted = muted;
-    if (this.ambientGain && this.ctx) {
-      const target = muted ? 0 : this.masterVolume * this.musicVolume * 0.045;
-      this.ambientGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
-    }
+    this.configure(this.masterVolume, this.sfxVolume, this.musicVolume, this.voiceVolume);
   }
 
   setIndoorAcoustics(indoor: boolean): void {
@@ -58,14 +130,183 @@ export class SoundEngine {
     return this.masterVolume * this.sfxVolume;
   }
 
-  private connectOutput(ctx: AudioContext, node: AudioNode, pan = 0): void {
+  private async loadBuffer(id: StudioAudioId): Promise<AudioBuffer | null> {
+    const cached = this.bufferCache.get(id);
+    if (cached) return cached;
+    const ctx = this.ensureContext();
+    if (!ctx || typeof fetch === 'undefined') return null;
+
+    let pending = this.loadingBuffers.get(id);
+    if (!pending) {
+      pending = fetch(`audio/${id}.wav`)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((ab) => (ab ? ctx.decodeAudioData(ab) : null))
+        .then((decoded) => {
+          if (decoded) this.bufferCache.set(id, decoded);
+          return decoded;
+        })
+        .catch(() => null);
+      this.loadingBuffers.set(id, pending);
+    }
+    return pending;
+  }
+
+  /** Pre-loads essential weapon & reload samples on user gesture */
+  preloadCoreSfx(): void {
+    const core: StudioAudioId[] = [
+      'sfx_weapon_pistol',
+      'sfx_weapon_rifle',
+      'sfx_weapon_ak47',
+      'sfx_weapon_smg',
+      'sfx_weapon_shotgun',
+      'sfx_weapon_sniper',
+      'sfx_weapon_lmg',
+      'sfx_reload_mag',
+      'sfx_reload_bolt',
+      'sfx_explosion_heavy',
+      'sfx_footstep_tactical',
+      'sfx_drone_rotor',
+    ];
+    for (const id of core) void this.loadBuffer(id);
+  }
+
+  private connectSpatialOutput(ctx: AudioContext, node: AudioNode, pan = 0, distanceMeters = 0): void {
+    let last: AudioNode = node;
+    if (distanceMeters > 4) {
+      const atten = ctx.createGain();
+      const factor = Math.max(0.12, 1 / (1 + (distanceMeters - 4) * 0.045));
+      atten.gain.setValueAtTime(factor, ctx.currentTime);
+      last.connect(atten);
+      last = atten;
+    }
+    if (this.indoorMode) {
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.setValueAtTime(2800, ctx.currentTime);
+      last.connect(lowpass);
+      last = lowpass;
+    }
     if (typeof ctx.createStereoPanner === 'function' && Math.abs(pan) > 0.02) {
       const panner = ctx.createStereoPanner();
       panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), ctx.currentTime);
-      node.connect(panner);
+      last.connect(panner);
       panner.connect(ctx.destination);
     } else {
-      node.connect(ctx.destination);
+      last.connect(ctx.destination);
+    }
+  }
+
+  private playBufferOneShot(id: StudioAudioId, volume: number, pan = 0, distanceMeters = 0, rate = 1): boolean {
+    const ctx = this.ensureContext();
+    const vol = this.gain() * volume;
+    if (!ctx || vol <= 0.004) return false;
+    const buf = this.bufferCache.get(id);
+    if (!buf) {
+      void this.loadBuffer(id);
+      return false;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, ctx.currentTime);
+    src.connect(g);
+    this.connectSpatialOutput(ctx, g, pan, distanceMeters);
+    src.start(ctx.currentTime);
+    return true;
+  }
+
+  /** Play looping original studio soundtrack (Menu, Stealth, Combat, or Boss Reckoning) */
+  playMusicTrack(id: 'music_menu_theme' | 'music_mission_stealth' | 'music_mission_combat' | 'music_boss_reckoning'): void {
+    if (this.currentMusicId === id && this.musicSource) return;
+    this.stopMusic();
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.currentMusicId = id;
+    void this.loadBuffer(id).then((buf) => {
+      if (!buf || this.currentMusicId !== id || !this.ctx) return;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(this.muted ? 0 : this.masterVolume * this.musicVolume * 0.42, this.ctx.currentTime);
+      src.connect(g);
+      g.connect(this.ctx.destination);
+      src.start(this.ctx.currentTime);
+      this.musicSource = src;
+      this.musicGain = g;
+    });
+  }
+
+  stopMusic(): void {
+    this.currentMusicId = null;
+    try { this.musicSource?.stop(); } catch { /* ignore */ }
+    this.musicSource = null;
+    this.musicGain = null;
+  }
+
+  /** Play looping rainstorm or alpine wind environmental ambience */
+  setWeatherAmbience(mode: 'none' | 'rain' | 'wind'): void {
+    const id: StudioAudioId | null = mode === 'rain' ? 'sfx_ambience_rain' : mode === 'wind' ? 'sfx_ambience_wind' : null;
+    if (this.currentWeatherId === id) return;
+    try { this.weatherSource?.stop(); } catch { /* ignore */ }
+    this.weatherSource = null;
+    this.weatherGain = null;
+    this.currentWeatherId = id;
+    if (!id) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    void this.loadBuffer(id).then((buf) => {
+      if (!buf || this.currentWeatherId !== id || !this.ctx) return;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(this.muted ? 0 : this.masterVolume * this.sfxVolume * 0.22, this.ctx.currentTime);
+      src.connect(g);
+      g.connect(this.ctx.destination);
+      src.start(this.ctx.currentTime);
+      this.weatherSource = src;
+      this.weatherGain = g;
+    });
+  }
+
+  /** Play & pitch-modulate realistic vehicle engine / helicopter rotor loop */
+  setVehicleEngine(kind: 'none' | 'jeep' | 'sports' | 'boat' | 'heli', speedRatio = 0): void {
+    const id: StudioAudioId | null =
+      kind === 'none' ? null
+      : kind === 'sports' ? 'sfx_vehicle_sports'
+      : kind === 'boat' ? 'sfx_vehicle_boat'
+      : kind === 'heli' ? 'sfx_vehicle_heli'
+      : 'sfx_vehicle_jeep';
+
+    if (id && this.currentVehicleId === id && this.vehicleSource && this.ctx) {
+      const pitch = 0.85 + Math.min(1.2, Math.abs(speedRatio)) * 0.72;
+      this.vehicleSource.playbackRate.setTargetAtTime(pitch, this.ctx.currentTime, 0.08);
+      return;
+    }
+
+    if (this.currentVehicleId !== id) {
+      try { this.vehicleSource?.stop(); } catch { /* ignore */ }
+      this.vehicleSource = null;
+      this.vehicleGain = null;
+      this.currentVehicleId = id;
+      if (!id) return;
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      void this.loadBuffer(id).then((buf) => {
+        if (!buf || this.currentVehicleId !== id || !this.ctx) return;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(this.muted ? 0 : this.masterVolume * this.sfxVolume * 0.28, this.ctx.currentTime);
+        src.connect(g);
+        g.connect(this.ctx.destination);
+        src.start(this.ctx.currentTime);
+        this.vehicleSource = src;
+        this.vehicleGain = g;
+      });
     }
   }
 
@@ -93,7 +334,6 @@ export class SoundEngine {
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    // Subtle indoor acoustics: tighter low-mid resonance inside buildings
     filter.frequency.setValueAtTime(this.indoorMode ? filterHz * 0.86 : filterHz, now);
     filter.Q.setValueAtTime(this.indoorMode ? q * 1.35 : q, now);
 
@@ -103,14 +343,9 @@ export class SoundEngine {
 
     src.connect(filter);
     filter.connect(g);
-    this.connectOutput(ctx, g, pan);
+    this.connectSpatialOutput(ctx, g, pan, 0);
     src.start(now);
     src.stop(now + durationSec + 0.015);
-
-    // Subtle short early reflection tail when indoors
-    if (this.indoorMode && volume >= 0.25 && delay === 0) {
-      this.playFilteredBurst(durationSec * 0.9, filterHz * 0.68, volume * 0.24, pan * 0.5, 0.048, 0.45, 0.9);
-    }
   }
 
   private playLowPunch(startHz: number, endHz: number, durationSec: number, volume: number, pan = 0): void {
@@ -126,23 +361,35 @@ export class SoundEngine {
     g.gain.setValueAtTime(vol, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
     osc.connect(g);
-    this.connectOutput(ctx, g, pan);
+    this.connectSpatialOutput(ctx, g, pan, 0);
     osc.start(now);
     osc.stop(now + durationSec + 0.01);
   }
 
-  /** Distinct realistic firing audio per weapon class (fires ONLY when triggered, never loops) */
-  playWeaponFire(type: WeaponDefinition['soundType'], pan = 0): void {
+  /** Distinct realistic firing audio per weapon class using loaded studio WAV samples + synth fallback */
+  playWeaponFire(type: WeaponDefinition['soundType'], pan = 0, distanceMeters = 0): void {
+    const wavMap: Record<WeaponDefinition['soundType'], StudioAudioId> = {
+      pistol: 'sfx_weapon_pistol',
+      rifle: 'sfx_weapon_rifle',
+      smg: 'sfx_weapon_smg',
+      shotgun: 'sfx_weapon_shotgun',
+      sniper: 'sfx_weapon_sniper',
+      cannon: 'sfx_weapon_lmg',
+      dual: 'sfx_weapon_deagle',
+    };
+    const rate = 0.96 + Math.random() * 0.08;
+    if (this.playBufferOneShot(wavMap[type] || 'sfx_weapon_rifle', 0.68, pan, distanceMeters, rate)) {
+      return;
+    }
+    // Immediate zero-latency procedural fallback while WAV buffer finishes decoding
     switch (type) {
       case 'pistol':
         this.playLowPunch(220, 62, 0.075, 0.34, pan);
         this.playFilteredBurst(0.095, 1950, 0.38, pan, 0, 0.26);
-        this.playFilteredBurst(0.045, 3600, 0.16, pan, 0.025, 0.3); // slide snap
         break;
       case 'rifle':
         this.playLowPunch(195, 48, 0.105, 0.42, pan);
         this.playFilteredBurst(0.13, 1380, 0.46, pan, 0, 0.28);
-        this.playFilteredBurst(0.055, 3100, 0.18, pan, 0.02, 0.25); // bolt cycling clack
         break;
       case 'smg':
         this.playLowPunch(250, 75, 0.058, 0.28, pan);
@@ -151,12 +398,10 @@ export class SoundEngine {
       case 'shotgun':
         this.playLowPunch(155, 34, 0.22, 0.56, pan);
         this.playFilteredBurst(0.25, 760, 0.62, pan, 0, 0.35, 0.75);
-        this.playFilteredBurst(0.11, 2100, 0.26, pan, 0.015, 0.3);
         break;
       case 'sniper':
         this.playLowPunch(180, 36, 0.26, 0.54, pan);
         this.playFilteredBurst(0.28, 1650, 0.56, pan, 0, 0.32, 0.85);
-        this.playFilteredBurst(0.12, 3400, 0.22, pan, 0.03, 0.28);
         break;
       case 'cannon':
         this.playLowPunch(130, 30, 0.32, 0.58, pan);
@@ -169,7 +414,10 @@ export class SoundEngine {
     }
   }
 
-  playFootstep(sprinting: boolean, pan = 0): void {
+  playFootstep(sprinting: boolean, pan = 0, distanceMeters = 0): void {
+    if (this.playBufferOneShot('sfx_footstep_tactical', sprinting ? 0.32 : 0.2, pan, distanceMeters, sprinting ? 1.15 : 0.92)) {
+      return;
+    }
     const hz = this.indoorMode ? (sprinting ? 410 : 300) : sprinting ? 520 : 360;
     this.playFilteredBurst(sprinting ? 0.07 : 0.055, hz, sprinting ? 0.16 : 0.095, pan, 0, 0.35);
   }
@@ -184,46 +432,46 @@ export class SoundEngine {
   }
 
   playWeaponSwitch(): void {
+    if (this.playBufferOneShot('sfx_reload_mag', 0.34, 0, 0, 1.25)) return;
     this.playFilteredBurst(0.05, 2400, 0.16, 0, 0, 0.3);
-    this.playFilteredBurst(0.045, 1650, 0.18, 0, 0.07, 0.32);
   }
 
   playMagOut(): void {
+    if (this.playBufferOneShot('sfx_reload_mag', 0.45, 0, 0, 0.92)) return;
     this.playFilteredBurst(0.06, 2600, 0.2, 0, 0, 0.28);
   }
 
   playMagIn(): void {
+    if (this.playBufferOneShot('sfx_reload_mag', 0.52, 0, 0, 1.12)) return;
     this.playLowPunch(210, 95, 0.05, 0.22);
-    this.playFilteredBurst(0.055, 1850, 0.24, 0, 0.015, 0.28);
   }
 
   playBoltRack(): void {
+    if (this.playBufferOneShot('sfx_reload_bolt', 0.54, 0, 0, 1.0)) return;
     this.playFilteredBurst(0.065, 3100, 0.22, 0, 0, 0.3);
-    this.playFilteredBurst(0.06, 2450, 0.25, 0, 0.09, 0.28);
   }
 
-  /** Realistic tactile armor impact thud (NO repetitive high-pitched "ding ding") */
   playHit(precision: boolean, pan = 0): void {
     this.playLowPunch(precision ? 310 : 185, 85, 0.045, precision ? 0.22 : 0.16, pan);
     this.playFilteredBurst(0.04, precision ? 2900 : 1450, precision ? 0.22 : 0.14, pan, 0, 0.25);
   }
 
-  /** Crisp low-key tactical elimination confirmation thud + radio click */
   playKill(): void {
     this.playLowPunch(170, 58, 0.11, 0.26);
     this.playFilteredBurst(0.065, 2200, 0.2, 0, 0.03, 0.28);
   }
 
-  playExplosion(pan = 0): void {
+  playExplosion(pan = 0, distanceMeters = 0): void {
+    if (this.playBufferOneShot('sfx_explosion_heavy', 0.78, pan, distanceMeters, 0.95 + Math.random() * 0.12)) return;
     this.playLowPunch(110, 26, 0.36, 0.55, pan);
     this.playFilteredBurst(0.42, 440, 0.52, pan, 0, 0.45, 0.65);
   }
 
-  /** Subtle realistic quadcopter rotor hum (rate-limited so it never spams) */
-  playDroneRotor(pan = 0, heavy = false): void {
+  playDroneRotor(pan = 0, heavy = false, distanceMeters = 8): void {
     const now = performance.now();
-    if (now - this.lastDroneBuzzMs < 650) return;
+    if (now - this.lastDroneBuzzMs < 950) return;
     this.lastDroneBuzzMs = now;
+    if (this.playBufferOneShot('sfx_drone_rotor', heavy ? 0.26 : 0.18, pan, distanceMeters, heavy ? 0.75 : 1.15)) return;
     this.playFilteredBurst(0.24, heavy ? 210 : 380, heavy ? 0.09 : 0.06, pan, 0, 0.85, 3.2);
   }
 
@@ -245,70 +493,25 @@ export class SoundEngine {
     this.playFilteredBurst(0.025, 2600, 0.08, 0, 0, 0.25);
   }
 
-  playStartupChord(): void {
-    const ctx = this.ensureContext();
-    const vol = this.gain();
-    if (!ctx || vol <= 0.01) return;
-    const now = ctx.currentTime;
-    [130.81, 196.0, 261.63, 392.0].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.connect(g);
-      g.connect(ctx.destination);
-      osc.type = i < 2 ? 'sawtooth' : 'triangle';
-      osc.frequency.setValueAtTime(freq, now + i * 0.07);
-      g.gain.setValueAtTime(0.001, now + i * 0.07);
-      g.gain.linearRampToValueAtTime(0.065 * vol, now + i * 0.07 + 0.18);
-      g.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.07 + 1.1);
-      osc.start(now + i * 0.07);
-      osc.stop(now + i * 0.07 + 1.15);
-    });
+  playVictoryStinger(): void {
+    if (this.playBufferOneShot('sfx_stinger_victory', 0.62, 0, 0, 1.0)) return;
+    this.playStartupChord();
   }
 
-  /** Subtle filtered atmospheric wind/room-tone bed (ZERO repetitive tonal beeps/dings) */
-  startAmbientPulse(): void {
-    if (this.ambientNode) return;
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-    const len = ctx.sampleRate * 2;
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < len; i++) {
-      // Smooth brownian atmospheric wind noise (no harsh hiss, no beeps)
-      const white = Math.random() * 2 - 1;
-      last = (last + 0.02 * white) / 1.02;
-      data[i] = last * 2.4;
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
+  playStartupChord(): void {
+    this.preloadCoreSfx();
+    this.playMusicTrack('music_menu_theme');
+  }
 
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(240, ctx.currentTime);
-
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(this.muted ? 0 : this.masterVolume * this.musicVolume * 0.045, ctx.currentTime);
-
-    src.connect(filter);
-    filter.connect(g);
-    g.connect(ctx.destination);
-    src.start();
-    this.ambientNode = src;
-    this.ambientGain = g;
+  startAmbientPulse(track: 'music_mission_stealth' | 'music_mission_combat' | 'music_boss_reckoning' = 'music_mission_combat'): void {
+    this.preloadCoreSfx();
+    this.playMusicTrack(track);
   }
 
   stopAmbientPulse(): void {
-    if (this.ambientNode) {
-      try { this.ambientNode.stop(); } catch { /* ignore */ }
-      this.ambientNode.disconnect();
-      this.ambientNode = null;
-    }
-    if (this.ambientGain) {
-      this.ambientGain.disconnect();
-      this.ambientGain = null;
-    }
+    this.stopMusic();
+    this.setWeatherAmbience('none');
+    this.setVehicleEngine('none');
   }
 }
 

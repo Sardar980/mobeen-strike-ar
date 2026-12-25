@@ -199,6 +199,10 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
               : tab === 'character'
               ? `
                 <div class="card card-neon">
+                  <div style="position:relative;height:148px;border-radius:12px;overflow:hidden;margin-bottom:10px;border:1px solid rgba(212,166,74,0.4);background:linear-gradient(90deg,rgba(4,8,18,0.86) 0%,rgba(4,8,18,0.28) 65%), url('${prof.operator_gender === 'female' ? 'art/char_valkyrie_showcase.jpg' : 'art/char_vanguard_showcase.jpg'}') center/cover no-repeat;display:flex;flex-direction:column;justify-content:flex-end;padding:12px;">
+                    <div style="font-size:10px;letter-spacing:1.6px;color:#facc15;font-weight:900;">${prof.operator_gender === 'female' ? 'VALKYRIE SPEC-OPS UNIT' : 'VANGUARD STRIKE UNIT'}</div>
+                    <div style="font-size:16px;font-weight:900;color:#fff;">3D OPERATOR SHOWCASE &bull; 27 OUTFIT &amp; GEAR STYLES</div>
+                  </div>
                   <div class="card-title">🪖 Full-Body 3D Operator, Appearance, Jackets &amp; Outfits</div>
                   <div class="row" style="margin-bottom:10px;">
                     <button class="btn btn-sm ${(prof.operator_gender || 'male') === 'male' ? 'btn-primary' : 'btn-ghost'}" style="flex:1;" data-op-gender="male">🪖 Male Operator</button>
@@ -1258,6 +1262,22 @@ export function mountBattleScreen3D(
 
           <div id="hud-effects" class="row wrap" style="justify-content:flex-start;padding-left:2px;"></div>
 
+          ${
+            settings.controlPreset === 'three_finger' || settings.controlPreset === 'four_finger'
+              ? `<div class="hud-interactive" style="position:fixed;top:92px;left:12px;z-index:16;">
+                  <button class="fire-btn" id="hud-fire-claw" style="width:64px;height:64px;font-size:11px;opacity:0.9;">🔥 L-FIRE</button>
+                </div>`
+              : ''
+          }
+          ${
+            settings.controlPreset === 'four_finger'
+              ? `<div class="hud-interactive" style="position:fixed;top:92px;right:12px;z-index:16;display:flex;gap:6px;">
+                  <button class="stance-btn" id="hud-ads-claw" style="min-width:50px;min-height:46px;">🎯 ADS</button>
+                  <button class="stance-btn" id="hud-jump-claw" style="min-width:46px;min-height:46px;">⬆</button>
+                </div>`
+              : ''
+          }
+
           <div class="hud-controls ${settings.leftHanded ? 'left-handed' : ''}">
             <div class="hud-interactive" style="display:flex;flex-direction:column;gap:6px;align-items:flex-start;">
               <!-- Bottom-Left Segmented Player Health Pod (Heart + Numerical % + 10 Segmented Pips — NO CENTER HEALTH LINE!) -->
@@ -1313,13 +1333,13 @@ export function mountBattleScreen3D(
                 ? `<div class="pill pill-gold hud-interactive" style="padding:10px 14px;">👁️ SPECTATOR</div>`
                 : `
                 <div class="hud-interactive" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;transform:scale(${btnScale});transform-origin:bottom right;">
-                  <div class="row" style="gap:5px;">
+                  <div class="row" style="gap:5px;transform:translateY(${settings.adsButtonOffsetY || 0}px);">
                     <button class="stance-btn" id="hud-jump" title="Jump (Space)">⬆</button>
                     <button class="stance-btn" id="hud-sprint" title="Toggle Sprint (Shift)">🏃</button>
                     <button class="stance-btn" id="hud-crouch" title="Toggle Crouch (C)">🧎</button>
                     <button class="stance-btn" id="hud-ads" title="Aim Down Sights">🎯 ADS</button>
                   </div>
-                  <button class="fire-btn" id="hud-fire">FIRE</button>
+                  <button class="fire-btn" id="hud-fire" style="transform:translateY(${settings.fireButtonOffsetY || 0}px);">FIRE</button>
                 </div>
                 `
             }
@@ -1647,14 +1667,19 @@ export function mountBattleScreen3D(
   joy?.addEventListener('pointerup', (e) => { if (joyPointerId === e.pointerId) resetJoystick(); });
   joy?.addEventListener('pointercancel', (e) => { if (joyPointerId === e.pointerId) resetJoystick(); });
 
-  const fire = root.querySelector('#hud-fire');
-  fire?.addEventListener('pointerdown', (e) => { e.preventDefault(); engine.setFiringHeld(true); });
-  fire?.addEventListener('pointerup', () => engine.setFiringHeld(false));
-  fire?.addEventListener('pointercancel', () => engine.setFiringHeld(false));
-  fire?.addEventListener('pointerleave', () => engine.setFiringHeld(false));
+  const bindFireBtn = (el: Element | null) => {
+    el?.addEventListener('pointerdown', (e) => { e.preventDefault(); engine.setFiringHeld(true); });
+    el?.addEventListener('pointerup', () => engine.setFiringHeld(false));
+    el?.addEventListener('pointercancel', () => engine.setFiringHeld(false));
+    el?.addEventListener('pointerleave', () => engine.setFiringHeld(false));
+  };
+  bindFireBtn(root.querySelector('#hud-fire'));
+  bindFireBtn(root.querySelector('#hud-fire-claw'));
 
   root.querySelector('#hud-jump')?.addEventListener('click', () => engine.triggerJump());
+  root.querySelector('#hud-jump-claw')?.addEventListener('click', () => engine.triggerJump());
   root.querySelector('#hud-ads')?.addEventListener('click', () => engine.toggleAds());
+  root.querySelector('#hud-ads-claw')?.addEventListener('click', () => engine.toggleAds());
   root.querySelector('#hud-crouch')?.addEventListener('click', () => engine.toggleCrouch());
   root.querySelector('#hud-sprint')?.addEventListener('click', () => engine.toggleSprint());
   root.querySelector('#hud-reload')?.addEventListener('click', () => engine.triggerReload());

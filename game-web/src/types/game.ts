@@ -5,7 +5,9 @@ export type GraphicsPreset = 'low' | 'medium' | 'high' | 'ultra';
 export type FpsLimit = 30 | 60;
 export type CameraQuality = 'low' | 'medium' | 'high';
 export type OrientationMode = 'auto_rotate' | 'landscape_lock' | 'portrait_menu';
-export type HudLayoutPreset = 'standard' | 'compact' | 'claw';
+export type HudLayoutPreset = 'standard' | 'compact' | 'claw' | 'two_finger' | 'three_finger' | 'four_finger';
+export type ControlFingerPreset = 'two_finger' | 'three_finger' | 'four_finger';
+export type MissionDifficultyTier = 'recruit' | 'veteran' | 'elite';
 export type ColorblindMode = 'default' | 'protanopia' | 'deuteranopia' | 'tritanopia';
 export type LanguageCode = 'en' | 'ur' | 'ar' | 'es';
 export type CrosshairStyle = 'cyber_dot' | 'tactical_cross' | 'ring_pulse' | 'chevron';
@@ -69,7 +71,10 @@ export type VehicleType =
   | 'combat_moto'
   | 'cargo_truck'
   | 'patrol_boat'
-  | 'recon_heli';
+  | 'recon_heli'
+  | 'armored_apc'
+  | 'dune_buggy'
+  | 'coastal_hovercraft';
 
 export type WeaponId =
   // 1. Primary Slot — 10 Distinct Pistols (plus legacy aliases)
@@ -246,6 +251,8 @@ export type MapId =
   | 'industrial_facility'
   | 'desert_outpost'
   | 'forest_tactical'
+  | 'mountain_ridge'
+  | 'waterfront_harbor'
   | 'indoor_cqb'
   | 'night_ops';
 
@@ -314,6 +321,12 @@ export type EnemyType =
   | 'boss_leviathan'
   | 'boss_valkyrie';
 
+export interface MissionStage {
+  label: string;
+  targetKills: number;
+  checkpointReward?: string;
+}
+
 export interface MissionDefinition {
   id: string;
   order: number;
@@ -321,6 +334,8 @@ export interface MissionDefinition {
   chapterTitle?: string;
   location?: string;
   storyBrief?: string;
+  artwork?: string;
+  stages?: MissionStage[];
   mapId?: MapId;
   title: string;
   category: MissionCategory;
@@ -583,6 +598,10 @@ export interface GameSettings {
   gyroEnabled: boolean;
   orientationMode: OrientationMode;
   hudLayout: HudLayoutPreset;
+  controlPreset?: ControlFingerPreset;
+  savedHudPresetName?: string;
+  fireButtonOffsetY?: number;
+  adsButtonOffsetY?: number;
   leftHanded: boolean;
   autoRotation: boolean;
   hudOpacity: number;
@@ -660,6 +679,7 @@ export interface MatchLaunchConfig {
   title: string;
   mapId?: MapId;
   botDifficulty?: BotDifficulty;
+  missionDifficulty?: MissionDifficultyTier;
   isRanked?: boolean;
   mission?: MissionDefinition;
   bossId?: 'omega_sentinel' | 'plasma_leviathan' | 'cyber_valkyrie';
