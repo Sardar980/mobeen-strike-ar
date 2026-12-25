@@ -115,17 +115,25 @@ export class ThreeWeaponInspector {
     if (this.disposed || token !== this.loadToken) return;
     if (!glb) {
       const fb = buildWeapon3D(weaponId, custom, false).group;
-      fb.scale.setScalar(isPistol ? 0.72 : 0.82);
+      assetManager.applyWeaponPbrSkin(fb, custom?.skinId || 'standard', def.bodyColor);
+      const fbBox = new THREE.Box3().setFromObject(fb);
+      const fbSize = new THREE.Vector3();
+      fbBox.getSize(fbSize);
+      const fbMax = Math.max(fbSize.x, fbSize.y, fbSize.z, 0.1);
+      fb.scale.setScalar((isPistol ? 1.1 : 1.42) / fbMax);
+      const fbCenter = new THREE.Vector3();
+      new THREE.Box3().setFromObject(fb).getCenter(fbCenter);
+      fb.position.sub(fbCenter);
       this.weaponMount.add(fb);
       return;
     }
 
-    // Normalize & center weapon cleanly inside turntable frame
+    // Normalize & center weapon cleanly inside turntable frame (large, realistic, prominent in center!)
     const box = new THREE.Box3().setFromObject(glb);
     const size = new THREE.Vector3();
     box.getSize(size);
     const maxDim = Math.max(size.x, size.y, size.z, 0.1);
-    const targetSpan = isPistol ? 0.82 : 1.38;
+    const targetSpan = isPistol ? 1.08 : 1.44;
     const sc = targetSpan / maxDim;
     glb.scale.setScalar(sc);
 
@@ -134,7 +142,7 @@ export class ThreeWeaponInspector {
     centered.getCenter(ctr);
     glb.position.sub(ctr);
 
-    // Apply genuine 512x512 multi-channel PBR weapon skin texture directly to the 3D weapon!
+    // Apply genuine 1024x1024 multi-channel PBR weapon skin texture directly to the 3D weapon!
     const skinKey = custom?.skinId || 'standard';
     assetManager.applyWeaponPbrSkin(glb, skinKey, custom?.primaryColor || def.bodyColor);
     this.weaponMount.add(glb);

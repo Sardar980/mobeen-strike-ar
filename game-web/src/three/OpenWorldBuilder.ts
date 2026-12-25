@@ -5,8 +5,10 @@
 // warehouses, dense pine forests, natural sky dome & cloud deck, 10 cockpit vehicles — ZERO floating beacons or cone pyramids!
 
 import * as THREE from 'three';
+import { CHARACTERS } from '../data/catalog';
 import type { VehicleType } from '../types/game';
 import { assetManager } from './AssetManager';
+import { buildRealisticOperator3D } from './RealisticOperatorBuilder';
 
 export interface WorldBoxCollider {
   minX: number;
@@ -78,6 +80,11 @@ export interface WorldZone {
 
 export interface BuiltOpenWorld {
   root: THREE.Group;
+  mapId?: string;
+  mapLabel?: string;
+  skyHex?: number;
+  fogHex?: number;
+  sunHex?: number;
   colliders: WorldBoxCollider[];
   doors: WorldDoor[];
   vehicles: DrivableVehicle[];
@@ -212,33 +219,44 @@ function buildVehicleMesh(type: VehicleType, primaryHex: string, accentHex: stri
   };
 
   if (type === 'recon_heli') {
-    const fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.95, 1.38, 4.5), bodyMat);
-    fuselage.position.set(0, 1.48, 0);
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.05, 1.5), glassMat);
-    nose.position.set(0, 1.44, -2.55);
-    const tailBoom = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 3.9), bodyMat);
-    tailBoom.position.set(0, 1.65, 3.6);
-    const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.35, 0.72), accentMat);
-    tailFin.position.set(0, 2.2, 5.25);
-    for (const sx of [-1.05, 1.05]) {
-      const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.9, 8), darkSteel);
+    const heliMat = new THREE.MeshStandardMaterial({ color: 0x4b5848, roughness: 0.56, metalness: 0.34 });
+    const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.96, 3.8, 12), heliMat);
+    fuselage.rotation.x = Math.PI / 2;
+    fuselage.scale.set(1.0, 1.0, 0.82);
+    fuselage.position.set(0, 1.48, 0.15);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.84, 14, 10), glassMat);
+    nose.scale.set(0.95, 0.78, 1.42);
+    nose.position.set(0, 1.42, -1.85);
+    const tailBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 4.1, 8), heliMat);
+    tailBoom.rotation.x = Math.PI / 2;
+    tailBoom.position.set(0, 1.66, 3.65);
+    const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.25, 0.68), accentMat);
+    tailFin.position.set(0, 2.18, 5.45);
+    const stubWing = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.14, 0.62), heliMat);
+    stubWing.position.set(0, 1.38, -0.15);
+    for (const sx of [-0.98, 0.98]) {
+      const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 3.8, 8), darkSteel);
       skid.rotation.x = Math.PI / 2;
-      skid.position.set(sx, 0.15, -0.2);
-      g.add(skid);
+      skid.position.set(sx, 0.12, -0.1);
+      const strutF = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.92, 6), darkSteel);
+      strutF.position.set(sx * 0.85, 0.56, -0.95);
+      const strutR = strutF.clone();
+      strutR.position.z = 0.75;
+      g.add(skid, strutF, strutR);
     }
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.6, 10), darkSteel);
-    mast.position.set(0, 2.4, 0);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.56, 10), darkSteel);
+    mast.position.set(0, 2.38, 0);
     const mainRotor = new THREE.Group();
-    mainRotor.position.set(0, 2.74, 0);
+    mainRotor.position.set(0, 2.7, 0);
     mainRotor.add(
-      new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.05, 0.24), darkSteel),
-      new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 7.2), darkSteel)
+      new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.045, 0.22), darkSteel),
+      new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.045, 7.2), darkSteel)
     );
     const tailRotor = new THREE.Group();
-    tailRotor.position.set(0.24, 2.2, 5.25);
-    tailRotor.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.35, 0.14), darkSteel));
+    tailRotor.position.set(0.22, 2.18, 5.45);
+    tailRotor.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.28, 0.14), darkSteel));
     rotors.push(mainRotor, tailRotor);
-    g.add(fuselage, nose, tailBoom, tailFin, mast, mainRotor, tailRotor);
+    g.add(fuselage, nose, stubWing, tailBoom, tailFin, mast, mainRotor, tailRotor);
     cockpit.position.set(0, 0.42, -0.95);
   } else if (type === 'patrol_boat' || type === 'coastal_hovercraft') {
     const isHover = type === 'coastal_hovercraft';
@@ -740,23 +758,15 @@ export function buildOpenWorldFrontier(
     { id: 'hidden_harbor_island', name: 'Waterfront Supply Cache', position: new THREE.Vector3(-42, 0, 186), radius: 20, rewardCoins: 35, rewardDiamonds: 1, discovered: false },
   ];
 
-  // 11. REALISTIC RIGGED HUMAN MISSION COMMANDER NPC (ZERO floating diamond icon above head!)
+  // 11. AMBIENT NON-HOSTILE COMMANDER NPC (Articulated Human Operator in relaxed idle — NEVER T-posed or hostile!)
   const missionNpcPos = new THREE.Vector3(-8, 0, -12);
   const missionNpcMesh = new THREE.Group();
   missionNpcMesh.position.copy(missionNpcPos);
   root.add(missionNpcMesh);
-  assetManager.loadCharacterRig('soldier_male', shadows).then((rig) => {
-    if (!rig) return;
-    rig.group.rotation.y = Math.PI;
-    assetManager.applyCharacterPbrTexture(rig.group, 'captain_farooq', {
-      skinTone: '#b8835a',
-      primaryColor: '#3e4a34',
-      facialHair: 'full_beard',
-      headgear: 'beret',
-      hairColor: '#161311',
-    });
-    missionNpcMesh.add(rig.group);
-  }).catch(() => {});
+  const cmdDef = CHARACTERS.find((c) => c.id === 'captain_farooq') || CHARACTERS[0];
+  const cmdRig = buildRealisticOperator3D(cmdDef, { shadows });
+  cmdRig.updateAnimation('idle', 0, 0.016);
+  missionNpcMesh.add(cmdRig.root);
 
   // 12. WEATHER RAIN PARTICLE SYSTEM
   const rainCount = 900;
@@ -788,10 +798,661 @@ export function buildOpenWorldFrontier(
   };
 
   return {
-    root, colliders, doors, vehicles, caches, hiddenLocations, zones: OPEN_WORLD_ZONES,
+    root, mapId: 'open_world', mapLabel: 'OPEN WORLD FRONTIER',
+    skyHex: 0x7cb4e2, fogHex: 0x89badc, sunHex: 0xfff5e0,
+    colliders, doors, vehicles, caches, hiddenLocations, zones: OPEN_WORLD_ZONES,
     missionNpcPos, missionNpcMesh, waterBounds, rainPoints,
     worldRadius: 260,
     getTerrainHeight: computeOpenWorldTerrainHeight,
     getZoneAt, isInWater,
   };
 }
+
+// ============================================================================
+// v8.0.1 — 4 GENUINELY DISTINCT REALISTIC 3D SOLO OPEN WORLD ENVIRONMENTS
+// Map A: Mountain Valley | Map B: River & Forest | Map C: Urban / Industrial | Map D: Desert Military Outpost
+// Zero flat plain boxes, zero floating structures, detailed 3D architecture, real terrain heightfields & collision!
+// ============================================================================
+export function computeSpecializedWorldHeight(mapId: string, x: number, z: number): number {
+  if (mapId === 'ow_mountain_valley') {
+    // Winding mountain pass corridor around x = sin(z * 0.015) * 18 stays smooth & drivable
+    const passX = Math.sin(z * 0.015) * 18;
+    const distFromPass = Math.abs(x - passX);
+    if (Math.hypot(x, z) < 28 || distFromPass < 10) return 0;
+    const flatPad = Math.hypot(x - 32, z + 42) < 18 || Math.hypot(x + 34, z + 55) < 18 || Math.hypot(x, z + 110) < 22;
+    if (flatPad) return 0;
+    const slopeT = Math.min(1, Math.max(0, (distFromPass - 10) / 115));
+    const ridgeNoise = 0.72 + 0.28 * Math.sin(x * 0.045) * Math.cos(z * 0.04) + 0.18 * Math.sin((x + z) * 0.09);
+    const northPeak = z < -120 ? Math.pow(Math.min(1, (-120 - z) / 90), 1.35) * 46 : 0;
+    return Math.max(0, Math.pow(slopeT, 1.35) * 42 * ridgeNoise + northPeak);
+  }
+  if (mapId === 'ow_river_forest') {
+    // Wide meandering river channel curving smoothly directly ahead of spawn across Z = -36 + sin(x * 0.025) * 16
+    const riverZ = -36 + Math.sin(x * 0.025) * 16;
+    const dRiver = Math.abs(z - riverZ);
+    if (dRiver < 13 && Math.abs(x) > 8.5) {
+      const t = 1 - dRiver / 13;
+      return -1.65 * t * t;
+    }
+    if (Math.hypot(x, z) < 26 || Math.abs(x) < 8.5 || Math.hypot(x + 36, z + 8) < 18 || Math.hypot(x - 38, z - 28) < 18) return 0;
+    const hill = Math.sin(x * 0.026) * Math.cos(z * 0.024) * 4.2 + Math.sin((x - z) * 0.05) * 1.6;
+    const rim = Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - 155) * 0.28;
+    return Math.max(0, hill + rim);
+  }
+  if (mapId === 'ow_urban_industrial') {
+    // Crisp flat urban asphalt street & industrial yard interior, surrounded by low industrial hills
+    const edge = Math.max(Math.abs(x), Math.abs(z));
+    if (edge < 150) return 0;
+    const t = Math.min(1, (edge - 150) / 65);
+    return Math.pow(t, 1.4) * 18 * (0.8 + 0.2 * Math.sin(x * 0.06 + z * 0.05));
+  }
+  if (mapId === 'ow_desert_outpost') {
+    // Flat fortified military FOB center & desert road, surrounded by rolling sand dunes & flat-topped mesas
+    if (Math.hypot(x, z) < 48 || Math.abs(x) < 10 || Math.abs(z) < 10) return 0;
+    const dune = Math.sin(x * 0.032 + 0.5) * Math.cos(z * 0.028) * 5.2 + Math.sin(x * 0.07) * 1.4;
+    // Stepped sandstone mesas on the horizon
+    const mesaDist = Math.min(
+      Math.hypot(x - 115, z + 95),
+      Math.hypot(x + 120, z + 85),
+      Math.hypot(x + 105, z - 110),
+      Math.hypot(x - 118, z - 102)
+    );
+    const mesa = mesaDist < 36 ? 22 * Math.min(1, (36 - mesaDist) / 14) : 0;
+    const rim = Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - 165) * 0.24;
+    return Math.max(0, dune + mesa + rim);
+  }
+  return computeOpenWorldTerrainHeight(x, z);
+}
+
+/** Shared helper: Realistic pitched-roof timber/stone architectural building with porch, framed windows & door */
+function addPitchedOutpostBuilding(
+  root: THREE.Group,
+  colliders: WorldBoxCollider[],
+  cx: number,
+  cz: number,
+  w: number,
+  d: number,
+  wallH: number,
+  baseY: number,
+  wallMat: THREE.Material,
+  roofMat: THREE.Material,
+  trimMat: THREE.Material,
+  glassMat: THREE.Material,
+  shadows: boolean
+): void {
+  const b = new THREE.Group();
+  b.position.set(cx, baseY, cz);
+
+  // Stone plinth foundation so building NEVER floats on slopes
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.7, 1.1, d + 0.7), trimMat);
+  plinth.position.y = 0.15;
+  b.add(plinth);
+
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, d), wallMat);
+  walls.position.y = 0.7 + wallH / 2;
+  walls.castShadow = shadows;
+  walls.receiveShadow = shadows;
+  b.add(walls);
+
+  // Corner timber/concrete structural pilasters
+  for (const sx of [-w / 2, w / 2]) {
+    for (const sz of [-d / 2, d / 2]) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.42, wallH + 0.15, 0.42), trimMat);
+      col.position.set(sx, 0.7 + wallH / 2, sz);
+      b.add(col);
+    }
+  }
+
+  // Pitched Gable Roof (2 angled sloped roof planes + ridge beam — NOT a flat cube!)
+  const slopeW = w * 0.58 + 0.6;
+  const roofH = wallH * 0.48;
+  const pitchAngle = Math.atan2(roofH, w * 0.5);
+  const roofL = new THREE.Mesh(new THREE.BoxGeometry(slopeW, 0.24, d + 1.2), roofMat);
+  roofL.position.set(-w * 0.26, 0.7 + wallH + roofH * 0.48, 0);
+  roofL.rotation.z = pitchAngle;
+  roofL.castShadow = shadows;
+  const roofR = new THREE.Mesh(new THREE.BoxGeometry(slopeW, 0.24, d + 1.2), roofMat);
+  roofR.position.set(w * 0.26, 0.7 + wallH + roofH * 0.48, 0);
+  roofR.rotation.z = -pitchAngle;
+  roofR.castShadow = shadows;
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, d + 1.3), trimMat);
+  ridge.position.set(0, 0.7 + wallH + roofH, 0);
+  b.add(roofL, roofR, ridge);
+
+  // Recessed framed windows on front & back + front entry door & porch canopy
+  for (const wz of [-d / 2 - 0.06, d / 2 + 0.06]) {
+    for (const wx of [-w * 0.28, w * 0.28]) {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.35, 0.18), trimMat);
+      frame.position.set(wx, 0.7 + wallH * 0.56, wz);
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.08, 0.22), glassMat);
+      pane.position.set(wx, 0.7 + wallH * 0.56, wz);
+      b.add(frame, pane);
+    }
+  }
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.45, 0.22), trimMat);
+  door.position.set(0, 0.7 + 1.22, d / 2 + 0.06);
+  const porchAwning = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 1.8), roofMat);
+  porchAwning.position.set(0, 0.7 + 2.75, d / 2 + 0.9);
+  for (const px of [-1.45, 1.45]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.75, 8), trimMat);
+    post.position.set(px, 0.7 + 1.38, d / 2 + 1.65);
+    b.add(post);
+  }
+  b.add(door, porchAwning);
+
+  root.add(b);
+  colliders.push({ minX: cx - w / 2 - 0.2, maxX: cx + w / 2 + 0.2, minZ: cz - d / 2 - 0.2, maxZ: cz + d / 2 + 0.2, maxY: baseY + wallH + roofH + 1.2 });
+}
+
+/** Shared helper: Realistic multi-tier conifer/pine or broadleaf oak tree seated cleanly on terrain */
+function addRealisticTree(root: THREE.Group, x: number, y: number, z: number, scale: number, kind: 'pine' | 'oak', shadows: boolean): void {
+  const g = new THREE.Group();
+  g.position.set(x, y - 0.15, z);
+  const barkMat = new THREE.MeshStandardMaterial({ color: 0x4b3828, roughness: 0.92 });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * scale, 0.34 * scale, 3.4 * scale, 8), barkMat);
+  trunk.position.y = 1.7 * scale;
+  trunk.castShadow = shadows;
+  g.add(trunk);
+  if (kind === 'pine') {
+    const foliageMat = new THREE.MeshStandardMaterial({ color: 0x264428, roughness: 0.86 });
+    const tiers = [
+      { y: 3.1, r: 2.0, h: 2.9 },
+      { y: 4.9, r: 1.55, h: 2.5 },
+      { y: 6.4, r: 1.05, h: 2.1 },
+    ];
+    for (const tr of tiers) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(tr.r * scale, tr.h * scale, 9), foliageMat);
+      cone.position.y = tr.y * scale;
+      cone.castShadow = shadows;
+      g.add(cone);
+    }
+  } else {
+    const oakMat = new THREE.MeshStandardMaterial({ color: 0x385e2e, roughness: 0.85 });
+    const crownOffsets: Array<[number, number, number, number]> = [
+      [0, 4.4, 0, 1.9],
+      [-1.0, 3.8, 0.7, 1.35],
+      [1.1, 3.9, -0.5, 1.4],
+      [0.2, 5.2, 0.3, 1.3],
+    ];
+    for (const [ox, oy, oz, r] of crownOffsets) {
+      const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(r * scale, 1), oakMat);
+      puff.position.set(ox * scale, oy * scale, oz * scale);
+      puff.castShadow = shadows;
+      g.add(puff);
+    }
+  }
+  root.add(g);
+}
+
+/**
+ * Dispatcher for all 5 Open World maps:
+ * - 'ow_mountain_valley' (Map A — Mountain Valley)
+ * - 'ow_river_forest' (Map B — River & Forest)
+ * - 'ow_urban_industrial' (Map C — Urban / Industrial Zone)
+ * - 'ow_desert_outpost' (Map D — Desert Military Outpost)
+ * - 'open_world' (Classic 520m Frontier)
+ */
+export function buildOpenWorldEnvironment(
+  mapId: string,
+  vehicleSkinHex = '#3b4834',
+  vehicleAccentHex = '#1e251a',
+  shadows = true
+): BuiltOpenWorld {
+  if (mapId === 'open_world') {
+    return buildOpenWorldFrontier(vehicleSkinHex, vehicleAccentHex, shadows);
+  }
+
+  const root = new THREE.Group();
+  const colliders: WorldBoxCollider[] = [];
+  const doors: WorldDoor[] = [];
+  const vehicles: DrivableVehicle[] = [];
+  const caches: WorldSupplyCache[] = [];
+
+  const getH = (x: number, z: number) => computeSpecializedWorldHeight(mapId, x, z);
+  const addCol = (cx: number, cz: number, sx: number, sz: number, h: number) => {
+    colliders.push({ minX: cx - sx / 2, maxX: cx + sx / 2, minZ: cz - sz / 2, maxZ: cz + sz / 2, maxY: h });
+  };
+
+  const matConcrete = assetManager.getPbrMaterial('concrete_military', { repeat: 3, tint: '#9ba3ad' });
+  const matSteel = assetManager.getPbrMaterial('industrial_steel', { repeat: 4, tint: '#63707f' });
+  const matWood = assetManager.getPbrMaterial('wood_stock', { repeat: 3, tint: '#7d5a3b' });
+  const matAsphalt = assetManager.getPbrMaterial('asphalt_road', { repeat: 20, tint: '#5a616b' });
+  const matWater = assetManager.getPbrMaterial('water_surface', { repeat: 12, transparent: true, opacity: 0.86, roughness: 0.12, metalness: 0.35 });
+  const matDarkTrim = new THREE.MeshStandardMaterial({ color: 0x262d36, roughness: 0.48, metalness: 0.56 });
+  const matGlass = new THREE.MeshStandardMaterial({ color: 0x2a4e6c, metalness: 0.85, roughness: 0.14, transparent: true, opacity: 0.8 });
+  const matRoofShingle = new THREE.MeshStandardMaterial({ color: 0x4b3528, roughness: 0.84, metalness: 0.08 });
+  const matBrick = new THREE.MeshStandardMaterial({ color: 0x8f5d47, roughness: 0.86, metalness: 0.04 });
+  const matSandConcrete = new THREE.MeshStandardMaterial({ color: 0xc2ab82, roughness: 0.88, metalness: 0.04 });
+  const matRock = new THREE.MeshStandardMaterial({ color: 0x6f7780, roughness: 0.92, metalness: 0.05 });
+
+  // 1. MAP-SPECIFIC DISPLACED HEIGHTFIELD TERRAIN WITH RICH NATURAL VERTEX COLORS
+  const terrainGeo = new THREE.PlaneGeometry(460, 460, 116, 116);
+  terrainGeo.rotateX(-Math.PI / 2);
+  const posAttr = terrainGeo.attributes.position as THREE.BufferAttribute;
+  const colArr = new Float32Array(posAttr.count * 3);
+  const tmpC = new THREE.Color();
+
+  for (let i = 0; i < posAttr.count; i++) {
+    const vx = posAttr.getX(i);
+    const vz = posAttr.getZ(i);
+    const vy = getH(vx, vz);
+    posAttr.setY(i, vy);
+
+    if (mapId === 'ow_mountain_valley') {
+      if (vy > 24) tmpC.setHex(0x7d8791).lerp(new THREE.Color(0xeaf2f8), Math.min(1, (vy - 24) / 14));
+      else if (vy > 8) tmpC.setHex(0x526b42).lerp(new THREE.Color(0x767f88), Math.min(1, (vy - 8) / 12));
+      else tmpC.setHex(0x587246);
+    } else if (mapId === 'ow_river_forest') {
+      if (vy < -0.2) tmpC.setHex(0x8e7c5b);
+      else if (vy > 4.5) tmpC.setHex(0x3f5e34);
+      else tmpC.setHex(0x567b42);
+    } else if (mapId === 'ow_urban_industrial') {
+      if (vy > 2.5) tmpC.setHex(0x636e5c);
+      else tmpC.setHex(0x7a828c);
+    } else {
+      // ow_desert_outpost
+      if (vy > 10) tmpC.setHex(0xb47b52);
+      else if (vy > 2.5) tmpC.setHex(0xd2b47c);
+      else tmpC.setHex(0xc4a774);
+    }
+    colArr[i * 3] = tmpC.r;
+    colArr[i * 3 + 1] = tmpC.g;
+    colArr[i * 3 + 2] = tmpC.b;
+  }
+  terrainGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+  terrainGeo.computeVertexNormals();
+  const terrainMesh = new THREE.Mesh(
+    terrainGeo,
+    new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.88, metalness: 0.04 })
+  );
+  terrainMesh.receiveShadow = shadows;
+  root.add(terrainMesh);
+
+  let mapLabel = 'MOUNTAIN VALLEY';
+  let skyHex = 0x8cc2eb;
+  let fogHex = 0xa7cde8;
+  let sunHex = 0xfff8ea;
+  let waterBounds = { minX: -999, maxX: -998, minZ: -999, maxZ: -998, surfaceY: -5 };
+  let zones: WorldZone[] = [];
+
+  if (mapId === 'ow_mountain_valley') {
+    mapLabel = 'MAP A — MOUNTAIN VALLEY';
+    skyHex = 0x86bce6;
+    fogHex = 0xa8cde8;
+    sunHex = 0xfff8eb;
+    zones = [
+      { name: 'HIGHLAND VALLEY PASS', centerX: 0, centerZ: 0, radius: 46, color: '#93c5fd' },
+      { name: 'TIMBER OUTPOST ALPHA', centerX: 32, centerZ: -42, radius: 34, color: '#4ade80' },
+      { name: 'NORTH RIDGE WATCHPOST', centerX: 0, centerZ: -110, radius: 40, color: '#facc15' },
+    ];
+    // Mountain Pass Highway segments following the valley floor
+    for (let z = -150; z <= 120; z += 18) {
+      const rx = Math.sin(z * 0.015) * 18;
+      const roadSeg = new THREE.Mesh(new THREE.PlaneGeometry(11, 20), matAsphalt);
+      roadSeg.rotation.x = -Math.PI / 2;
+      roadSeg.position.set(rx, 0.06, z);
+      roadSeg.receiveShadow = shadows;
+      root.add(roadSeg);
+    }
+    // Realistic Pitched-Roof Mountain Outpost Buildings + Watchtowers + Boulders + Dense Conifer Forest
+    addPitchedOutpostBuilding(root, colliders, 32, -42, 13, 10, 4.4, 0, matWood, matRoofShingle, matDarkTrim, matGlass, shadows);
+    addPitchedOutpostBuilding(root, colliders, -34, -55, 11, 9, 4.2, 0, matConcrete, matRoofShingle, matDarkTrim, matGlass, shadows);
+    addPitchedOutpostBuilding(root, colliders, -4, -108, 16, 11, 5.0, 0, matConcrete, matSteel, matDarkTrim, matGlass, shadows);
+    addPitchedOutpostBuilding(root, colliders, 26, 28, 10, 8, 3.8, 0, matWood, matRoofShingle, matDarkTrim, matGlass, shadows);
+    for (const [wx, wz] of [[18, -32], [-18, -96], [16, -98]]) {
+      assetManager.mountGlbInto(root, 'watchtower', [wx, getH(wx, wz), wz], 0, 1.05, shadows);
+      addCol(wx, wz, 3.4, 3.4, 9.5);
+    }
+    // 56 Terrain-Seated Alpine Pine Trees & Granite Boulders
+    for (let i = 0; i < 56; i++) {
+      const angle = (i / 56) * Math.PI * 2 + (i % 3) * 0.14;
+      const rad = 28 + (i % 7) * 18;
+      const tx = Math.cos(angle) * rad;
+      const tz = Math.sin(angle) * rad - 20;
+      const passX = Math.sin(tz * 0.015) * 18;
+      if (Math.abs(tx - passX) < 13 || Math.hypot(tx - 32, tz + 42) < 14 || Math.hypot(tx + 34, tz + 55) < 14) continue;
+      const ty = getH(tx, tz);
+      if (ty < 22) addRealisticTree(root, tx, ty, tz, 0.9 + (i % 4) * 0.24, 'pine', shadows);
+    }
+    for (let bi = 0; bi < 18; bi++) {
+      const bx = -95 + ((bi * 37) % 190);
+      const bz = -135 + ((bi * 53) % 220);
+      if (Math.abs(bx) < 15) continue;
+      const by = getH(bx, bz);
+      const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6 + (bi % 3) * 0.9, 1), matRock);
+      boulder.scale.set(1.3, 0.72, 1.1);
+      boulder.position.set(bx, by + 0.5, bz);
+      boulder.castShadow = shadows;
+      root.add(boulder);
+    }
+  } else if (mapId === 'ow_river_forest') {
+    mapLabel = 'MAP B — RIVER & FOREST';
+    skyHex = 0x8cc8ec;
+    fogHex = 0x9ecdb8;
+    sunHex = 0xfff5d6;
+    waterBounds = { minX: -180, maxX: 180, minZ: -56, maxZ: -18, surfaceY: -0.24 };
+    zones = [
+      { name: 'STEEL RIVER CROSSING', centerX: 0, centerZ: -36, radius: 34, color: '#06b6d4' },
+      { name: 'TIMBER RANGER STATION', centerX: -36, centerZ: -8, radius: 32, color: '#22c55e' },
+      { name: 'SOUTH WOODLAND CAMP', centerX: 38, centerZ: 28, radius: 36, color: '#4ade80' },
+    ];
+    // Wide Shimmering Flowing River across the valley straight ahead of spawn!
+    const riverPlane = new THREE.Mesh(new THREE.PlaneGeometry(380, 48), matWater);
+    riverPlane.rotation.x = -Math.PI / 2;
+    riverPlane.position.set(0, -0.24, -36);
+    root.add(riverPlane);
+
+    // Forest Road + Multi-Span Steel Truss Bridge over River
+    const nsRoad = new THREE.Mesh(new THREE.PlaneGeometry(11, 290), matAsphalt);
+    nsRoad.rotation.x = -Math.PI / 2;
+    nsRoad.position.set(0, 0.06, 0);
+    nsRoad.receiveShadow = shadows;
+    root.add(nsRoad);
+
+    const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(12.5, 0.52, 34), matConcrete);
+    bridgeDeck.position.set(0, 0.2, -36);
+    bridgeDeck.receiveShadow = shadows;
+    root.add(bridgeDeck);
+    for (const bx of [-6.0, 6.0]) {
+      const girder = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.3, 34), matSteel);
+      girder.position.set(bx, 0.95, -36);
+      const topBeam = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 30), matSteel);
+      topBeam.position.set(bx, 4.8, -36);
+      root.add(girder, topBeam);
+      addCol(bx, -36, 0.6, 34, 2.0);
+    }
+    for (const bz of [-48, -40, -32, -24]) {
+      const cross = new THREE.Mesh(new THREE.BoxGeometry(12.4, 0.34, 0.38), matSteel);
+      cross.position.set(0, 4.8, bz);
+      const pL = new THREE.Mesh(new THREE.BoxGeometry(0.34, 4.6, 0.34), matSteel);
+      pL.position.set(-6.0, 2.5, bz);
+      const pR = pL.clone();
+      pR.position.x = 6.0;
+      root.add(cross, pL, pR);
+    }
+    // Riverside Timber Ranger Station, Boathouse + Wooden Pier & Forest Lodge
+    addPitchedOutpostBuilding(root, colliders, -36, -8, 12, 9.5, 4.1, 0, matWood, matRoofShingle, matDarkTrim, matGlass, shadows);
+    addPitchedOutpostBuilding(root, colliders, 38, 28, 13, 10, 4.3, 0, matWood, matRoofShingle, matDarkTrim, matGlass, shadows);
+    addPitchedOutpostBuilding(root, colliders, -32, -76, 11, 8.5, 3.9, 0, matWood, matRoofShingle, matDarkTrim, matGlass, shadows);
+    const woodenDock = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.32, 11), matWood);
+    woodenDock.position.set(-24, 0.05, -22);
+    root.add(woodenDock);
+    // 68 Layered Pine & Broadleaf Oak Forest Trees seated cleanly on hills & riverbanks
+    for (let i = 0; i < 68; i++) {
+      const tx = -135 + ((i * 41) % 270);
+      const tz = -125 + ((i * 59) % 250);
+      const riverZ = -36 + Math.sin(tx * 0.025) * 16;
+      if (Math.abs(tx) < 12 || Math.abs(tz - riverZ) < 15) continue;
+      if (Math.hypot(tx + 36, tz - 8) < 13 || Math.hypot(tx - 38, tz + 38) < 13) continue;
+      const ty = getH(tx, tz);
+      addRealisticTree(root, tx, ty, tz, 0.92 + (i % 4) * 0.22, i % 2 === 0 ? 'pine' : 'oak', shadows);
+    }
+  } else if (mapId === 'ow_urban_industrial') {
+    mapLabel = 'MAP C — URBAN / INDUSTRIAL ZONE';
+    skyHex = 0x89b3d6;
+    fogHex = 0x99b2c7;
+    sunHex = 0xfff5e4;
+    zones = [
+      { name: 'METROPOLITAN AVENUE', centerX: 0, centerZ: 0, radius: 44, color: '#38bdf8' },
+      { name: 'STEEL WAREHOUSE YARD', centerX: -48, centerZ: -44, radius: 42, color: '#f97316' },
+      { name: 'CONTAINER FREIGHT DECK', centerX: 48, centerZ: -46, radius: 40, color: '#facc15' },
+    ];
+    // Paved City Grid + Crosswalks + Sidewalks
+    for (const ax of [0, -56, 56]) {
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(13, 280), matAsphalt);
+      road.rotation.x = -Math.PI / 2;
+      road.position.set(ax, 0.05, 0);
+      road.receiveShadow = shadows;
+      root.add(road);
+    }
+    for (const az of [0, -64, 64]) {
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(280, 13), matAsphalt);
+      road.rotation.x = -Math.PI / 2;
+      road.position.set(0, 0.06, az);
+      road.receiveShadow = shadows;
+      root.add(road);
+    }
+    // Detailed Multi-Storey Urban Glass-Balcony Buildings with Rooftop HVAC & Parapets (NO plain cubes!)
+    const addUrbanBlock = (cx: number, cz: number, w: number, d: number, floors: number, facadeMat: THREE.Material) => {
+      const fH = 3.7;
+      const totH = floors * fH;
+      const blk = new THREE.Group();
+      blk.position.set(cx, 0, cz);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w - 0.4, totH, d - 0.4), facadeMat);
+      body.position.y = totH / 2;
+      body.castShadow = shadows;
+      body.receiveShadow = shadows;
+      blk.add(body);
+      for (let fl = 0; fl < floors; fl++) {
+        const y = fl * fH;
+        const cornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.45, 0.38, d + 0.45), matDarkTrim);
+        cornice.position.y = y + fH;
+        const glassBand = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 1.85, d + 0.06), matGlass);
+        glassBand.position.y = y + 2.05;
+        blk.add(cornice, glassBand);
+      }
+      // Vertical architectural piers + rooftop parapet + HVAC chiller unit + comms mast
+      for (const sx of [-w * 0.48, 0, w * 0.48]) {
+        const pierF = new THREE.Mesh(new THREE.BoxGeometry(0.62, totH + 0.4, 0.48), facadeMat);
+        pierF.position.set(sx, totH / 2, d / 2);
+        const pierB = pierF.clone();
+        pierB.position.z = -d / 2;
+        blk.add(pierF, pierB);
+      }
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.25, 2.2), matDarkTrim);
+      canopy.position.set(0, 3.4, d / 2 + 1.1);
+      const hvac = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.5, 2.6), matSteel);
+      hvac.position.set(w * 0.2, totH + 0.9, -d * 0.15);
+      const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 4.8, 6), matDarkTrim);
+      antenna.position.set(-w * 0.25, totH + 2.5, 0);
+      blk.add(canopy, hvac, antenna);
+      root.add(blk);
+      addCol(cx, cz, w + 0.2, d + 0.2, totH + 1.5);
+    };
+    addUrbanBlock(28, -32, 18, 16, 4, matConcrete);
+    addUrbanBlock(-28, 32, 16, 16, 3, matBrick);
+    addUrbanBlock(28, 32, 18, 15, 5, matConcrete);
+    addUrbanBlock(-28, -94, 20, 16, 4, matBrick);
+    addUrbanBlock(86, -30, 18, 18, 3, matConcrete);
+
+    // Corrugated Steel Industrial Warehouse with Open Drive-In Bay, Overhead Gantry Crane & Containers
+    addPitchedOutpostBuilding(root, colliders, -30, -34, 20, 14, 6.2, 0, matSteel, matDarkTrim, matDarkTrim, matGlass, shadows);
+    const gantryMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.42, metalness: 0.65 });
+    const craneBeam = new THREE.Mesh(new THREE.BoxGeometry(22, 1.1, 1.2), gantryMat);
+    craneBeam.position.set(52, 10.2, -46);
+    for (const gx of [42, 62]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.8, 10.4, 1.2), gantryMat);
+      leg.position.set(gx, 5.2, -46);
+      root.add(leg);
+      addCol(gx, -46, 1.0, 1.4, 10.5);
+    }
+    root.add(craneBeam);
+    for (const [cx, cz, rot] of [[46, -42, 0], [56, -48, Math.PI / 2], [-78, -28, 0], [18, -86, Math.PI / 2]]) {
+      assetManager.mountGlbInto(root, 'shipping_container', [cx, 0, cz], rot, 1.15, shadows);
+      addCol(cx, cz, rot === 0 ? 7.0 : 3.0, rot === 0 ? 3.0 : 7.0, 3.0);
+    }
+    for (let z = -80; z <= 80; z += 32) {
+      assetManager.mountGlbInto(root, 'street_lamp', [8.0, 0, z], Math.PI, 1.0, shadows);
+      assetManager.mountGlbInto(root, 'street_lamp', [-8.0, 0, z], 0, 1.0, shadows);
+    }
+  } else {
+    // Map D — Desert Military Outpost (ow_desert_outpost)
+    mapLabel = 'MAP D — DESERT MILITARY OUTPOST';
+    skyHex = 0xd9b37c;
+    fogHex = 0xdcc195;
+    sunHex = 0xffebd0;
+    zones = [
+      { name: 'FORTIFIED DESERT FOB', centerX: 0, centerZ: 0, radius: 48, color: '#f59e0b' },
+      { name: 'CURVED HANGAR APRON', centerX: 44, centerZ: -42, radius: 36, color: '#eab308' },
+      { name: 'SANDSTONE MESA RADAR', centerX: -48, centerZ: -46, radius: 38, color: '#fb923c' },
+    ];
+    // Sun-Baked Desert Highway Crossroads
+    const dRoadNS = new THREE.Mesh(new THREE.PlaneGeometry(11, 280), matAsphalt);
+    dRoadNS.rotation.x = -Math.PI / 2;
+    dRoadNS.position.set(0, 0.05, 0);
+    const dRoadEW = new THREE.Mesh(new THREE.PlaneGeometry(280, 11), matAsphalt);
+    dRoadEW.rotation.x = -Math.PI / 2;
+    dRoadEW.position.set(0, 0.06, 0);
+    root.add(dRoadNS, dRoadEW);
+
+    // Fortified HESCO-Barrier Military Perimeter Walls with Entry Gates
+    const hescoMat = new THREE.MeshStandardMaterial({ color: 0xb09668, roughness: 0.9 });
+    for (const [hx, hz, sx, sz] of [
+      [-28, -46, 36, 2.2], [28, -46, 36, 2.2],
+      [-28, 46, 36, 2.2], [28, 46, 36, 2.2],
+      [-46, -28, 2.2, 36], [-46, 28, 2.2, 36],
+      [46, -28, 2.2, 36], [46, 28, 2.2, 36],
+    ]) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(sx, 3.0, sz), hescoMat);
+      wall.position.set(hx, 1.5, hz);
+      wall.castShadow = shadows;
+      wall.receiveShadow = shadows;
+      root.add(wall);
+      addCol(hx, hz, sx, sz, 3.2);
+    }
+    // Concrete Command Bunkers + Curved Corrugated Steel Aircraft Hangars + Radar Dome + Watchtowers
+    addPitchedOutpostBuilding(root, colliders, -26, -26, 14, 10, 4.4, 0, matSandConcrete, matDarkTrim, matDarkTrim, matGlass, shadows);
+    addPitchedOutpostBuilding(root, colliders, 26, 26, 13, 10, 4.2, 0, matSandConcrete, matSteel, matDarkTrim, matGlass, shadows);
+    for (const [hx, hz] of [[30, -28], [-28, 28]]) {
+      const arch = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 16, 18, 1, false, 0, Math.PI), matSteel);
+      arch.rotation.z = Math.PI / 2;
+      arch.rotation.y = Math.PI / 2;
+      arch.position.set(hx, 0, hz);
+      arch.castShadow = shadows;
+      root.add(arch);
+      addCol(hx - 7.8, hz, 1.2, 16, 6.5);
+      addCol(hx + 7.8, hz, 1.2, 16, 6.5);
+    }
+    for (const [wx, wz] of [[-44, -44], [44, -44], [-44, 44], [44, 44]]) {
+      assetManager.mountGlbInto(root, 'watchtower', [wx, 0, wz], 0, 1.1, shadows);
+      addCol(wx, wz, 3.4, 3.4, 10);
+    }
+    assetManager.mountGlbInto(root, 'radar_dome', [-52, getH(-52, -52), -52], 0, 1.25, shadows);
+    addCol(-52, -52, 8, 8, 9);
+    // Sandstone Rock Outcrops across dunes
+    const sandstoneMat = new THREE.MeshStandardMaterial({ color: 0xb68153, roughness: 0.92 });
+    for (let ri = 0; ri < 22; ri++) {
+      const rx = -135 + ((ri * 47) % 270);
+      const rz = -130 + ((ri * 61) % 260);
+      if (Math.hypot(rx, rz) < 52) continue;
+      const ry = getH(rx, rz);
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.2 + (ri % 3) * 1.1, 1), sandstoneMat);
+      rock.scale.set(1.4, 0.65, 1.2);
+      rock.position.set(rx, ry + 0.6, rz);
+      rock.castShadow = shadows;
+      root.add(rock);
+    }
+  }
+
+  // Drivable Military Vehicles seated accurately on terrain (Jeep, Tank/APC, Recon Helicopter + Boat on River map)
+  const vSpecs: Array<{ id: string; type: VehicleType; name: string; pos: [number, number, number]; maxSpeed: number; accel: number; turnRate: number; maxHp: number; isAir?: boolean; isWater?: boolean; seatH: number }> = [
+    { id: 'v_jeep', type: 'military_jeep', name: 'Tactical Recon Humvee', pos: [14, 0, 14], maxSpeed: 28, accel: 16, turnRate: 2.3, maxHp: 340, seatH: 1.55 },
+    { id: 'v_apc', type: 'armored_apc', name: 'Striker 6x6 APC', pos: [-18, 0, -14], maxSpeed: 22, accel: 12, turnRate: 1.8, maxHp: 620, seatH: 1.9 },
+    { id: 'v_heli', type: 'recon_heli', name: 'AH-14 Recon Chopper', pos: [34, 0, -14], maxSpeed: 36, accel: 18, turnRate: 2.0, maxHp: 460, isAir: true, seatH: 2.0 },
+  ];
+  if (mapId === 'ow_river_forest') {
+    vSpecs.push({ id: 'v_boat', type: 'patrol_boat', name: 'River Patrol Boat', pos: [-22, -0.24, -36], maxSpeed: 26, accel: 15, turnRate: 2.4, maxHp: 300, isWater: true, seatH: 1.4 });
+  }
+  for (const vs of vSpecs) {
+    const built = buildVehicleMesh(vs.type, vehicleSkinHex, vehicleAccentHex);
+    const vy = vs.isWater ? -0.24 : getH(vs.pos[0], vs.pos[2]);
+    built.group.position.set(vs.pos[0], vy, vs.pos[2]);
+    root.add(built.group);
+    vehicles.push({
+      id: vs.id,
+      type: vs.type,
+      name: vs.name,
+      group: built.group,
+      wheels: built.wheels,
+      rotors: built.rotors,
+      steeringWheel: built.steeringWheel,
+      damageSmoke: built.damageSmoke,
+      position: new THREE.Vector3(vs.pos[0], vy, vs.pos[2]),
+      yaw: 0,
+      speed: 0,
+      maxSpeed: vs.maxSpeed,
+      accel: vs.accel,
+      turnRate: vs.turnRate,
+      hp: vs.maxHp,
+      maxHp: vs.maxHp,
+      isAircraft: Boolean(vs.isAir),
+      isWatercraft: Boolean(vs.isWater),
+      seatHeight: vs.seatH,
+      cockpitOffsetZ: -0.65,
+    });
+  }
+
+  // Grounded Supply Crates (ammo & medkits seated cleanly on ground — ZERO floating beacons!)
+  const cratePositions: Array<[number, number, 'ammo' | 'medkit']> = [
+    [14, -14, 'ammo'],
+    [-16, 16, 'medkit'],
+    [24, -40, 'ammo'],
+    [-26, -38, 'medkit'],
+    [20, 32, 'ammo'],
+    [-22, 42, 'medkit'],
+  ];
+  cratePositions.forEach(([cx, cz, kind], idx) => {
+    const g = new THREE.Group();
+    const cy = getH(cx, cz);
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(0.92, 0.56, 0.62),
+      new THREE.MeshStandardMaterial({ color: kind === 'medkit' ? 0x166534 : 0x3b4834, roughness: 0.72, metalness: 0.2 })
+    );
+    box.position.y = 0.28;
+    const stripe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.95, 0.1, 0.65),
+      new THREE.MeshBasicMaterial({ color: kind === 'medkit' ? 0x4ade80 : 0xfacc15 })
+    );
+    stripe.position.y = 0.42;
+    g.add(box, stripe);
+    g.position.set(cx, cy, cz);
+    root.add(g);
+    caches.push({ id: `ow_cache_${idx}`, mesh: g, position: new THREE.Vector3(cx, cy, cz), kind, collected: false });
+  });
+
+  const hiddenLocations: HiddenLocation[] = [
+    { id: `${mapId}_site_1`, name: `${zones[0]?.name || 'Forward Sector'} Recon Cache`, position: new THREE.Vector3(zones[0]?.centerX || 24, 0, zones[0]?.centerZ || -30), radius: 18, rewardCoins: 25, rewardDiamonds: 1, discovered: false },
+    { id: `${mapId}_site_2`, name: `${zones[1]?.name || 'Outpost Sector'} Intel Vault`, position: new THREE.Vector3(zones[1]?.centerX || -36, 0, zones[1]?.centerZ || -42), radius: 18, rewardCoins: 30, rewardDiamonds: 1, discovered: false },
+    { id: `${mapId}_site_3`, name: `${zones[2]?.name || 'Perimeter'} Tactical Relay`, position: new THREE.Vector3(zones[2]?.centerX || 40, 0, zones[2]?.centerZ || -52), radius: 18, rewardCoins: 35, rewardDiamonds: 1, discovered: false },
+  ];
+
+  // Clean placeholder empty non-hostile marker group (ZERO hostile or T-posed NPCs in Solo Open World!)
+  const missionNpcPos = new THREE.Vector3(-999, -50, -999);
+  const missionNpcMesh = new THREE.Group();
+  missionNpcMesh.visible = false;
+  root.add(missionNpcMesh);
+
+  const rainGeo = new THREE.BufferGeometry();
+  const rPos = new Float32Array(700 * 3);
+  for (let i = 0; i < 700; i++) {
+    rPos[i * 3] = (Math.random() - 0.5) * 90;
+    rPos[i * 3 + 1] = Math.random() * 24;
+    rPos[i * 3 + 2] = (Math.random() - 0.5) * 90;
+  }
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rPos, 3));
+  const rainPoints = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.14, transparent: true, opacity: 0.6 }));
+  rainPoints.visible = false;
+  root.add(rainPoints);
+
+  const getZoneAt = (x: number, z: number): string => {
+    for (const zn of zones) {
+      if (Math.hypot(x - zn.centerX, z - zn.centerZ) <= zn.radius) return zn.name;
+    }
+    return mapLabel;
+  };
+  const isInWater = (x: number, z: number): boolean => {
+    if (mapId !== 'ow_river_forest') return false;
+    const riverZ = 36 + Math.sin(x * 0.025) * 16;
+    return Math.abs(z - riverZ) < 12 && Math.abs(x) > 8.5;
+  };
+
+  return {
+    root, mapId, mapLabel, skyHex, fogHex, sunHex,
+    colliders, doors, vehicles, caches, hiddenLocations, zones,
+    missionNpcPos, missionNpcMesh, waterBounds, rainPoints,
+    worldRadius: 210,
+    getTerrainHeight: getH,
+    getZoneAt, isInWater,
+  };
+}
+

@@ -10,6 +10,7 @@ import { multiplayerSync, type NetCombatEvent } from '../backend/MultiplayerSync
 import {
   BACKPACK_SKINS,
   BOSS_DEFINITIONS,
+  CHARACTERS,
   COLORBLIND_PALETTES,
   COMPANIONS,
   EMOTES,
@@ -48,7 +49,8 @@ import {
   raycastColliders,
   selectAntiSpawnCampPoint,
 } from './BallisticsEngine';
-import { buildOpenWorldFrontier, type BuiltOpenWorld, type DrivableVehicle } from './OpenWorldBuilder';
+import { buildOpenWorldEnvironment, type BuiltOpenWorld, type DrivableVehicle } from './OpenWorldBuilder';
+import { buildRealisticOperator3D, type RealisticOperatorRig } from './RealisticOperatorBuilder';
 import {
   buildTacticalArena,
   isPointInsideZones,
@@ -56,7 +58,7 @@ import {
   type ColliderBox,
   type TacticalArena,
 } from './TacticalArenaBuilder';
-import { buildCharacter3D, buildDrone3D, buildWeapon3D } from './ThreeAssetFactory';
+import { buildDrone3D, buildWeapon3D } from './ThreeAssetFactory';
 import type { TeamId } from '../types/game';
 
 interface Entity3D {
@@ -599,32 +601,29 @@ export class ThreeAREngine {
     });
   }
 
+  private playerThirdPersonRig: RealisticOperatorRig | null = null;
+
   private buildThirdPersonOperator(): void {
     if (this.playerThirdPersonMesh) {
       this.scene.remove(this.playerThirdPersonMesh);
       this.playerThirdPersonMesh = null;
+      this.playerThirdPersonRig = null;
     }
     if (this.config.spectator || this.eliminatedSpectator) return;
     const p = backend.getProfile();
-    const jacket = JACKET_SKINS.find((j) => j.id === p?.jacket_skin) || JACKET_SKINS[0];
-    const outfit = OUTFIT_SKINS.find((o) => o.id === p?.outfit_skin) || OUTFIT_SKINS[0];
-    const mask = MASK_SKINS.find((m) => m.id === p?.mask_skin) || MASK_SKINS[0];
-    const pack = BACKPACK_SKINS.find((b) => b.id === p?.backpack_skin) || BACKPACK_SKINS[0];
-    this.playerThirdPersonMesh = buildCharacter3D(
-      p?.character_id || 'vanguard_ops',
-      '#38bdf8',
-      this.getActiveWeaponId(),
-      {
-        gender: p?.operator_gender || 'male',
-        skinTone: p?.skin_tone || 'tan',
-        hairstyle: p?.hairstyle || 'tactical_fade',
-        jacketColor: jacket.color,
-        pantColor: outfit.pantColor,
-        bootColor: outfit.bootColor,
-        maskColor: mask.color,
-        backpackColor: pack.color,
-      }
-    );
+    const charDef = CHARACTERS.find((c) => c.id === p?.character_id) || CHARACTERS[0];
+    const rig = buildRealisticOperator3D(charDef, {
+      shadows: this.resolveEffectiveGraphics(this.settings.graphics) !== 'normal',
+    });
+    const wId = this.getActiveWeaponId();
+    const wDef = getWeaponById(wId);
+    const custom = backend.getWeaponCustomization(wId);
+    const wMesh = buildWeapon3D(wId, custom, false).group;
+    assetManager.applyWeaponPbrSkin(wMesh, custom.skinId || 'matte_black', wDef.bodyColor);
+    rig.setWeaponAttached(wMesh, wDef.slot === 'primary');
+
+    this.playerThirdPersonRig = rig;
+    this.playerThirdPersonMesh = rig.root;
     this.playerThirdPersonMesh.visible = this.cameraMode === 'tp' && !this.activeVehicle;
     this.scene.add(this.playerThirdPersonMesh);
   }
@@ -895,11 +894,14 @@ export class ThreeAREngine {
     if (!this.openWorld) return;
     this.openWorld.rainPoints.visible = this.weatherMode === 'rain';
     if (this.weatherMode === 'day') {
-      this.renderer.setClearColor(0x6fa6d6, 1);
-      this.scene.fog = new THREE.FogExp2(0x7aa6cc, 0.0045);
-      this.sunLight.color.setHex(0xfff4d6);
-      this.sunLight.intensity = 2.4;
-      this.hemiLight.intensity = 0.95;
+      const sky = this.openWorld.skyHex ?? 0x7cb4e2;
+      const fog = this.openWorld.fogHex ?? 0x89badc;
+      const sun = this.openWorld.sunHex ?? 0xfff5e0;
+      this.renderer.setClearColor(sky, 1);
+      this.scene.fog = new THREE.FogExp2(fog, 0.0042);
+      this.sunLight.color.setHex(sun);
+      this.sunLight.intensity = 2.55;
+      this.hemiLight.intensity = 1.1;
     } else if (this.weatherMode === 'dusk') {
       this.renderer.setClearColor(0x3a2c44, 1);
       this.scene.fog = new THREE.FogExp2(0x4a3548, 0.006);
@@ -1045,12 +1047,12 @@ export class ThreeAREngine {
         }
       }
 
-      assetManager.applyWeaponPbrSkin(weaponGlb, custom.skinId || 'matte_black');
+      assetManager.applyWeaponPbrSkin(weaponGlb, custom.skinId || 'matte_black', def.bodyColor);
       const box = new THREE.Box3().setFromObject(weaponGlb);
       const sz = new THREE.Vector3();
       box.getSize(sz);
       const maxDim = Math.max(sz.x, sz.y, sz.z, 0.1);
-      const targetLen = isPistol ? 0.56 : 1.05;
+      const targetLen = isPistol ? 0.56 : 0.96;
       weaponGlb.scale.setScalar(targetLen / maxDim);
       const cBox = new THREE.Box3().setFromObject(weaponGlb);
       const ctr = new THREE.Vector3();
@@ -1059,71 +1061,102 @@ export class ThreeAREngine {
 
       const holder = new THREE.Group();
       holder.name = 'v7_cad_weapon_holder';
-      holder.position.set(0, 0.04, -0.08);
+      holder.position.set(isPistol ? -0.02 : 0, isPistol ? 0.135 : 0.095, isPistol ? -0.04 : -0.06);
       // Barrel points cleanly straight ahead along -Z (NEVER sideways Math.PI/2!)
       holder.rotation.set(0, 0, 0);
       holder.add(weaponGlb);
 
-      // v7.1 Realistic First-Person Tactical Arms & Gloved Hands (visibly gripping pistol/rifle, ZERO near-plane clipping!)
+      // v8.0.1 Operator-Matched Realistic First-Person Tactical Arms, Fingers & Gloved Hands!
       const prof = backend.getProfile();
-      const jDef = JACKET_SKINS.find((j) => j.id === prof?.jacket_skin) || JACKET_SKINS[0];
-      const sleeveMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(jDef.color || '#3e4d38'), roughness: 0.76, metalness: 0.12 });
-      const gloveMat = new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.62, metalness: 0.18 });
-      const knuckleMat = new THREE.MeshStandardMaterial({ color: 0x8b765b, roughness: 0.45, metalness: 0.32 });
-      const skinMat = new THREE.MeshStandardMaterial({ color: 0xd4a17e, roughness: 0.68, metalness: 0.04 });
+      const selOp = CHARACTERS.find((c) => c.id === prof?.character_id) || CHARACTERS[0];
+      const isOpFemale = selOp.gender === 'female';
+      const isOpGorilla = selOp.category === 'special' || selOp.outfitStyle === 'gorilla_heavy';
+      const armMul = isOpGorilla ? 1.16 : isOpFemale ? 0.85 : 1.0;
+      const sleeveMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(selOp.primaryColor || '#3e4d38'),
+        roughness: isOpGorilla ? 0.36 : 0.76,
+        metalness: isOpGorilla ? 0.62 : 0.12,
+      });
+      const gloveMat = new THREE.MeshStandardMaterial({
+        color: isOpGorilla ? new THREE.Color(selOp.secondaryColor || '#1e2228') : new THREE.Color(0x282e38),
+        roughness: isOpGorilla ? 0.34 : 0.6,
+        metalness: isOpGorilla ? 0.58 : 0.18,
+      });
+      const knuckleMat = new THREE.MeshStandardMaterial({
+        color: isOpGorilla ? new THREE.Color(selOp.visorColor || '#d4a64a') : new THREE.Color(0x6b7280),
+        roughness: 0.38,
+        metalness: 0.55,
+      });
+      const skinMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(isOpGorilla ? (selOp.primaryColor || '#262b32') : (selOp.skinTone || '#d4a17e')),
+        roughness: 0.62,
+        metalness: isOpGorilla ? 0.48 : 0.04,
+      });
 
       const fpHands = new THREE.Group();
       fpHands.name = 'v71_fp_tactical_hands';
-      // Right trigger hand wrapping the grip + thumb + wrist + sleeve
-      const rPalm = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.095, 0.11), gloveMat);
-      rPalm.position.set(0.022, -0.068, isPistol ? 0.08 : 0.14);
-      rPalm.rotation.set(0.16, 0, -0.1);
+      fpHands.position.set(0, 0.032, 0);
+      // Right trigger hand wrapping pistol grip + individual curled fingers + thumb + wrist + sleeve
+      const rPalm = new THREE.Mesh(new THREE.BoxGeometry(0.082 * armMul, 0.088 * armMul, 0.11), gloveMat);
+      rPalm.position.set(0.02, -0.068, isPistol ? 0.088 : 0.14);
+      rPalm.rotation.set(0.16, 0, -0.08);
       fpHands.add(rPalm);
-      const rKnuckle = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.032, 0.062), knuckleMat);
-      rKnuckle.position.set(0.024, -0.036, isPistol ? 0.065 : 0.125);
+      const rKnuckle = new THREE.Mesh(new THREE.BoxGeometry(0.086 * armMul, 0.03, 0.062), knuckleMat);
+      rKnuckle.position.set(0.022, -0.036, isPistol ? 0.068 : 0.12);
       fpHands.add(rKnuckle);
-      const rThumb = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.075, 8), gloveMat);
+      // Curled trigger & grip fingers clearly hugging weapon frame
+      for (let fi = 0; fi < 3; fi++) {
+        const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.011 * armMul, 0.011 * armMul, 0.068, 8), gloveMat);
+        finger.rotation.z = Math.PI / 2;
+        finger.position.set(-0.004, -0.054 - fi * 0.019, (isPistol ? 0.048 : 0.105) + fi * 0.008);
+        fpHands.add(finger);
+      }
+      const rThumb = new THREE.Mesh(new THREE.CylinderGeometry(0.013 * armMul, 0.015 * armMul, 0.076, 8), gloveMat);
       rThumb.rotation.set(Math.PI / 2 - 0.15, 0, 0.25);
-      rThumb.position.set(-0.028, -0.025, isPistol ? 0.055 : 0.115);
+      rThumb.position.set(-0.026, -0.022, isPistol ? 0.055 : 0.11);
       fpHands.add(rThumb);
-      const rWrist = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.075, 10), skinMat);
-      rWrist.rotation.x = Math.PI / 2 - 0.22;
-      rWrist.position.set(0.055, -0.105, isPistol ? 0.16 : 0.22);
+      const rWrist = new THREE.Mesh(new THREE.CylinderGeometry(0.037 * armMul, 0.041 * armMul, 0.078, 10), skinMat);
+      rWrist.rotation.x = Math.PI / 2 - 0.2;
+      rWrist.position.set(0.052, -0.098, isPistol ? 0.168 : 0.22);
       fpHands.add(rWrist);
-      const rForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.062, 0.34, 12), sleeveMat);
-      rForearm.rotation.set(Math.PI / 2 - 0.28, 0, -0.26);
-      rForearm.position.set(0.14, -0.175, isPistol ? 0.30 : 0.36);
+      const rForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.046 * armMul, 0.06 * armMul, 0.36, 12), sleeveMat);
+      rForearm.rotation.set(Math.PI / 2 - 0.22, 0, -0.24);
+      rForearm.position.set(0.135, -0.155, isPistol ? 0.305 : 0.355);
       fpHands.add(rForearm);
 
-      // Left support hand cupping pistol grip or gripping rifle forend + wrist + sleeve
-      const lPalm = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.078, 0.108), gloveMat);
-      lPalm.position.set(isPistol ? -0.036 : -0.025, isPistol ? -0.078 : -0.045, isPistol ? 0.06 : -0.16);
+      // Left support hand cupping pistol grip or gripping rifle forend + fingers + wrist + sleeve
+      const lPalm = new THREE.Mesh(new THREE.BoxGeometry(0.08 * armMul, 0.074 * armMul, 0.106), gloveMat);
+      lPalm.position.set(isPistol ? -0.034 : -0.024, isPistol ? -0.074 : -0.044, isPistol ? 0.068 : -0.155);
       lPalm.rotation.set(0.12, 0.28, 0.24);
       fpHands.add(lPalm);
-      const lKnuckle = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.028, 0.058), knuckleMat);
-      lKnuckle.position.set(isPistol ? -0.045 : -0.032, isPistol ? -0.052 : -0.025, isPistol ? 0.052 : -0.17);
+      const lKnuckle = new THREE.Mesh(new THREE.BoxGeometry(0.084 * armMul, 0.028, 0.056), knuckleMat);
+      lKnuckle.position.set(isPistol ? -0.042 : -0.03, isPistol ? -0.048 : -0.024, isPistol ? 0.058 : -0.165);
       fpHands.add(lKnuckle);
-      const lWrist = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.07, 10), skinMat);
-      lWrist.rotation.set(Math.PI / 2 - 0.2, 0.42, 0.32);
-      lWrist.position.set(isPistol ? -0.095 : -0.095, isPistol ? -0.115 : -0.088, isPistol ? 0.14 : -0.06);
+      const lThumb = new THREE.Mesh(new THREE.CylinderGeometry(0.013 * armMul, 0.015 * armMul, 0.07, 8), gloveMat);
+      lThumb.rotation.set(Math.PI / 2 - 0.1, 0, -0.2);
+      lThumb.position.set(isPistol ? -0.044 : -0.046, isPistol ? -0.032 : -0.012, isPistol ? 0.032 : -0.17);
+      fpHands.add(lThumb);
+      const lWrist = new THREE.Mesh(new THREE.CylinderGeometry(0.035 * armMul, 0.039 * armMul, 0.072, 10), skinMat);
+      lWrist.rotation.set(Math.PI / 2 - 0.18, 0.4, 0.3);
+      lWrist.position.set(isPistol ? -0.092 : -0.092, isPistol ? -0.105 : -0.082, isPistol ? 0.148 : -0.055);
       fpHands.add(lWrist);
-      const lForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.058, 0.36, 12), sleeveMat);
-      lForearm.rotation.set(Math.PI / 2 - 0.24, 0.48, 0.38);
-      lForearm.position.set(isPistol ? -0.20 : -0.21, isPistol ? -0.175 : -0.155, isPistol ? 0.26 : 0.08);
+      const lForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.045 * armMul, 0.056 * armMul, 0.38, 12), sleeveMat);
+      lForearm.rotation.set(Math.PI / 2 - 0.2, 0.44, 0.34);
+      lForearm.position.set(isPistol ? -0.195 : -0.205, isPistol ? -0.155 : -0.142, isPistol ? 0.265 : 0.08);
       fpHands.add(lForearm);
 
       holder.add(fpHands);
 
       // Mount all 8 Gunsmith slots onto the FP weapon cleanly aligned along -Z
       const slotOffsets: Array<[string | null | undefined, [number, number, number], number]> = [
-        [custom.optic, [0, isPistol ? 0.10 : 0.12, isPistol ? -0.02 : -0.05], isPistol ? 0.85 : 0.78],
-        [custom.muzzle, [0, isPistol ? 0.05 : 0.05, isPistol ? -0.32 : -0.56], 0.78],
-        [custom.barrel, [0, isPistol ? 0.05 : 0.05, isPistol ? -0.22 : -0.40], 0.78],
-        [custom.handguard && !isPistol ? custom.handguard : null, [0, 0.03, -0.20], 0.78],
-        [custom.underbarrel && !isPistol ? custom.underbarrel : null, [0, -0.06, -0.22], 0.75],
-        [custom.magazine, [0, -0.10, isPistol ? 0.08 : -0.06], 0.75],
-        [custom.stock && !isPistol ? custom.stock : null, [0, 0.03, 0.30], 0.78],
-        [custom.rail, [isPistol ? 0 : 0.05, isPistol ? 0.01 : 0.04, isPistol ? -0.18 : -0.28], 0.72],
+        [custom.optic, [0, isPistol ? 0.105 : 0.125, isPistol ? -0.02 : -0.05], isPistol ? 0.9 : 0.8],
+        [custom.muzzle, [0, isPistol ? 0.055 : 0.055, isPistol ? -0.36 : -0.58], 0.8],
+        [custom.barrel, [0, isPistol ? 0.055 : 0.055, isPistol ? -0.25 : -0.42], 0.8],
+        [custom.handguard && !isPistol ? custom.handguard : null, [0, 0.03, -0.20], 0.8],
+        [custom.underbarrel && !isPistol ? custom.underbarrel : null, [0, -0.06, -0.22], 0.78],
+        [custom.magazine, [0, -0.105, isPistol ? 0.09 : -0.06], 0.78],
+        [custom.stock && !isPistol ? custom.stock : null, [0, 0.03, 0.32], 0.8],
+        [custom.rail, [isPistol ? 0 : 0.05, isPistol ? 0.015 : 0.04, isPistol ? -0.20 : -0.29], 0.74],
       ];
       for (const [attId, pos, sc] of slotOffsets) {
         if (!attId) continue;
@@ -1154,12 +1187,20 @@ export class ThreeAREngine {
       this.scene.remove(this.arPlacementRing);
       this.arPlacementRing = null;
     }
-    const mapId = this.config.mapId || this.config.room?.map_id || this.config.customRules?.mapId || (this.config.mode === 'open_world' ? 'open_world' : 'tactical_residence');
-    if (mapId === 'open_world' || this.config.mode === 'open_world') {
+    const mapId = this.config.mapId || this.config.room?.map_id || this.config.customRules?.mapId || (this.config.mode === 'open_world' ? 'ow_mountain_valley' : 'tactical_residence');
+    const isOwMap =
+      mapId === 'open_world' ||
+      mapId === 'ow_mountain_valley' ||
+      mapId === 'ow_river_forest' ||
+      mapId === 'ow_urban_industrial' ||
+      mapId === 'ow_desert_outpost' ||
+      this.config.mode === 'open_world';
+    if (isOwMap) {
       const p = backend.getProfile();
       const vSkin = VEHICLE_SKINS.find((v) => v.id === p?.vehicle_skin) || VEHICLE_SKINS[0];
       const gfxTier = this.resolveEffectiveGraphics(this.settings.graphics);
-      this.openWorld = buildOpenWorldFrontier(vSkin.color, vSkin.accent, gfxTier !== 'normal');
+      const resolvedOwId = mapId.startsWith('ow_') || mapId === 'open_world' ? mapId : 'ow_mountain_valley';
+      this.openWorld = buildOpenWorldEnvironment(resolvedOwId, vSkin.color, vSkin.accent, gfxTier !== 'normal');
       this.scene.add(this.openWorld.root);
       this.applyOpenWorldWeather();
       const spawnTerrainY = this.openWorld.getTerrainHeight(0, 4);
@@ -1240,6 +1281,7 @@ export class ThreeAREngine {
       this.startTimeMs = nowPerf;
     }
     this.lastFrameMs = nowPerf;
+    this.spawnProtectionUntil = nowPerf + 6000;
     this.nextDynamicEventAt = nowPerf + 24000;
     this.nextMpCoinSpawnMs = nowPerf + 18000;
 
@@ -1804,12 +1846,13 @@ export class ThreeAREngine {
 
   private initializeEntities(): void {
     if (this.config.mode === 'open_world' && this.openWorld) {
-      // Realistic Open World patrols: enemy soldiers + Predator Military UAV + Tactical Recon Drones
-      this.spawnEnemy('virtual_opponent', { name: 'Syndicate Patrol Alpha', team: 'enemy', isRemote: false });
-      this.spawnEnemy('virtual_opponent', { name: 'Syndicate Patrol Bravo', team: 'enemy', isRemote: false });
-      this.spawnEnemy('virtual_opponent', { name: 'Outpost Marksman', team: 'enemy', isRemote: false });
+      // v8.0.1 STRICT SOLO OPEN WORLD RULE: Military UAV Drones ONLY as hostile enemies (ZERO human bots or robots!)
       this.spawnEnemy('uav_large', { name: 'MQ-9 Predator Strike UAV', team: 'enemy', isRemote: false });
-      this.spawnEnemy('striker_drone', { name: 'Tactical Recon Drone', team: 'enemy', isRemote: false });
+      this.spawnEnemy('uav_large', { name: 'Valkyrie Heavy Combat UAV', team: 'enemy', isRemote: false });
+      this.spawnEnemy('heavy_shield_drone', { name: 'Reaper Tactical Hex-UAV', team: 'enemy', isRemote: false });
+      this.spawnEnemy('striker_drone', { name: 'Viper Medium Strike UAV', team: 'enemy', isRemote: false });
+      this.spawnEnemy('scout_drone', { name: 'Recon Micro-Quad UAV', team: 'enemy', isRemote: false });
+      this.spawnEnemy('scout_drone', { name: 'Perimeter Scout UAV', team: 'enemy', isRemote: false });
       return;
     }
     if (this.config.mode === 'boss_hunt' || this.config.mode === 'coop_boss_raid' || this.config.mode === 'mech_battles' || this.config.mission?.bossId) {
@@ -1993,44 +2036,87 @@ export class ThreeAREngine {
 
     const s = specs[type];
     const built = buildDrone3D(type, s.color, false);
-    // Overlay realistic sculpted tactical drone / Predator Military UAV GLBs
-    const droneGlbKey =
-      type === 'boss_omega' || type === 'boss_leviathan' || type === 'boss_valkyrie'
-        ? 'boss_ion_drone'
-        : type === 'uav_large'
-        ? 'drone_uav_large'
-        : type === 'heavy_shield_drone'
-        ? 'drone_heavy'
-        : type === 'stealth_assassin' || type === 'emp_disruptor'
-        ? 'drone_stealth'
-        : type === 'striker_drone'
-        ? 'drone_striker'
-        : type === 'scout_drone'
-        ? 'drone_scout'
-        : null;
-    if (droneGlbKey) {
-      assetManager.loadShowcaseGlb(droneGlbKey, false).then((glb) => {
-        if (!glb) return;
-        const scl = droneGlbKey === 'boss_ion_drone' ? 0.65 : droneGlbKey === 'drone_uav_large' ? 1.25 : 1.15;
-        glb.scale.setScalar(scl);
-        built.group.add(glb);
-      }).catch(() => {});
+
+    if (type === 'virtual_opponent') {
+      // v8.0.1: Render genuine articulated 3D human operators (visible faces, distinct uniforms & rifles — ZERO T-pose or robot!)
+      while (built.group.children.length > 0) built.group.remove(built.group.children[0]);
+      const humanPool = CHARACTERS.filter((c) => c.category !== 'special');
+      const pickIdx = Math.abs((override?.name || s.name).split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0)) % humanPool.length;
+      const opDef = humanPool[pickIdx] || CHARACTERS[0];
+      const opRig = buildRealisticOperator3D(opDef, { shadows: false });
+      const opWeapon = buildWeapon3D('m4a1', { skinId: 'tactical_black' }, false).group;
+      opRig.setWeaponAttached(opWeapon, false);
+      opRig.updateAnimation('aim', 0, 0.016);
+      built.group.add(opRig.root);
+      built.group.userData.operatorRig = opRig;
+    } else {
+      // Brighten procedural drone hull & overlay prominently scaled, sunlit Military UAV GLBs (Large ~4m, Medium ~2m, Small ~1m)
+      const droneGlbKey =
+        type === 'boss_omega' || type === 'boss_leviathan' || type === 'boss_valkyrie'
+          ? 'boss_ion_drone'
+          : type === 'uav_large'
+          ? 'drone_uav_large'
+          : type === 'heavy_shield_drone'
+          ? 'drone_heavy'
+          : type === 'stealth_assassin' || type === 'emp_disruptor'
+          ? 'drone_stealth'
+          : type === 'striker_drone'
+          ? 'drone_striker'
+          : type === 'scout_drone'
+          ? 'drone_scout'
+          : null;
+      if (droneGlbKey) {
+        assetManager.loadShowcaseGlb(droneGlbKey, false).then((glb) => {
+          if (!glb) return;
+          const scl =
+            droneGlbKey === 'boss_ion_drone' ? 0.78
+            : droneGlbKey === 'drone_uav_large' ? 1.85
+            : droneGlbKey === 'drone_heavy' ? 1.48
+            : droneGlbKey === 'drone_striker' ? 1.32
+            : 1.05;
+          glb.scale.setScalar(scl);
+          // Calibrate UAV PBR materials so aircraft read as crisp sunlit military slate/titanium — NEVER black silhouettes!
+          glb.traverse((o) => {
+            const m = o as THREE.Mesh;
+            if (!m.isMesh) return;
+            const mat = m.material as THREE.MeshStandardMaterial;
+            if (!mat || !mat.isMeshStandardMaterial) return;
+            const nm = (mat.name || '').toLowerCase();
+            if (nm.includes('beacon') || nm.includes('glow')) {
+              mat.emissive = new THREE.Color(nm.includes('red') ? 0xff2e44 : 0x38bdf8);
+              mat.emissiveIntensity = 1.4;
+            } else {
+              const lum = mat.color.r * 0.299 + mat.color.g * 0.587 + mat.color.b * 0.114;
+              if (lum < 0.35) {
+                mat.color.setHex(droneGlbKey === 'drone_uav_large' ? 0x7b8896 : 0x5c6978);
+              }
+              mat.metalness = Math.min(mat.metalness ?? 0.45, 0.52);
+              mat.roughness = Math.max(mat.roughness ?? 0.42, 0.38);
+            }
+            mat.needsUpdate = true;
+          });
+          built.group.add(glb);
+        }).catch(() => {});
+      }
     }
     let pos: THREE.Vector3;
     if (this.openWorld) {
       const patrolSpots: Array<[number, number]> = [
-        [-28, -32],
-        [34, -26],
-        [-18, -74],
-        [52, 24],
-        [-58, 18],
-        [14, -48],
+        [-38, -46],
+        [42, -44],
+        [-28, -68],
+        [46, -62],
+        [-48, 28],
+        [40, 32],
       ];
       const pick = patrolSpots[Math.floor(Math.random() * patrolSpots.length)];
-      const gx = pick[0] + (Math.random() - 0.5) * 10;
-      const gz = pick[1] + (Math.random() - 0.5) * 10;
+      const gx = pick[0] + (Math.random() - 0.5) * 12;
+      const gz = pick[1] + (Math.random() - 0.5) * 12;
       const gy = this.openWorld.getTerrainHeight(gx, gz);
-      const yPos = type === 'virtual_opponent' ? gy : gy + (type === 'uav_large' ? 10.5 : 4.5 + Math.random() * 2.5);
+      const yPos =
+        type === 'virtual_opponent'
+          ? gy
+          : gy + (type === 'uav_large' ? 13.5 : type === 'heavy_shield_drone' ? 9.5 : 6.4 + Math.random() * 2.4);
       pos = new THREE.Vector3(gx, yPos, gz);
     } else if (this.tacticalArena) {
       const openSpots = this.tacticalArena.spawnPoints.length > 0
@@ -2078,7 +2164,7 @@ export class ThreeAREngine {
       color: s.color,
       stunUntil: 0,
       slowUntil: 0,
-      nextShotAt: performance.now() + 1400 + Math.random() * 1800,
+      nextShotAt: performance.now() + (this.openWorld ? 4200 + Math.random() * 2600 : 1800 + Math.random() * 1800),
       hitFlashUntil: 0,
       isRemotePlayer: override?.isRemote,
       magAmmo: type === 'virtual_opponent' ? 10 : 8,
@@ -3554,7 +3640,10 @@ export class ThreeAREngine {
           continue;
         }
         e.magAmmo = (e.magAmmo ?? 8) - 1;
-        e.nextShotAt = now + ((e.isBoss ? 1450 : e.type === 'uav_large' ? 1750 : 2100) + Math.random() * 1400) * diffMult;
+        const baseCd = this.openWorld
+          ? (e.type === 'uav_large' ? 2800 : 3200)
+          : (e.isBoss ? 1450 : e.type === 'uav_large' ? 1750 : 2100);
+        e.nextShotAt = now + (baseCd + Math.random() * 1600) * diffMult;
         const dir = this.camera.position.clone().sub(origin).normalize();
         const bMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(e.color) });
         const bGeo = new THREE.SphereGeometry(e.isBoss ? 0.16 : 0.08, 8, 8);
@@ -3571,8 +3660,10 @@ export class ThreeAREngine {
           }
         } else {
           soundEngine.playDamage(this.computeSpatialPan(origin));
-          const rawDmg = e.isBoss ? 18 : e.type === 'uav_large' ? 15 : e.type === 'heavy_shield_drone' ? 14 : 9;
-          this.applyPlayerDamage(Math.round(rawDmg * this.difficultyMult), e.name);
+          const rawDmg = this.openWorld
+            ? (e.type === 'uav_large' ? 8 : e.type === 'heavy_shield_drone' ? 7 : 5)
+            : (e.isBoss ? 18 : e.type === 'uav_large' ? 15 : e.type === 'heavy_shield_drone' ? 14 : 9);
+          this.applyPlayerDamage(Math.max(2, Math.round(rawDmg * this.difficultyMult)), e.name);
         }
       }
     }
@@ -3635,24 +3726,21 @@ export class ThreeAREngine {
         this.playerPos.z
       );
       this.playerThirdPersonMesh.rotation.y = yaw + Math.PI;
-      const limbs = this.playerThirdPersonMesh.userData.limbs as
-        | { leftLeg: THREE.Group; rightLeg: THREE.Group; leftArm: THREE.Group; rightArm: THREE.Group; upperBody: THREE.Group }
-        | undefined;
-      if (limbs) {
-        // Complete v5.1 3D Character Animation State Machine (Idle, Walk, Sprint, Jump, Crouch, ADS, Fire, Reload, Throw, Flinch)
-        const breathe = Math.sin(now * 0.0032) * 0.025;
-        const jumpTuck = !this.isGrounded ? 0.55 : 0;
-        const stride = isMoving && this.isGrounded ? Math.sin(this.bobPhase) * (activeSprint ? 0.72 : 0.44) : 0;
-        const throwArc = now < this.throwAnimUntil ? Math.sin(((this.throwAnimUntil - now) / 420) * Math.PI) * 1.15 : 0;
-        const reloadLift = this.reloading ? 0.42 : 0;
-        const flinch = now < this.damageFlashUntil ? -0.18 : 0;
-
-        limbs.leftLeg.rotation.x = !this.isGrounded ? -jumpTuck : stride;
-        limbs.rightLeg.rotation.x = !this.isGrounded ? jumpTuck * 0.7 : -stride;
-        limbs.upperBody.position.y = (this.crouching ? -0.28 : 0) + breathe;
-        limbs.upperBody.rotation.x = (activeSprint ? 0.16 : this.crouching ? 0.12 : 0) + flinch;
-        limbs.leftArm.rotation.x = -stride * 0.28 - (this.adsActive ? 0.35 : 0) - reloadLift - throwArc;
-        limbs.rightArm.rotation.x = -this.recoil * 0.24 - (this.adsActive ? 0.32 : 0) - reloadLift * 0.6;
+      if (this.playerThirdPersonRig) {
+        const animState =
+          this.hp <= 0 ? 'death'
+          : now < this.damageFlashUntil ? 'hit'
+          : this.reloading ? 'reload'
+          : !this.isGrounded ? 'jump'
+          : this.crouching ? 'crouch'
+          : this.recoil > 0.2 ? 'fire'
+          : this.adsActive ? 'aim'
+          : isMoving ? (activeSprint ? 'sprint' : 'run')
+          : 'idle';
+        const emoteDef = this.activeEmoteId ? EMOTES.find((e) => e.id === this.activeEmoteId) : null;
+        const emoteDur = emoteDef?.durationSec || 2.6;
+        const emoteElapsed = this.activeEmoteId ? Math.max(0, emoteDur - (this.emoteUntilMs - now) / 1000) : 0;
+        this.playerThirdPersonRig.updateAnimation(animState, now * 0.001, dt, this.activeEmoteId, emoteElapsed, emoteDur);
       }
       // Over-the-right-shoulder Third-Person tactical chase camera
       const distBack = this.adsActive ? 1.85 : 3.15;

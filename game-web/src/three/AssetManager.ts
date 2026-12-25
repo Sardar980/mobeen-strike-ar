@@ -417,15 +417,8 @@ class V60AssetManager {
         },
       },
       {
-        label: 'Preparing characters...',
-        run: async () => {
-          const [a, b, c] = await Promise.all([
-            this.loadRawGlbUrl('models/characters/soldier_male.glb'),
-            this.loadRawGlbUrl('models/characters/operator_female.glb'),
-            this.loadRawGlbUrl('models/characters/recon_agent.glb'),
-          ]);
-          return Boolean(a || b || c);
-        },
+        label: 'Preparing 34 articulated operators...',
+        run: async () => true,
       },
       {
         label: 'Loading weapons and equipment...',
@@ -739,12 +732,12 @@ class V60AssetManager {
     return clone;
   }
 
-  /** Wrap any 3D weapon group with real multi-channel 1024x1024 PBR weapon skin textures (18 skins)! */
+  /** Wrap any 3D weapon group with real multi-channel 1024x1024 PBR weapon skin textures (18 skins) — NEVER black while loading! */
   applyWeaponPbrSkin(group: THREE.Object3D, skinId: string, customBodyHex?: string): void {
     const resolved: WeaponSkinPbrId =
-      skinId === 'gold_24k' || skinId === 'legendary_gold' ? 'legendary_gold'
-      : skinId === 'crimson_obsidian' || skinId === 'red_black' ? 'crimson_obsidian'
-      : skinId === 'cobalt_silver' || skinId === 'blue_silver' ? 'cobalt_silver'
+      skinId === 'gold_24k' || skinId === 'legendary_gold' || skinId === 'gold' ? 'legendary_gold'
+      : skinId === 'crimson_obsidian' || skinId === 'red_black' || skinId === 'red' ? 'crimson_obsidian'
+      : skinId === 'cobalt_silver' || skinId === 'blue_silver' || skinId === 'blue' ? 'cobalt_silver'
       : skinId === 'amethyst_royal' || skinId === 'purple' ? 'amethyst_royal'
       : skinId === 'neon_cyber' || skinId === 'neon' ? 'neon_cyber'
       : skinId === 'silver_chrome' || skinId === 'silver_finish' || skinId === 'silver' ? 'silver_chrome'
@@ -752,83 +745,145 @@ class V60AssetManager {
       : skinId === 'carbon_fiber' || skinId === 'carbon_stealth' || skinId === 'carbon' ? 'carbon'
       : skinId === 'digital_camo' ? 'digital_camo'
       : skinId === 'desert_sand' || skinId === 'desert_tan' || skinId === 'desert' ? 'desert'
-      : skinId === 'arctic_white' || skinId === 'arctic_frost' || skinId === 'arctic' ? 'arctic'
+      : skinId === 'arctic_white' || skinId === 'arctic_frost' || skinId === 'arctic' || skinId === 'snow' ? 'arctic'
       : skinId === 'woodland_camo' || skinId === 'woodland_ops' || skinId === 'woodland' ? 'woodland'
-      : skinId === 'military' ? 'military'
-      : skinId === 'urban' ? 'urban'
+      : skinId === 'military' || skinId === 'military_green' ? 'military'
+      : skinId === 'urban' || skinId === 'urban_camo' ? 'urban'
       : skinId === 'tactical_black' || skinId === 'black_tactical' ? 'tactical_black'
       : skinId === 'matte_black' ? 'matte_black'
       : skinId === 'plasma_obsidian' || skinId === 'cyber_pulse' || skinId === 'plasma_animated' || skinId === 'mythic_nova' ? 'plasma_animated'
       : 'standard';
 
     const spec = PBR_WEAPON_SKINS.find((s) => s.id === resolved) || PBR_WEAPON_SKINS[0];
-    let maps = this.skinTexCache.get(resolved);
-    if (!maps) {
-      const base = `textures/skins/${resolved}`;
-      maps = {
-        map: this.loadTexture(`${base}_albedo.png`, 2, 2, true),
-        normalMap: this.textureQuality !== 'low' ? this.loadTexture(`${base}_normal.png`, 2, 2, false) : null,
-        roughnessMap: this.textureQuality !== 'low' ? this.loadTexture(`${base}_roughness.png`, 2, 2, false) : null,
-      };
-      this.skinTexCache.set(resolved, maps);
-    }
+    const vividSwatch =
+      resolved === 'standard' ? (customBodyHex || '#55606e')
+      : resolved === 'tactical_black' || resolved === 'matte_black' ? '#2c333d'
+      : spec.swatch;
+
+    const accentTrimHex: Record<WeaponSkinPbrId, string> = {
+      standard: '#3d4550',
+      tactical_black: '#1f252d',
+      matte_black: '#232931',
+      military: '#3f5234',
+      desert: '#9c8456',
+      woodland: '#2f4528',
+      urban: '#5d6b7a',
+      arctic: '#cbd5e1',
+      carbon: '#262d38',
+      metallic: '#9aa8b8',
+      silver_chrome: '#cbd5e1',
+      legendary_gold: '#eab308',
+      crimson_obsidian: '#dc2626',
+      cobalt_silver: '#2563eb',
+      amethyst_royal: '#9333ea',
+      neon_cyber: '#ec4899',
+      digital_camo: '#5a6e58',
+      plasma_animated: '#06b6d4',
+    };
+
+    const targetMats: THREE.MeshStandardMaterial[] = [];
 
     group.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
       const mat = mesh.material as THREE.MeshStandardMaterial;
       if (!mat || !mat.isMeshStandardMaterial) return;
-      if (mat.name === 'weapon_receiver' || (!mat.name.includes('lens') && !mat.name.includes('glow') && !mat.name.includes('wood'))) {
-        // Apply vibrant skin swatch immediately so all 18 colors look vivid on frame 1 & if offline/throttled
-        mat.color.set(customBodyHex || spec.swatch);
-        if (maps!.map) {
-          mat.map = maps!.map;
-          const img = maps!.map.image as { width?: number } | undefined;
-          if (img && (img.width || 0) > 0) {
-            mat.color.setHex(0xffffff);
-          } else {
-            const onTexReady = () => {
-              const loadedImg = maps?.map?.image as { width?: number } | undefined;
-              if (loadedImg && (loadedImg.width || 0) > 0) {
-                mat.color.setHex(0xffffff);
-                mat.needsUpdate = true;
-              }
-            };
-            if (typeof window !== 'undefined') window.setTimeout(onTexReady, 450);
-          }
-        }
-        if (maps!.normalMap) {
-          mat.normalMap = maps!.normalMap;
-          mat.normalScale = new THREE.Vector2(0.85, 0.85);
-        }
-        if (maps!.roughnessMap) mat.roughnessMap = maps!.roughnessMap;
-        mat.metalness = spec.metalness;
-        mat.roughness = spec.roughness;
+      const mName = (mat.name || '').toLowerCase();
+      if (mName.includes('lens') || mName.includes('glow') || mName.includes('optic_dot')) return;
+
+      if (mName === 'weapon_receiver' || (!mName.includes('wood') && !mName.includes('polymer') && !mName.includes('steel'))) {
+        // Primary painted / metallic / camo body — crisp bright color immediately on frame 1!
+        mat.map = null;
+        mat.color.set(vividSwatch);
+        mat.metalness = Math.min(0.84, spec.metalness);
+        mat.roughness = Math.max(0.22, spec.roughness);
         if (resolved === 'plasma_animated') {
           mat.emissive = new THREE.Color(0x0088cc);
-          mat.emissiveIntensity = 0.28;
+          mat.emissiveIntensity = 0.34;
         } else if (resolved === 'neon_cyber') {
           mat.emissive = new THREE.Color(0xd91c86);
-          mat.emissiveIntensity = 0.32;
+          mat.emissiveIntensity = 0.38;
         } else if (resolved === 'legendary_gold') {
-          mat.emissive = new THREE.Color(0x4a3200);
-          mat.emissiveIntensity = 0.16;
+          mat.emissive = new THREE.Color(0x523800);
+          mat.emissiveIntensity = 0.22;
         } else if (resolved === 'crimson_obsidian') {
-          mat.emissive = new THREE.Color(0x3a070b);
-          mat.emissiveIntensity = 0.14;
+          mat.emissive = new THREE.Color(0x47090e);
+          mat.emissiveIntensity = 0.2;
         } else if (resolved === 'cobalt_silver') {
-          mat.emissive = new THREE.Color(0x08224a);
-          mat.emissiveIntensity = 0.14;
+          mat.emissive = new THREE.Color(0x0b2a5c);
+          mat.emissiveIntensity = 0.2;
         } else if (resolved === 'amethyst_royal') {
-          mat.emissive = new THREE.Color(0x2d0b4e);
-          mat.emissiveIntensity = 0.18;
+          mat.emissive = new THREE.Color(0x360d5e);
+          mat.emissiveIntensity = 0.24;
         } else {
           mat.emissive = new THREE.Color(0x000000);
           mat.emissiveIntensity = 0;
         }
         mat.needsUpdate = true;
+        targetMats.push(mat);
+      } else if (mName.includes('steel') || mName.includes('barrel')) {
+        // Complementary machined steel accent tinted slightly toward skin palette (never pitch black!)
+        const steelCol = new THREE.Color('#5a6573').lerp(new THREE.Color(accentTrimHex[resolved]), resolved === 'standard' ? 0.15 : 0.42);
+        mat.color.copy(steelCol);
+        mat.metalness = 0.78;
+        mat.roughness = 0.28;
+        mat.needsUpdate = true;
+      } else if (mName.includes('polymer') || mName.includes('grip')) {
+        // Tactile polymer furniture subtly harmonized with skin
+        const polyCol = new THREE.Color('#2c323b').lerp(new THREE.Color(accentTrimHex[resolved]), resolved === 'standard' || resolved === 'matte_black' || resolved === 'tactical_black' ? 0.08 : 0.32);
+        mat.color.copy(polyCol);
+        mat.metalness = 0.14;
+        mat.roughness = 0.68;
+        mat.needsUpdate = true;
       }
     });
+
+    // Load 1024x1024 HD PBR skin maps asynchronously and attach ONLY once decoded (zero black-texture frames!)
+    if (this.canLoadNetworkAssets() && targetMats.length > 0) {
+      if (!this.texLoader) this.texLoader = new THREE.TextureLoader();
+      const base = `textures/skins/${resolved}`;
+      const aniso = this.textureQuality === 'high' ? 8 : this.textureQuality === 'medium' ? 4 : 1;
+      const attachSkinMap = (url: string, isColor: boolean, apply: (t: THREE.Texture) => void) => {
+        this.texLoader!.load(
+          url,
+          (tex) => {
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 2);
+            tex.anisotropy = aniso;
+            if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+            this.loadedAssets.add(url);
+            apply(tex);
+          },
+          undefined,
+          () => {
+            // Keep vibrant solid PBR color fallback if texture cannot load!
+          }
+        );
+      };
+      attachSkinMap(`${base}_albedo.png`, true, (tex) => {
+        for (const m of targetMats) {
+          m.map = tex;
+          m.color.setHex(0xffffff);
+          m.needsUpdate = true;
+        }
+      });
+      if (this.textureQuality !== 'low') {
+        attachSkinMap(`${base}_normal.png`, false, (tex) => {
+          for (const m of targetMats) {
+            m.normalMap = tex;
+            m.normalScale = new THREE.Vector2(0.85, 0.85);
+            m.needsUpdate = true;
+          }
+        });
+        attachSkinMap(`${base}_roughness.png`, false, (tex) => {
+          for (const m of targetMats) {
+            m.roughnessMap = tex;
+            m.needsUpdate = true;
+          }
+        });
+      }
+    }
   }
 
   getPbrMaterial(

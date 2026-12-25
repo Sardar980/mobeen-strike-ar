@@ -207,7 +207,19 @@ export type CharacterId =
   | 'cpl_diego'
   | 'capt_amara'
   | 'spec_nadia'
-  | 'sgt_zara';
+  | 'sgt_zara'
+  // v8.0.1 Expanded Human Roster (18 Male + 12 Female = 30 Human Operators)
+  | 'col_hassan'
+  | 'lt_kenji'
+  | 'maj_fatima'
+  | 'sgt_chloe'
+  | 'lt_priya'
+  | 'cpl_sofia'
+  // v8.0.1 Special Gorilla-Themed Tactical Suit Operators (Separate Special Roster)
+  | 'gorilla_alpha'
+  | 'gorilla_silverback'
+  | 'gorilla_jungle'
+  | 'gorilla_gold';
 
 export interface WeaponDefinition {
   id: WeaponId;
@@ -287,20 +299,25 @@ export interface CharacterDefinition {
   name: string;
   callsign: string;
   gender: 'male' | 'female';
+  category?: 'human' | 'special';
   rigModel?: 'soldier_vanguard' | 'soldier_valkyrie' | 'soldier_heavy' | 'soldier_specops';
+  outfitStyle?: 'plate_carrier' | 'bomber_jacket' | 'officer_coat' | 'swat_rig' | 'desert_rig' | 'arctic_parka' | 'recon_vest' | 'gorilla_heavy';
   rarity: RarityTier;
   description: string;
   primaryColor: string;
+  secondaryColor?: string;
   visorColor: string;
   unlockLevel?: number;
   unlockCost: number;
   currency?: CurrencyType;
   bonusText: string;
-  facialHair?: 'full_beard' | 'trimmed_beard' | 'goatee' | 'stubble' | 'clean_shaven';
+  facialHair?: 'full_beard' | 'trimmed_beard' | 'goatee' | 'stubble' | 'moustache' | 'handlebar' | 'clean_shaven';
   skinTone?: string;
-  hairStyle?: 'buzz' | 'short_tactical' | 'swept' | 'ponytail' | 'bun' | 'braid';
+  eyeColor?: string;
+  ageLook?: 'young' | 'prime' | 'veteran';
+  hairStyle?: 'buzz' | 'short_tactical' | 'swept' | 'long_wavy' | 'ponytail' | 'bun' | 'bob' | 'braid' | 'mohawk' | 'parted_officer';
   hairColor?: string;
-  headgear?: 'fast_helmet' | 'nvg_helmet' | 'boonie_hat' | 'beret' | 'headset' | 'balaclava' | 'none';
+  headgear?: 'fast_helmet' | 'nvg_helmet' | 'boonie_hat' | 'beret' | 'headset' | 'tactical_cap' | 'balaclava' | 'gorilla_helm' | 'none';
   buildScale?: [number, number, number];
   signatureEmote?: EmoteId;
   roleTag?: string;
@@ -383,9 +400,16 @@ export interface WeaponCustomization {
   rail?: GunsmithAttachmentId | null;
 }
 
+export type OpenWorldMapId =
+  | 'ow_mountain_valley'
+  | 'ow_river_forest'
+  | 'ow_urban_industrial'
+  | 'ow_desert_outpost';
+
 export type MapId =
   | 'tactical_residence'
   | 'open_world'
+  | OpenWorldMapId
   | 'urban_outpost'
   | 'industrial_facility'
   | 'desert_outpost'

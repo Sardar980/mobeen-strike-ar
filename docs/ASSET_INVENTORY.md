@@ -1,9 +1,9 @@
-# Mobeen Strike AR v8.0.0 — Verified Bundled Asset Inventory
+# Mobeen Strike AR v8.0.1 — Verified Bundled Asset Inventory
 
 **CREATED BY SARDAR MOBEEN — MOBEEN DIGITAL SOLUTIONS**
 
 - **Total Genuine Assets Bundled:** 310 files (**179.66 MiB** uncompressed)
-- **Unused / Artificial Padding Files:** **0** (100% actively loaded: 24 Realistic Human Operator PBR sets with zero robot models, 27 CAD weapons incl. RPGs, 23 8-slot Gunsmith attachments, 10 throwables, 6 armor/helmet models, Predator Military UAV, 18 HD PBR weapon skins, 12 environment PBR sets, 24 military artworks & 52 weapon-specific/voice WAVs)
+- **Unused / Artificial Padding Files:** **0** (100% actively loaded: 34 Distinct Operators [18 Male + 12 Female + 4 Special Gorilla Tactical], 27 CAD weapons incl. RPGs, 23 8-slot Gunsmith attachments, 10 throwables, 6 armor/helmet models, Predator Military UAV, 18 HD PBR weapon skins, 12 environment PBR sets, 24 military artworks & 52 weapon-specific/voice WAVs)
 - **Optional External Downloadable Asset Pack:** 0 MiB (100% bundled offline-ready inside the signed APK)
 
 ## Category Breakdown

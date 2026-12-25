@@ -908,53 +908,68 @@ export function buildDrone3D(
     return { group, coreMesh, rotors };
   }
 
-  // Realistic Carbon-Fiber & Brushed Aluminum Multi-Rotor UAV Materials
+  // Realistic Military Aviation Slate-Gray & Brushed Titanium Multi-Rotor / Fixed-Wing UAV Materials (NEVER dark silhouettes!)
   const carbonMat = new THREE.MeshStandardMaterial({
-    color: isBoss ? 0x181c24 : type === 'scout_drone' ? 0x262d36 : 0x1e242c,
-    metalness: 0.55,
-    roughness: 0.36,
+    color: isBoss ? 0x525d6b : type === 'uav_large' ? 0x738190 : type === 'scout_drone' ? 0x62707e : 0x5d6a78,
+    metalness: 0.42,
+    roughness: 0.42,
     map: getSteelPlateTexture(1),
     bumpMap: getBrushedMetalBump(),
     bumpScale: 0.008,
   });
   const aluminumMat = new THREE.MeshStandardMaterial({
-    color: 0x3b4450,
-    metalness: 0.85,
-    roughness: 0.28,
+    color: 0x9aa6b4,
+    metalness: 0.58,
+    roughness: 0.32,
   });
   const motorMat = new THREE.MeshStandardMaterial({
-    color: 0x12161c,
-    metalness: 0.88,
-    roughness: 0.25,
+    color: 0x3b4450,
+    metalness: 0.65,
+    roughness: 0.32,
   });
   const rotorMat = new THREE.MeshStandardMaterial({
-    color: 0x161a20,
-    metalness: 0.4,
+    color: 0x2d3540,
+    metalness: 0.35,
     roughness: 0.45,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.85,
   });
   const lensMat = new THREE.MeshStandardMaterial({
-    color: 0x0b2538,
+    color: 0x164e63,
     emissive: accentColor,
-    emissiveIntensity: 0.45,
-    metalness: 0.95,
-    roughness: 0.08,
+    emissiveIntensity: 0.85,
+    metalness: 0.8,
+    roughness: 0.12,
   });
   const navRed = new THREE.MeshBasicMaterial({ color: 0xef4444 });
   const navGreen = new THREE.MeshBasicMaterial({ color: 0x22c55e });
 
-  const isHex = isBoss || type === 'heavy_shield_drone';
+  const isLargeUav = type === 'uav_large';
+  const isHex = isBoss || type === 'heavy_shield_drone' || isLargeUav;
   const armCount = isHex ? 6 : 4;
-  const scale = isBoss ? 1.65 : type === 'heavy_shield_drone' ? 1.25 : type === 'scout_drone' ? 0.78 : 0.96;
-  const armLength = isHex ? 0.74 : 0.58;
+  const scale = isBoss ? 1.75 : isLargeUav ? 1.58 : type === 'heavy_shield_drone' ? 1.32 : type === 'striker_drone' ? 1.12 : 0.85;
+  const armLength = isHex ? 0.78 : 0.6;
 
-  // 1. Sleek Carbon-Fiber Central Avionics Fuselage & Top Battery/GPS Module
+  // 1. Sleek Military Aviation Fuselage & Top Avionics Dome
   const chassisMain = new THREE.Mesh(
-    new THREE.BoxGeometry(isHex ? 0.62 : 0.44, isHex ? 0.22 : 0.16, isHex ? 0.72 : 0.54),
+    new THREE.BoxGeometry(isLargeUav ? 0.68 : isHex ? 0.62 : 0.44, isHex ? 0.24 : 0.17, isLargeUav ? 1.55 : isHex ? 0.72 : 0.54),
     carbonMat
   );
   chassisMain.castShadow = true;
+  if (isLargeUav) {
+    // Swept fixed-wing military Predator/Reaper wings + twin tail stabilizer
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.06, 0.38), aluminumMat);
+    wing.position.set(0, 0.04, 0.05);
+    const tailH = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.05, 0.22), aluminumMat);
+    tailH.position.set(0, 0.12, 0.82);
+    const finL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.28, 0.26), carbonMat);
+    finL.position.set(-0.36, 0.22, 0.82);
+    finL.rotation.z = 0.28;
+    const finR = finL.clone();
+    finR.position.x = 0.36;
+    finR.rotation.z = -0.28;
+    group.add(wing, tailH, finL, finR);
+  }
   const batteryDeck = new THREE.Mesh(
     new THREE.BoxGeometry(isHex ? 0.46 : 0.32, 0.09, isHex ? 0.48 : 0.36),
     aluminumMat

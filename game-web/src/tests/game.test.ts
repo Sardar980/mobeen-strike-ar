@@ -43,7 +43,7 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(WEAPONS.filter((w) => w.slot === 'secondary').length).toBeGreaterThanOrEqual(18);
     expect(EQUIPMENT.length).toBeGreaterThanOrEqual(11);
     expect(Object.keys(RARITY_META)).toEqual(['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']);
-    expect(CHARACTERS.length).toBe(24);
+    expect(CHARACTERS.length).toBe(34);
     expect(COMPANIONS.length).toBe(3);
     expect(BATTLE_PASS_REWARDS.length).toBe(15);
     expect(MISSIONS.length).toBeGreaterThanOrEqual(12);
@@ -320,12 +320,12 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
       expect(url.includes('mobeen-strike-ar.vercel.app') || url.includes('com.sardarmobeen.mobeenstrikear')).toBe(true);
     }
 
-    // All 12 Playable Maps (Tactical Residence + 520m Open World + 8 Tactical Arenas + 2 TDM Arenas)
-    expect(PLAYABLE_MAPS.length).toBe(12);
+    // All 16 Playable Maps (4 New Solo Open World Maps + Classic 520m Frontier + Tactical Residence + 8 Tactical Arenas + 2 TDM Arenas)
+    expect(PLAYABLE_MAPS.length).toBe(16);
     for (const mp of PLAYABLE_MAPS) {
       expect(mp.artwork).toBeTruthy();
     }
-    for (const mp of PLAYABLE_MAPS.filter((m) => m.id !== 'open_world')) {
+    for (const mp of PLAYABLE_MAPS.filter((m) => !m.isOpenWorld && m.id !== 'open_world')) {
       const built = buildTacticalArena('medium', mp.id);
       expect(built.colliders.length).toBeGreaterThan(6);
       expect(built.spawnPoints.length).toBeGreaterThanOrEqual(4);
@@ -439,7 +439,7 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(GUNSMITH_SLOTS.length).toBe(8);
     expect(GUNSMITH_ATTACHMENTS.length).toBe(23);
     expect(PBR_WEAPON_SKINS.length).toBe(18);
-    expect(CHARACTERS.length).toBe(24);
+    expect(CHARACTERS.length).toBe(34);
     expect(ALL_VOICE_CALLOUTS.length).toBe(14);
     expect(ARMOR_VESTS.length).toBe(3);
     expect(HELMET_TIERS.length).toBe(3);
@@ -548,7 +548,7 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
 
     // Verify v8.0.0 asset_inventory.json manifest integrity & 0 unused files
     const inv = JSON.parse(fs.readFileSync(path.join(publicDir, 'asset_inventory.json'), 'utf8'));
-    expect(inv.version).toBe('8.0.0');
+    expect(inv.version).toBe('8.0.1');
     expect(inv.unusedFilesCount).toBe(0);
     expect(inv.totalFiles).toBe(310);
     expect(inv.totalBytes).toBeGreaterThan(170 * 1024 * 1024);
@@ -648,10 +648,11 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(CREATOR_BRANDING).toBe('CREATED BY SARDAR MOBEEN');
     expect(STUDIO_BRANDING).toBe('MOBEEN DIGITAL SOLUTIONS');
 
-    // 2. 24 Realistic Human Operators (16 Male + 8 Female) & 12 Emotes
-    expect(CHARACTERS.length).toBe(24);
-    expect(CHARACTERS.filter((c) => c.gender === 'male').length).toBe(16);
-    expect(CHARACTERS.filter((c) => c.gender === 'female').length).toBe(8);
+    // 2. 34 Operators (18 Male Human + 12 Female Human + 4 Special Gorilla Tactical) & 12 Emotes
+    expect(CHARACTERS.length).toBe(34);
+    expect(CHARACTERS.filter((c) => c.category !== 'special' && c.gender === 'male').length).toBe(18);
+    expect(CHARACTERS.filter((c) => c.category !== 'special' && c.gender === 'female').length).toBe(12);
+    expect(CHARACTERS.filter((c) => c.category === 'special').length).toBe(4);
     expect(EMOTES.length).toBe(12);
     expect(EMOTES.some((e) => e.supportsGroupSync)).toBe(true);
 
@@ -766,5 +767,73 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(saved.fireButtonOffsetX).toBe(-24);
     expect(saved.crosshairSize).toBe(1.3);
   });
+
+  it('v8.0.1: verifies 34 articulated 3D operators (18M/12F/4 Gorilla), 4 distinct Solo Open World maps, brightened UAVs & vivid colorful weapon PBR skins', async () => {
+    const THREE = await import('three');
+    const { buildRealisticOperator3D } = await import('../three/RealisticOperatorBuilder');
+    const { buildOpenWorldEnvironment, computeSpecializedWorldHeight } = await import('../three/OpenWorldBuilder');
+    const { assetManager } = await import('../three/AssetManager');
+
+    // 1. 34 Operators: 18 Male Human + 12 Female Human + 4 Special Gorilla Tactical; default human faces uncovered
+    const humans = CHARACTERS.filter((c) => c.category !== 'special');
+    const specials = CHARACTERS.filter((c) => c.category === 'special');
+    expect(humans.filter((c) => c.gender === 'male').length).toBe(18);
+    expect(humans.filter((c) => c.gender === 'female').length).toBe(12);
+    expect(specials.length).toBe(4);
+    expect(humans.every((c) => c.headgear !== 'balaclava')).toBe(true);
+
+    // 2. RealisticOperatorBuilder builds genuinely distinct articulated 3D rigs for Male, Female & Special Gorilla
+    const maleRig = buildRealisticOperator3D(CHARACTERS.find((c) => c.id === 'captain_farooq')!, { shadows: false });
+    const femaleRig = buildRealisticOperator3D(CHARACTERS.find((c) => c.id === 'valkyrie_prime')!, { shadows: false });
+    const gorillaRig = buildRealisticOperator3D(CHARACTERS.find((c) => c.id === 'gorilla_alpha')!, { shadows: false });
+    expect(maleRig.isFemale).toBe(false);
+    expect(femaleRig.isFemale).toBe(true);
+    expect(gorillaRig.isSpecialGorilla).toBe(true);
+    expect(maleRig.bones.eyelidL).toBeTruthy();
+    expect(femaleRig.bones.eyelidL).toBeTruthy();
+    // Verify live locomotion & emote animations update bones cleanly without throwing
+    maleRig.updateAnimation('run', 1.2, 0.016, 'salute', 0.8, 2.4);
+    femaleRig.updateAnimation('aim', 2.0, 0.016, 'celebrate', 1.0, 2.6);
+    gorillaRig.updateAnimation('idle', 0.5, 0.016, 'battle_cry', 0.6, 2.5);
+
+    // 3. 4 Genuinely Distinct Solo Open World Environments (distinct heightfields, atmosphere, architecture & vehicles)
+    const owIds = ['ow_mountain_valley', 'ow_river_forest', 'ow_urban_industrial', 'ow_desert_outpost'] as const;
+    const skies = new Set<number>();
+    for (const id of owIds) {
+      const env = buildOpenWorldEnvironment(id, '#4a5540', '#1e251a', false);
+      expect(env.mapId).toBe(id);
+      expect(env.colliders.length).toBeGreaterThanOrEqual(4);
+      expect(env.vehicles.length).toBeGreaterThanOrEqual(3);
+      expect(env.skyHex).toBeTruthy();
+      skies.add(env.skyHex!);
+    }
+    expect(skies.size).toBe(4);
+    expect(computeSpecializedWorldHeight('ow_mountain_valley', 120, -140)).toBeGreaterThan(20);
+    expect(computeSpecializedWorldHeight('ow_river_forest', 24, -27)).toBeLessThan(-1.0);
+    expect(computeSpecializedWorldHeight('ow_desert_outpost', 115, -95)).toBeGreaterThan(15);
+
+    // 4. Vivid Colorful Weapon PBR Skins produce distinct, bright non-black materials on frame 1
+    const sampleMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.2, 0.2, 0.8),
+      new THREE.MeshStandardMaterial({ name: 'weapon_receiver', color: 0x050505 })
+    );
+    const seenHex = new Set<number>();
+    for (const skId of ['legendary_gold', 'crimson_obsidian', 'cobalt_silver', 'amethyst_royal', 'desert', 'woodland', 'arctic']) {
+      assetManager.applyWeaponPbrSkin(sampleMesh, skId);
+      const colHex = (sampleMesh.material as { color: { getHex(): number } }).color.getHex();
+      expect(colHex).not.toBe(0x000000);
+      seenHex.add(colHex);
+    }
+    expect(seenHex.size).toBe(7);
+
+    // 5. Large, Medium & Small Military UAVs have distinct sunlit scales (Large > Medium > Small)
+    const { buildDrone3D } = await import('../three/ThreeAssetFactory');
+    const uavLarge = buildDrone3D('uav_large', '#f59e0b', false);
+    const uavMed = buildDrone3D('heavy_shield_drone', '#f97316', false);
+    const uavSmall = buildDrone3D('scout_drone', '#38bdf8', false);
+    expect(uavLarge.group.scale.x).toBeGreaterThan(uavMed.group.scale.x);
+    expect(uavMed.group.scale.x).toBeGreaterThan(uavSmall.group.scale.x);
+  });
 });
+
 

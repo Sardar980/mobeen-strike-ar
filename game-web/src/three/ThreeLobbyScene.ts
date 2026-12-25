@@ -1,23 +1,23 @@
-// Mobeen Strike AR v8.0.0 — Realistic Skeletal-Rigged Human Operator 3D Command Hangar & Emotes Scene
-// Created by Sardar Mobeen — Mobeen Digital Solutions
-// Uses ONLY realistic skeletal-rigged human operator GLBs (soldier_male, operator_female, recon_agent),
-// bone-attached weapon grip, 24 distinct operator appearances (headgear/beards/skin/build/PBR uniforms),
-// natural breathing/head micro-movement, 360° rotation/zoom, and 12 live blended Character Emotes.
+// Mobeen Strike AR v8.0.1 — Realistic Full-Body 3D Human & Gorilla Tactical Operator Lobby / Showroom Scene
+// CREATED BY SARDAR MOBEEN — MOBEEN DIGITAL SOLUTIONS
+// Renders all 34 distinct articulated 3D operators (18 Male, 12 Female, 4 Special Gorilla Tactical) with visible
+// sculpted faces, distinct anatomy, 10 hairstyles, 7 facial hair styles, 8 modular uniforms, equipped 3D weapon
+// held cleanly in hands with real PBR skin, 360° drag rotation, face-to-boot smooth zoom & all 12 live Emotes.
 
 import * as THREE from 'three';
-import { CHARACTERS, EMOTES } from '../data/catalog';
+import { CHARACTERS, EMOTES, getWeaponById } from '../data/catalog';
 import type { CharacterId, EmoteId, GraphicsPreset, WeaponId } from '../types/game';
-import { assetManager, resolveCharacterModelId, type CharacterModelId } from './AssetManager';
+import { assetManager } from './AssetManager';
 import { applyTacticalEnvironment, getSteelPlateTexture } from './PbrMaterials';
-import type { CharacterOutfitOptions } from './ThreeAssetFactory';
+import { buildRealisticOperator3D, type OperatorBuildOverrides, type RealisticOperatorRig } from './RealisticOperatorBuilder';
+import { buildWeapon3D, type CharacterOutfitOptions } from './ThreeAssetFactory';
 
 export class ThreeLobbyScene {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private operatorRoot = new THREE.Group();
-  private mixer: THREE.AnimationMixer | null = null;
-  private activeAction: THREE.AnimationAction | null = null;
+  private currentRig: RealisticOperatorRig | null = null;
   private clock = new THREE.Clock();
   private patrolDrones: Array<{ group: THREE.Group; angle: number; radius: number; height: number; speed: number }> = [];
   private holoRing1: THREE.Mesh;
@@ -27,8 +27,8 @@ export class ThreeLobbyScene {
   private running = false;
   private disposed = false;
   private userRotY = 0;
-  private targetCamZ = 3.15;
-  private currentCamZ = 3.15;
+  private targetCamZ = 3.05;
+  private currentCamZ = 3.05;
   private dragging = false;
   private lastX = 0;
   private canvas: HTMLCanvasElement;
@@ -36,16 +36,11 @@ export class ThreeLobbyScene {
   private currentCharacterId: CharacterId;
   private currentWeaponId: WeaponId;
   private currentSkinId = 'matte_black';
+  private currentOverrides: OperatorBuildOverrides = {};
+  private weaponLoadToken = 0;
   private startupMode = false;
+  private currentHeightScale = 1.0;
 
-  // Skeletal bone references for realistic hand-grip, subtle breathing, head look & live 12-Emote blending
-  private rightHandBone: THREE.Object3D | null = null;
-  private rightArmBone: THREE.Object3D | null = null;
-  private rightForeArmBone: THREE.Object3D | null = null;
-  private leftArmBone: THREE.Object3D | null = null;
-  private headBone: THREE.Object3D | null = null;
-  private spineBone: THREE.Object3D | null = null;
-  private hipsBone: THREE.Object3D | null = null;
   private activeEmote: EmoteId | null = null;
   private emoteStartSec = 0;
   private emoteDurationSec = 2.6;
@@ -71,13 +66,14 @@ export class ThreeLobbyScene {
     this.currentSkinId = opts.skinId || 'matte_black';
     this.startupMode = Boolean(opts.startupMode);
     if (this.startupMode) {
-      this.targetCamZ = 2.75;
-      this.currentCamZ = 2.75;
+      this.targetCamZ = 2.65;
+      this.currentCamZ = 2.65;
     }
+
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !isLow, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(isLow ? 1 : Math.min(window.devicePixelRatio || 1, isUltra ? 2.0 : 1.5));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.22;
+    this.renderer.toneMappingExposure = 1.24;
     if (this.shadows) {
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -86,16 +82,16 @@ export class ThreeLobbyScene {
     this.scene = new THREE.Scene();
     applyTacticalEnvironment(this.renderer, this.scene);
 
-    // Frame complete head-to-toe realistic human operator cleanly across mobile & desktop
-    this.camera = new THREE.PerspectiveCamera(38, 1, 0.1, 60);
-    this.camera.position.set(0, 1.08, this.currentCamZ);
+    // Frame complete head-to-boots human operator clearly in center of viewport
+    this.camera = new THREE.PerspectiveCamera(36, 1, 0.08, 60);
+    this.camera.position.set(0, 1.06, this.currentCamZ);
     this.camera.lookAt(0, 0.96, 0);
 
-    // Cinematic Military Command Hangar 3-Point + Warm Amber Rim Lighting
-    this.scene.add(new THREE.HemisphereLight(0xdbeafe, 0x161b22, 1.08));
+    // Studio 3-Point Military Command Center Lighting (warm key, cool rim, clean front face fill)
+    this.scene.add(new THREE.HemisphereLight(0xeef6ff, 0x1d2430, 1.25));
 
-    const keyLight = new THREE.DirectionalLight(0xfff1dc, 2.85);
-    keyLight.position.set(3.4, 5.8, 4.4);
+    const keyLight = new THREE.DirectionalLight(0xfff4e2, 2.8);
+    keyLight.position.set(3.2, 5.4, 4.6);
     if (this.shadows) {
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.set(isUltra ? 2048 : 1024, isUltra ? 2048 : 1024);
@@ -104,37 +100,42 @@ export class ThreeLobbyScene {
     }
     this.scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.9);
-    rimLight.position.set(-3.8, 3.2, -3.2);
+    const faceFill = new THREE.DirectionalLight(0xdbeafe, 1.15);
+    faceFill.position.set(-2.4, 2.2, 3.8);
+    this.scene.add(faceFill);
+
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.85);
+    rimLight.position.set(-3.6, 3.0, -3.2);
     this.scene.add(rimLight);
 
-    const warmSpot = new THREE.PointLight(0xd4a64a, 2.3, 12);
-    warmSpot.position.set(2.4, 2.5, -2.0);
+    const warmSpot = new THREE.PointLight(0xd4a64a, 2.1, 12);
+    warmSpot.position.set(2.4, 2.6, -2.0);
     this.scene.add(warmSpot);
 
+    // Brushed steel command pedestal with realistic floor contact shadow
     const floorTex = getSteelPlateTexture(4);
     const pedestalMat = new THREE.MeshStandardMaterial({
       map: floorTex,
-      color: 0x1c232d,
-      metalness: 0.84,
-      roughness: 0.26,
+      color: 0x202833,
+      metalness: 0.78,
+      roughness: 0.28,
     });
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 1.15, 0.08, 44), pedestalMat);
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.12, 0.08, 48), pedestalMat);
     pedestal.position.y = -0.04;
     pedestal.receiveShadow = this.shadows;
     this.scene.add(pedestal);
 
     this.holoRing1 = new THREE.Mesh(
-      new THREE.TorusGeometry(1.04, 0.011, 8, 56),
-      new THREE.MeshBasicMaterial({ color: 0xd4a64a, transparent: true, opacity: 0.62 })
+      new THREE.TorusGeometry(0.98, 0.011, 8, 56),
+      new THREE.MeshBasicMaterial({ color: 0xd4a64a, transparent: true, opacity: 0.65 })
     );
     this.holoRing1.rotation.x = Math.PI / 2;
     this.holoRing1.position.y = 0.014;
     this.scene.add(this.holoRing1);
 
     this.holoRing2 = new THREE.Mesh(
-      new THREE.TorusGeometry(1.32, 0.007, 8, 56),
-      new THREE.MeshBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.36 })
+      new THREE.TorusGeometry(1.24, 0.007, 8, 56),
+      new THREE.MeshBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.34 })
     );
     this.holoRing2.rotation.x = Math.PI / 2;
     this.holoRing2.position.y = 0.016;
@@ -142,13 +143,15 @@ export class ThreeLobbyScene {
 
     this.scene.add(this.operatorRoot);
 
-    const modelId = resolveCharacterModelId(opts.characterId, opts.outfit?.gender);
-    void this.loadOperatorModel(modelId, opts.outfit?.jacketColor || opts.armorColor, opts.characterId, opts.weaponId, this.currentSkinId);
+    this.currentOverrides = {
+      shadows: this.shadows,
+    };
+    this.rebuildOperator(opts.characterId, opts.weaponId, this.currentSkinId, this.currentOverrides);
 
-    // Subtle orbiting military recon UAVs overhead in hangar
+    // Subtle distant military UAV patrol silhouettes overhead in hangar background
     const droneSpecs: Array<{ id: 'drone_scout' | 'drone_uav_large'; radius: number; height: number; speed: number; angle: number; scale: number }> = [
-      { id: 'drone_scout', radius: 2.8, height: 2.25, speed: 0.42, angle: 0.5, scale: 0.46 },
-      { id: 'drone_uav_large', radius: 4.2, height: 2.85, speed: -0.24, angle: 3.1, scale: 0.26 },
+      { id: 'drone_scout', radius: 3.1, height: 2.35, speed: 0.38, angle: 0.5, scale: 0.42 },
+      { id: 'drone_uav_large', radius: 4.5, height: 2.95, speed: -0.22, angle: 3.1, scale: 0.25 },
     ];
     for (const ds of droneSpecs) {
       const container = new THREE.Group();
@@ -161,7 +164,7 @@ export class ThreeLobbyScene {
       });
     }
 
-    const count = isLow ? 36 : isUltra ? 150 : 96;
+    const count = isLow ? 32 : isUltra ? 130 : 80;
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       pos[i * 3] = (Math.random() - 0.5) * 9.0;
@@ -172,7 +175,7 @@ export class ThreeLobbyScene {
     pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.particles = new THREE.Points(
       pGeo,
-      new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.024, transparent: true, opacity: 0.36 })
+      new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.022, transparent: true, opacity: 0.32 })
     );
     this.scene.add(this.particles);
 
@@ -187,7 +190,7 @@ export class ThreeLobbyScene {
     this.animate();
   }
 
-  /** Play any of the 12 realistic military/social emotes on the live 3D operator */
+  /** Play any of the 12 realistic military/social emotes on the exact currently selected operator */
   playEmote(emoteId: EmoteId): void {
     const def = EMOTES.find((e) => e.id === emoteId);
     this.activeEmote = emoteId;
@@ -195,122 +198,78 @@ export class ThreeLobbyScene {
     this.emoteDurationSec = def?.durationSec || 2.6;
   }
 
-  async setCharacter(characterId: CharacterId, weaponId?: WeaponId, skinId?: string, gender?: 'male' | 'female', tint?: string): Promise<void> {
+  /** Immediately switch the displayed 3D operator (Male / Female / Special Gorilla) and equipped weapon/skin */
+  async setCharacter(
+    characterId: CharacterId,
+    weaponId?: WeaponId,
+    skinId?: string,
+    _gender?: 'male' | 'female',
+    _tint?: string,
+    overrides?: OperatorBuildOverrides
+  ): Promise<void> {
     this.currentCharacterId = characterId;
     if (weaponId) this.currentWeaponId = weaponId;
     if (skinId) this.currentSkinId = skinId;
-    const modelId = resolveCharacterModelId(characterId, gender);
-    await this.loadOperatorModel(modelId, tint, characterId, this.currentWeaponId, this.currentSkinId);
+    this.currentOverrides = { ...this.currentOverrides, ...(overrides || {}), shadows: this.shadows };
+    this.rebuildOperator(this.currentCharacterId, this.currentWeaponId, this.currentSkinId, this.currentOverrides);
   }
 
+  /** Backwards-compatible alias for older rig-preview callers */
   async loadOperatorModel(
-    modelId: CharacterModelId,
+    _modelId: string,
     _outfitTintHex?: string,
     characterId?: CharacterId,
     weaponId?: WeaponId,
     skinId?: string
   ): Promise<void> {
-    const rig = await assetManager.loadCharacterRig(modelId, this.shadows);
-    if (!rig || this.disposed) return;
+    await this.setCharacter(characterId || this.currentCharacterId, weaponId, skinId);
+  }
 
+  private rebuildOperator(
+    characterId: CharacterId,
+    weaponId: WeaponId,
+    skinId: string,
+    overrides: OperatorBuildOverrides
+  ): void {
+    if (this.disposed) return;
     while (this.operatorRoot.children.length > 0) {
       this.operatorRoot.remove(this.operatorRoot.children[0]);
     }
-    if (this.mixer) {
-      this.mixer.stopAllAction();
-      this.mixer = null;
-    }
-    this.rightHandBone = null;
-    this.rightArmBone = null;
-    this.rightForeArmBone = null;
-    this.leftArmBone = null;
-    this.headBone = null;
-    this.spineBone = null;
-    this.hipsBone = null;
 
-    const model = rig.group;
-    const charKey = characterId || this.currentCharacterId;
-    const charDef = CHARACTERS.find((c) => c.id === charKey);
+    const charDef = CHARACTERS.find((c) => c.id === characterId) || CHARACTERS[0];
+    const rig = buildRealisticOperator3D(charDef, overrides);
+    this.currentRig = rig;
+    this.operatorRoot.add(rig.root);
 
-    // Normalize bounding box to realistic human stature + operator-specific build proportions
-    const box = new THREE.Box3().setFromObject(model);
-    const size = new THREE.Vector3();
-    box.getSize(size);
-    const targetH = charDef?.gender === 'female' ? 1.72 : 1.82;
-    const baseScale = size.y > 0.05 ? targetH / size.y : 1;
-    const bScale = charDef?.buildScale || [1, 1, 1];
-    model.scale.set(baseScale * bScale[0], baseScale * bScale[1], baseScale * bScale[2]);
+    // Frame full head-to-boots with generous top/bottom HUD clearance for ALL operators (including 1.24x Gorilla suits!)
+    const hScale = rig.isSpecialGorilla ? 1.24 : rig.isFemale ? 0.96 : 1.02;
+    this.currentHeightScale = hScale;
+    const idealZ = rig.isSpecialGorilla ? 4.85 : 4.18;
+    this.targetCamZ = idealZ;
+    this.currentCamZ = idealZ;
 
-    const scaledBox = new THREE.Box3().setFromObject(model);
-    const center = new THREE.Vector3();
-    scaledBox.getCenter(center);
-    model.position.x -= center.x;
-    model.position.z -= center.z;
-    model.position.y -= scaledBox.min.y;
+    // Mount the operator's currently equipped 3D weapon + colorful PBR skin directly in hands (ZERO floating gun!)
+    const wDef = getWeaponById(weaponId);
+    const isPistol = wDef.slot === 'primary';
+    const token = ++this.weaponLoadToken;
 
-    if (modelId === 'soldier_male') {
-      model.rotation.y = Math.PI;
-    }
+    // Immediate procedural weapon fallback so operator NEVER stands empty-handed while GLB resolves
+    const immediateWeapon = buildWeapon3D(weaponId, { skinId }, false).group;
+    assetManager.applyWeaponPbrSkin(immediateWeapon, skinId, wDef.bodyColor);
+    rig.setWeaponAttached(immediateWeapon, isPistol);
 
-    // Apply dedicated 1024x1024 HD PBR uniform + realistic facial skin tone, headgear, beard & pack
-    assetManager.applyCharacterPbrTexture(model, charKey, charDef ? {
-      skinTone: charDef.skinTone,
-      primaryColor: charDef.primaryColor,
-      facialHair: charDef.facialHair,
-      headgear: charDef.headgear,
-      hairColor: charDef.hairColor,
-      buildScale: charDef.buildScale,
-    } : undefined);
-
-    // Discover skeletal bones for direct hand weapon rigging, breathing, head look & live emotes
-    model.traverse((obj) => {
-      const n = obj.name.toLowerCase();
-      if (!this.rightHandBone && (n.includes('righthand') || n.endsWith('hand_r') || n.includes('r_hand'))) this.rightHandBone = obj;
-      if (!this.rightArmBone && (n.includes('rightarm') || n.includes('upperarm_r'))) this.rightArmBone = obj;
-      if (!this.rightForeArmBone && (n.includes('rightforearm') || n.includes('lowerarm_r'))) this.rightForeArmBone = obj;
-      if (!this.leftArmBone && (n.includes('leftarm') || n.includes('upperarm_l'))) this.leftArmBone = obj;
-      if (!this.headBone && (n.includes('head') && !n.includes('end') && !n.includes('mesh'))) this.headBone = obj;
-      if (!this.spineBone && (n.includes('spine2') || n.includes('spine1') || n === 'spine')) this.spineBone = obj;
-      if (!this.hipsBone && n.includes('hips')) this.hipsBone = obj;
+    void assetManager.loadWeaponGlb(weaponId, this.shadows).then((wGlb) => {
+      if (!wGlb || this.disposed || token !== this.weaponLoadToken || this.currentRig !== rig) return;
+      assetManager.applyWeaponPbrSkin(wGlb, skinId, wDef.bodyColor);
+      rig.setWeaponAttached(wGlb, isPistol);
     });
-
-    this.operatorRoot.add(model);
-
-    // Mount the operator's equipped 3D weapon directly into the Right Hand bone (NO floating guns!)
-    const wId = weaponId || this.currentWeaponId;
-    void assetManager.loadWeaponGlb(wId, this.shadows).then((wGlb) => {
-      if (!wGlb || this.disposed) return;
-      const wBox = new THREE.Box3().setFromObject(wGlb);
-      const wSize = new THREE.Vector3();
-      wBox.getSize(wSize);
-      const maxD = Math.max(wSize.x, wSize.y, wSize.z, 0.1);
-      assetManager.applyWeaponPbrSkin(wGlb, skinId || this.currentSkinId);
-
-      if (this.rightHandBone) {
-        const invScale = 1 / Math.max(0.01, baseScale);
-        wGlb.scale.setScalar((0.72 / maxD) * invScale);
-        wGlb.position.set(0.02 * invScale, 0.08 * invScale, 0.04 * invScale);
-        wGlb.rotation.set(Math.PI * 0.45, 0.25, -Math.PI * 0.42);
-        this.rightHandBone.add(wGlb);
-      } else {
-        wGlb.scale.setScalar(0.76 / maxD);
-        wGlb.position.set(0.14, 1.06, 0.22);
-        wGlb.rotation.set(0.22, -1.18, -0.18);
-        this.operatorRoot.add(wGlb);
-      }
-    });
-
-    if (rig.animations.length > 0) {
-      this.mixer = new THREE.AnimationMixer(model);
-      const idleClip = rig.animations.find((c) => /idle/i.test(c.name)) || rig.animations[0];
-      this.activeAction = this.mixer.clipAction(idleClip);
-      this.activeAction.play();
-    }
   }
 
-  /** Zoom camera smoothly in/out on the 3D operator (distance 1.8m..4.2m) */
+  /** Smooth camera zoom from close-up face inspection to full head-to-boots view */
   setZoomDelta(delta: number): void {
-    this.targetCamZ = Math.max(1.8, Math.min(4.2, this.targetCamZ + delta));
+    const minZ = 1.35 * this.currentHeightScale;
+    const maxZ = 5.4 * this.currentHeightScale;
+    this.targetCamZ = Math.max(minZ, Math.min(maxZ, this.targetCamZ + delta));
   }
 
   private resize = (): void => {
@@ -328,83 +287,15 @@ export class ThreeLobbyScene {
   };
   private onMove = (e: PointerEvent): void => {
     if (!this.dragging) return;
-    this.userRotY += (e.clientX - this.lastX) * 0.012;
+    this.userRotY += (e.clientX - this.lastX) * 0.013;
     this.lastX = e.clientX;
   };
   private onUp = (): void => {
     this.dragging = false;
   };
   private onWheel = (e: WheelEvent): void => {
-    this.setZoomDelta(e.deltaY > 0 ? 0.25 : -0.25);
+    this.setZoomDelta(e.deltaY > 0 ? 0.24 : -0.24);
   };
-
-  private applyProceduralLifeAndEmotes(sec: number): void {
-    // 1. Natural living breathing & subtle head scan
-    if (this.spineBone) {
-      this.spineBone.rotation.x += Math.sin(sec * 1.9) * 0.025;
-    }
-    if (this.headBone) {
-      this.headBone.rotation.y += Math.sin(sec * 0.72) * 0.11;
-      this.headBone.rotation.x += Math.sin(sec * 1.15) * 0.03;
-    }
-
-    // 2. Smooth 12-Emote procedural animation layer
-    if (!this.activeEmote) return;
-    const elapsed = sec - this.emoteStartSec;
-    if (elapsed >= this.emoteDurationSec) {
-      this.activeEmote = null;
-      this.operatorRoot.position.y = 0;
-      return;
-    }
-    const p = elapsed / this.emoteDurationSec;
-    const env = Math.sin(Math.min(1, p * 4) * (Math.PI / 2)) * Math.sin(Math.min(1, (1 - p) * 4) * (Math.PI / 2));
-
-    switch (this.activeEmote) {
-      case 'salute':
-      case 'group_salute':
-        if (this.rightArmBone) { this.rightArmBone.rotation.x -= 1.35 * env; this.rightArmBone.rotation.z -= 0.45 * env; }
-        if (this.rightForeArmBone) { this.rightForeArmBone.rotation.z -= 1.45 * env; }
-        break;
-      case 'wave':
-        if (this.rightArmBone) { this.rightArmBone.rotation.x -= 1.55 * env; this.rightArmBone.rotation.z += Math.sin(elapsed * 9) * 0.35 * env; }
-        if (this.rightForeArmBone) { this.rightForeArmBone.rotation.z -= 0.65 * env; }
-        break;
-      case 'tactical_point':
-        if (this.leftArmBone) { this.leftArmBone.rotation.x -= 1.25 * env; }
-        if (this.spineBone) { this.spineBone.rotation.y += 0.18 * env; }
-        break;
-      case 'thumbs_up':
-        if (this.leftArmBone) { this.leftArmBone.rotation.x -= 0.95 * env; }
-        if (this.headBone) { this.headBone.rotation.x += Math.sin(elapsed * 5) * 0.12 * env; }
-        break;
-      case 'celebrate':
-      case 'squad_rally':
-      case 'battle_cry':
-        if (this.rightArmBone) { this.rightArmBone.rotation.x -= (1.6 + Math.sin(elapsed * 8) * 0.25) * env; }
-        if (this.leftArmBone) { this.leftArmBone.rotation.x -= (1.5 + Math.cos(elapsed * 8) * 0.25) * env; }
-        this.operatorRoot.position.y = Math.abs(Math.sin(elapsed * 6.5)) * 0.11 * env;
-        break;
-      case 'laugh':
-        if (this.spineBone) { this.spineBone.rotation.x -= (0.14 + Math.sin(elapsed * 14) * 0.07) * env; }
-        if (this.headBone) { this.headBone.rotation.x -= 0.22 * env; }
-        break;
-      case 'sit_rest':
-        this.operatorRoot.position.y = -0.34 * env;
-        if (this.spineBone) { this.spineBone.rotation.x += 0.22 * env; }
-        break;
-      case 'victory_dance':
-        if (this.spineBone) { this.spineBone.rotation.z += Math.sin(elapsed * 7.5) * 0.18 * env; }
-        if (this.rightArmBone) { this.rightArmBone.rotation.x -= (1.1 + Math.sin(elapsed * 7.5) * 0.45) * env; }
-        if (this.leftArmBone) { this.leftArmBone.rotation.x -= (1.1 - Math.sin(elapsed * 7.5) * 0.45) * env; }
-        this.operatorRoot.position.y = Math.abs(Math.sin(elapsed * 7.5)) * 0.08 * env;
-        break;
-      case 'weapon_check':
-        if (this.rightArmBone) { this.rightArmBone.rotation.x -= 0.65 * env; }
-        if (this.leftArmBone) { this.leftArmBone.rotation.x -= 0.72 * env; }
-        if (this.headBone) { this.headBone.rotation.y += Math.sin(elapsed * 3.5) * 0.25 * env; }
-        break;
-    }
-  }
 
   private animate = (): void => {
     if (!this.running) return;
@@ -412,26 +303,40 @@ export class ThreeLobbyScene {
     const dt = Math.min(0.05, this.clock.getDelta());
     const sec = this.clock.elapsedTime;
 
-    if (this.mixer) this.mixer.update(dt);
-    this.applyProceduralLifeAndEmotes(sec);
+    if (this.currentRig) {
+      let emoteArg: EmoteId | null = this.activeEmote;
+      let emoteElapsed = 0;
+      if (this.activeEmote) {
+        emoteElapsed = sec - this.emoteStartSec;
+        if (emoteElapsed >= this.emoteDurationSec) {
+          this.activeEmote = null;
+          emoteArg = null;
+        }
+      }
+      this.currentRig.updateAnimation('idle', sec, dt, emoteArg, emoteElapsed, this.emoteDurationSec);
+    }
 
     this.currentCamZ += (this.targetCamZ - this.currentCamZ) * Math.min(1, dt * 8);
-    const lookY = this.currentCamZ < 2.4 ? 1.32 : 0.96;
-    this.camera.position.set(0, this.currentCamZ < 2.4 ? 1.38 : 1.08, this.currentCamZ);
+    // Smoothly shift camera target up toward face/shoulders when zoomed in for close-up inspection!
+    const hScale = this.currentHeightScale;
+    const zoomT = Math.max(0, Math.min(1, (3.1 * hScale - this.currentCamZ) / (1.6 * hScale)));
+    const camY = (1.02 + zoomT * 0.48) * hScale;
+    const lookY = (0.94 + zoomT * 0.56) * hScale;
+    this.camera.position.set(0, camY, this.currentCamZ);
     this.camera.lookAt(0, lookY, 0);
 
-    this.operatorRoot.rotation.y = this.userRotY + Math.sin(sec * 0.42) * 0.1;
+    this.operatorRoot.rotation.y = this.userRotY + (this.dragging ? 0 : Math.sin(sec * 0.36) * 0.08);
 
-    this.holoRing1.rotation.z = sec * 0.28;
-    this.holoRing2.rotation.z = -sec * 0.18;
-    this.particles.rotation.y = sec * 0.03;
+    this.holoRing1.rotation.z = sec * 0.25;
+    this.holoRing2.rotation.z = -sec * 0.16;
+    this.particles.rotation.y = sec * 0.025;
 
     for (const d of this.patrolDrones) {
       d.angle += d.speed * dt;
       d.group.position.set(
         Math.cos(d.angle) * d.radius,
         d.height + Math.sin(sec * 1.8 + d.angle) * 0.12,
-        Math.sin(d.angle) * d.radius - 1.1
+        Math.sin(d.angle) * d.radius - 1.4
       );
       d.group.lookAt(0, d.height - 0.2, 0);
     }
@@ -448,7 +353,6 @@ export class ThreeLobbyScene {
     this.canvas.removeEventListener('wheel', this.onWheel);
     window.removeEventListener('pointermove', this.onMove);
     window.removeEventListener('pointerup', this.onUp);
-    this.mixer?.stopAllAction();
     this.renderer.dispose();
   }
 }
