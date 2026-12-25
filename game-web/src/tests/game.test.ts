@@ -43,7 +43,7 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(WEAPONS.filter((w) => w.slot === 'secondary').length).toBeGreaterThanOrEqual(18);
     expect(EQUIPMENT.length).toBeGreaterThanOrEqual(11);
     expect(Object.keys(RARITY_META)).toEqual(['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']);
-    expect(CHARACTERS.length).toBe(34);
+    expect(CHARACTERS.length).toBe(44);
     expect(COMPANIONS.length).toBe(3);
     expect(BATTLE_PASS_REWARDS.length).toBe(15);
     expect(MISSIONS.length).toBeGreaterThanOrEqual(12);
@@ -399,10 +399,10 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(saved.fireButtonOffsetY).toBe(-25);
     expect(saved.textureQuality).toBe('high');
 
-    // Genuine Asset Library verification: 12 PBR sets, 16 env GLBs, 52 studio WAVs (incl. weapon-specific SFX, radio callouts & foley)
-    expect(ALL_PBR_MATERIALS.length).toBe(12);
+    // Genuine Asset Library verification: 20 PBR sets (incl. 8 Northern Pakistan sets), 16 env GLBs, 60 studio WAVs
+    expect(ALL_PBR_MATERIALS.length).toBe(20);
     expect(ALL_GLB_MODELS.length).toBe(16);
-    expect(ALL_STUDIO_AUDIO.length).toBe(52);
+    expect(ALL_STUDIO_AUDIO.length).toBe(60);
 
     const publicDir = path.resolve(process.cwd(), 'public');
     const invPath = path.join(publicDir, 'asset_inventory.json');
@@ -439,7 +439,7 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(GUNSMITH_SLOTS.length).toBe(8);
     expect(GUNSMITH_ATTACHMENTS.length).toBe(23);
     expect(PBR_WEAPON_SKINS.length).toBe(18);
-    expect(CHARACTERS.length).toBe(34);
+    expect(CHARACTERS.length).toBe(44);
     expect(ALL_VOICE_CALLOUTS.length).toBe(14);
     expect(ARMOR_VESTS.length).toBe(3);
     expect(HELMET_TIERS.length).toBe(3);
@@ -471,7 +471,7 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
       expect(fs.statSync(p).size).toBeGreaterThan(100_000);
     }
     const charPngs = fs.readdirSync(path.join(publicDir, 'textures', 'characters')).filter((f) => f.endsWith('.png'));
-    expect(charPngs.length).toBe(48);
+    expect(charPngs.length).toBe(88);
 
     // 8 showcase GLBs incl. Large Predator Military UAV (broken fps_arms_rig.glb permanently removed!)
     expect(fs.existsSync(path.join(publicDir, 'models', 'showcase', 'fps_arms_rig.glb'))).toBe(false);
@@ -479,8 +479,8 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
       const p = path.join(publicDir, 'models', 'showcase', sc);
       expect(fs.existsSync(p)).toBe(true);
     }
-    // 27 unique beveled weapon GLBs (incl. rpg_7, mgl_40, at4_launcher)
-    expect(fs.readdirSync(path.join(publicDir, 'models', 'weapons')).filter((f) => f.endsWith('.glb')).length).toBe(27);
+    // 31 unique beveled weapon GLBs (incl. rpg_7, mgl_40, at4_launcher + 4 v8.1.1 CAD Melee weapons)
+    expect(fs.readdirSync(path.join(publicDir, 'models', 'weapons')).filter((f) => f.endsWith('.glb')).length).toBe(31);
     // 23 modular 8-slot Gunsmith attachment GLBs
     expect(fs.readdirSync(path.join(publicDir, 'models', 'attachments')).filter((f) => f.endsWith('.glb')).length).toBe(23);
     // 10 distinct 3D throwable GLBs
@@ -548,10 +548,10 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
 
     // Verify v8.0.0 asset_inventory.json manifest integrity & 0 unused files
     const inv = JSON.parse(fs.readFileSync(path.join(publicDir, 'asset_inventory.json'), 'utf8'));
-    expect(inv.version).toBe('8.0.1');
+    expect(inv.version).toBe('8.1.1');
     expect(inv.unusedFilesCount).toBe(0);
-    expect(inv.totalFiles).toBe(310);
-    expect(inv.totalBytes).toBeGreaterThan(170 * 1024 * 1024);
+    expect(inv.totalFiles).toBe(390);
+    expect(inv.totalBytes).toBeGreaterThan(220 * 1024 * 1024);
   });
 
   it('v7.1.1: excludes cancelled matches from stats, prevents duplicate match_id submissions, and persists haptic intensity', async () => {
@@ -648,10 +648,10 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(CREATOR_BRANDING).toBe('CREATED BY SARDAR MOBEEN');
     expect(STUDIO_BRANDING).toBe('MOBEEN DIGITAL SOLUTIONS');
 
-    // 2. 34 Operators (18 Male Human + 12 Female Human + 4 Special Gorilla Tactical) & 12 Emotes
-    expect(CHARACTERS.length).toBe(34);
-    expect(CHARACTERS.filter((c) => c.category !== 'special' && c.gender === 'male').length).toBe(18);
-    expect(CHARACTERS.filter((c) => c.category !== 'special' && c.gender === 'female').length).toBe(12);
+    // 2. 44 Operators (20 Male Human + 20 Female Human + 4 Special Gorilla Tactical) & 12 Emotes
+    expect(CHARACTERS.length).toBe(44);
+    expect(CHARACTERS.filter((c) => c.category !== 'special' && c.gender === 'male').length).toBe(20);
+    expect(CHARACTERS.filter((c) => c.category !== 'special' && c.gender === 'female').length).toBe(20);
     expect(CHARACTERS.filter((c) => c.category === 'special').length).toBe(4);
     expect(EMOTES.length).toBe(12);
     expect(EMOTES.some((e) => e.supportsGroupSync)).toBe(true);
@@ -774,17 +774,17 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     const { buildOpenWorldEnvironment, computeSpecializedWorldHeight } = await import('../three/OpenWorldBuilder');
     const { assetManager } = await import('../three/AssetManager');
 
-    // 1. 34 Operators: 18 Male Human + 12 Female Human + 4 Special Gorilla Tactical; default human faces uncovered
+    // 1. 44 Operators: 20 Male Human + 20 Female Human + 4 Special Gorilla Tactical; default human faces uncovered
     const humans = CHARACTERS.filter((c) => c.category !== 'special');
     const specials = CHARACTERS.filter((c) => c.category === 'special');
-    expect(humans.filter((c) => c.gender === 'male').length).toBe(18);
-    expect(humans.filter((c) => c.gender === 'female').length).toBe(12);
+    expect(humans.filter((c) => c.gender === 'male').length).toBe(20);
+    expect(humans.filter((c) => c.gender === 'female').length).toBe(20);
     expect(specials.length).toBe(4);
     expect(humans.every((c) => c.headgear !== 'balaclava')).toBe(true);
 
     // 2. RealisticOperatorBuilder builds genuinely distinct articulated 3D rigs for Male, Female & Special Gorilla
-    const maleRig = buildRealisticOperator3D(CHARACTERS.find((c) => c.id === 'captain_farooq')!, { shadows: false });
-    const femaleRig = buildRealisticOperator3D(CHARACTERS.find((c) => c.id === 'valkyrie_prime')!, { shadows: false });
+    const maleRig = buildRealisticOperator3D(CHARACTERS.find((c) => c.id === 'maj_bilal')!, { shadows: false });
+    const femaleRig = buildRealisticOperator3D(CHARACTERS.find((c) => c.id === 'capt_ayesha')!, { shadows: false });
     const gorillaRig = buildRealisticOperator3D(CHARACTERS.find((c) => c.id === 'gorilla_alpha')!, { shadows: false });
     expect(maleRig.isFemale).toBe(false);
     expect(femaleRig.isFemale).toBe(true);
@@ -796,7 +796,7 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     femaleRig.updateAnimation('aim', 2.0, 0.016, 'celebrate', 1.0, 2.6);
     gorillaRig.updateAnimation('idle', 0.5, 0.016, 'battle_cry', 0.6, 2.5);
 
-    // 3. 4 Genuinely Distinct Solo Open World Environments (distinct heightfields, atmosphere, architecture & vehicles)
+    // 3. 4 Genuinely Distinct Northern Pakistan Open World Environments (Kaghan, Naran, Swat, Gilgit-Baltistan)
     const owIds = ['ow_mountain_valley', 'ow_river_forest', 'ow_urban_industrial', 'ow_desert_outpost'] as const;
     const skies = new Set<number>();
     for (const id of owIds) {
@@ -833,6 +833,67 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     const uavSmall = buildDrone3D('scout_drone', '#38bdf8', false);
     expect(uavLarge.group.scale.x).toBeGreaterThan(uavMed.group.scale.x);
     expect(uavMed.group.scale.x).toBeGreaterThan(uavSmall.group.scale.x);
+  });
+
+  it('v8.1.1: verifies 4 functional Melee CAD weapons, 8 Northern Pakistan Story Missions, Pakistan PBR assets, FOV/Invert-Y persistence & economy integrity', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { buildWeapon3D } = await import('../three/ThreeAssetFactory');
+    const { resolveWeaponGlbId } = await import('../three/AssetManager');
+    const { CAMPAIGN_MISSIONS } = await import('../data/campaignMissions');
+
+    // 1. 4 Functional Melee Weapons with dedicated CAD GLBs on disk
+    const meleeIds = ['combat_knife', 'karambit_tactical', 'tactical_tomahawk', 'carbon_katana'] as const;
+    const publicDir = path.resolve(process.cwd(), 'public');
+    for (const mid of meleeIds) {
+      const def = WEAPONS.find((w) => w.id === mid);
+      expect(def).toBeTruthy();
+      expect(def!.modelShape).toBe('melee');
+      expect(resolveWeaponGlbId(mid)).toBe(mid);
+      expect(fs.existsSync(path.join(publicDir, 'models', 'weapons', `${mid}.glb`))).toBe(true);
+      expect(buildWeapon3D(mid, undefined, false).group.children.length).toBeGreaterThan(0);
+    }
+
+    // 2. 4 Northern Pakistan Map Artworks + 8 Northern Pakistan PBR sets on disk
+    for (const art of ['map_kaghan_valley.jpg', 'map_naran_alpine.jpg', 'map_swat_valley.jpg', 'map_karakoram_gb.jpg']) {
+      expect(fs.existsSync(path.join(publicDir, 'art', art))).toBe(true);
+    }
+    for (const pbr of ['kaghan_alpine_grass', 'naran_glacial_river', 'swat_valley_terrace', 'karakoram_granite_rock', 'pakistan_stone_masonry', 'deodar_cedar_bark', 'slate_mountain_roof', 'karakoram_highway']) {
+      expect(fs.existsSync(path.join(publicDir, 'textures', 'pbr', `${pbr}_albedo.png`))).toBe(true);
+      expect(fs.existsSync(path.join(publicDir, 'textures', 'pbr', `${pbr}_normal.png`))).toBe(true);
+      expect(fs.existsSync(path.join(publicDir, 'textures', 'pbr', `${pbr}_roughness.png`))).toBe(true);
+    }
+
+    // 3. 8 Coherent Northern Pakistan Story Missions
+    const first8 = CAMPAIGN_MISSIONS.slice(0, 8);
+    expect(first8[0].title).toContain('Mountain Reconnaissance');
+    expect(first8[1].title).toContain('Convoy Protection');
+    expect(first8[2].title).toContain('Lost Communications');
+    expect(first8[3].title).toContain('Forest Search');
+    expect(first8[4].title).toContain('Outpost Defence');
+    expect(first8[5].title).toContain('Night Operation');
+    expect(first8[6].title).toContain('Drone Surveillance');
+    expect(first8[7].title).toContain('Mountain Extraction');
+
+    // 4. FOV + Invert-Y Camera Settings & Safe Economy Validation
+    const gb = new GameBackend();
+    await gb.signInGuest('PakOpsTester');
+    const saved = gb.updateSettings({ fovDeg: 78, invertY: true });
+    expect(saved.fovDeg).toBe(78);
+    expect(saved.invertY).toBe(true);
+
+    // Prevent negative balance on unaffordable purchase
+    const profBefore = gb.getProfile()!;
+    const failBuy = await gb.purchaseItem({
+      type: 'character',
+      id: 'gorilla_gold',
+      name: 'Obsidian Gold Kong',
+      rarity: 'mythic',
+      cost: 999999,
+      currency: 'strike_coins',
+    });
+    expect(failBuy.ok).toBe(false);
+    expect(gb.getProfile()!.coins).toBe(profBefore.coins);
   });
 });
 

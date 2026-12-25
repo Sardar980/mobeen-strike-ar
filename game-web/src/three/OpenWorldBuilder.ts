@@ -1015,17 +1015,144 @@ export function buildOpenWorldEnvironment(
 
   const matConcrete = assetManager.getPbrMaterial('concrete_military', { repeat: 3, tint: '#9ba3ad' });
   const matSteel = assetManager.getPbrMaterial('industrial_steel', { repeat: 4, tint: '#63707f' });
-  const matWood = assetManager.getPbrMaterial('wood_stock', { repeat: 3, tint: '#7d5a3b' });
-  const matAsphalt = assetManager.getPbrMaterial('asphalt_road', { repeat: 20, tint: '#5a616b' });
-  const matWater = assetManager.getPbrMaterial('water_surface', { repeat: 12, transparent: true, opacity: 0.86, roughness: 0.12, metalness: 0.35 });
+  const matWood = assetManager.getPbrMaterial('deodar_cedar_bark', { repeat: 3, tint: '#8b6546' });
+  const matStoneMasonry = assetManager.getPbrMaterial('pakistan_stone_masonry', { repeat: 3 });
+  const matSlateRoof = assetManager.getPbrMaterial('slate_mountain_roof', { repeat: 3 });
+  const matAsphalt = assetManager.getPbrMaterial('karakoram_highway', { repeat: 18 });
+  const matWater = assetManager.getPbrMaterial('naran_glacial_river', { repeat: 12, transparent: true, opacity: 0.88, roughness: 0.12, metalness: 0.38 });
+  const matGranite = assetManager.getPbrMaterial('karakoram_granite_rock', { repeat: 4 });
+  const matAlpineGrass = assetManager.getPbrMaterial('kaghan_alpine_grass', { repeat: 24 });
+  const matSwatTerrace = assetManager.getPbrMaterial('swat_valley_terrace', { repeat: 22 });
   const matDarkTrim = new THREE.MeshStandardMaterial({ color: 0x262d36, roughness: 0.48, metalness: 0.56 });
   const matGlass = new THREE.MeshStandardMaterial({ color: 0x2a4e6c, metalness: 0.85, roughness: 0.14, transparent: true, opacity: 0.8 });
-  const matRoofShingle = new THREE.MeshStandardMaterial({ color: 0x4b3528, roughness: 0.84, metalness: 0.08 });
-  const matBrick = new THREE.MeshStandardMaterial({ color: 0x8f5d47, roughness: 0.86, metalness: 0.04 });
   const matSandConcrete = new THREE.MeshStandardMaterial({ color: 0xc2ab82, roughness: 0.88, metalness: 0.04 });
-  const matRock = new THREE.MeshStandardMaterial({ color: 0x6f7780, roughness: 0.92, metalness: 0.05 });
 
-  // 1. MAP-SPECIFIC DISPLACED HEIGHTFIELD TERRAIN WITH RICH NATURAL VERTEX COLORS
+  // Helper: Organic Craggy Granite Cliff Waterfall with Terraced Cascade & Foaming Plunge Pool (no giant flat box!)
+  const addWaterfall = (wx: number, wz: number, cliffH: number, width: number, rotY = 0) => {
+    const wf = new THREE.Group();
+    const gy = getH(wx, wz);
+    wf.position.set(wx, gy, wz);
+    wf.rotation.y = rotY;
+
+    // Layered craggy mountain rock buttresses flanking the left, right, and recessed back of the cascade
+    const cragSpecs: Array<[number, number, number, number, number, number, number]> = [
+      [-width * 0.72, cliffH * 0.28, -3.2, width * 0.56, cliffH * 0.42, 4.4, 0.3],
+      [-width * 0.64, cliffH * 0.68, -4.4, width * 0.48, cliffH * 0.36, 3.8, -0.4],
+      [width * 0.72, cliffH * 0.3, -3.1, width * 0.54, cliffH * 0.44, 4.3, -0.25],
+      [width * 0.62, cliffH * 0.72, -4.3, width * 0.46, cliffH * 0.34, 3.6, 0.45],
+      [0, cliffH * 0.52, -5.6, width * 0.82, cliffH * 0.58, 4.5, 0.12],
+      [0, cliffH * 0.94, -5.0, width * 0.74, cliffH * 0.24, 3.9, -0.2],
+      [-width * 0.98, cliffH * 0.16, -1.6, width * 0.42, cliffH * 0.24, 3.2, 0.6],
+      [width * 0.98, cliffH * 0.18, -1.5, width * 0.4, cliffH * 0.26, 3.1, -0.55],
+    ];
+    for (const [cx, cy, cz, sx, sy, sz, rz] of cragSpecs) {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 1), matGranite);
+      rock.scale.set(sx, sy, sz);
+      rock.position.set(cx, cy, cz);
+      rock.rotation.set(0.18 * rz, rz * 1.4, rz * 0.35);
+      rock.castShadow = shadows;
+      rock.receiveShadow = shadows;
+      wf.add(rock);
+    }
+
+    // Terraced waterfall streams pouring down 3 natural rock steps
+    const cascadeMat = new THREE.MeshStandardMaterial({
+      color: 0xdff6ff,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.24,
+      roughness: 0.16,
+      metalness: 0.12,
+      transparent: true,
+      opacity: 0.84,
+    });
+    const upperStream = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.58, cliffH * 0.46), cascadeMat);
+    upperStream.position.set(0, cliffH * 0.76, -1.55);
+    upperStream.rotation.x = -0.14;
+    const midStream = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.72, cliffH * 0.44), cascadeMat);
+    midStream.position.set(0, cliffH * 0.42, -0.55);
+    midStream.rotation.x = -0.18;
+    const lowerStream = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.84, cliffH * 0.32), cascadeMat);
+    lowerStream.position.set(0, cliffH * 0.15, 0.45);
+    lowerStream.rotation.x = -0.22;
+    wf.add(upperStream, midStream, lowerStream);
+
+    // Foaming plunge pool + natural shoreline boulders
+    const foamMat = new THREE.MeshStandardMaterial({ color: 0xeefbff, roughness: 0.65, transparent: true, opacity: 0.82 });
+    const foam = new THREE.Mesh(new THREE.CylinderGeometry(width * 0.78, width * 1.05, 0.32, 18), foamMat);
+    foam.position.set(0, 0.12, 1.9);
+    wf.add(foam);
+    for (let bi = 0; bi < 7; bi++) {
+      const ang = -1.15 + (bi / 6) * 2.3;
+      const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95 + (bi % 3) * 0.38, 0), matGranite);
+      b.scale.set(1.25, 0.72, 1.05);
+      b.position.set(Math.sin(ang) * width * 0.96, 0.35, 1.6 + Math.cos(ang) * 2.4);
+      b.rotation.set(bi * 0.5, bi * 0.9, 0.2);
+      wf.add(b);
+    }
+    root.add(wf);
+  };
+
+  // Helper: Authentic Northern Pakistan Stone-and-Timber Village House with Balcony & Pitched Slate Roof
+  const addPakistanVillageHouse = (cx: number, cz: number, w: number, d: number, h: number, rotY = 0) => {
+    const gy = getH(cx, cz);
+    const house = new THREE.Group();
+    house.position.set(cx, gy, cz);
+    house.rotation.y = rotY;
+    const groundWall = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.55, d), matStoneMasonry);
+    groundWall.position.y = h * 0.275;
+    groundWall.castShadow = shadows;
+    groundWall.receiveShadow = shadows;
+    const upperWall = new THREE.Mesh(new THREE.BoxGeometry(w + 0.35, h * 0.48, d + 0.35), matWood);
+    upperWall.position.y = h * 0.76;
+    upperWall.castShadow = shadows;
+    const balcony = new THREE.Mesh(new THREE.BoxGeometry(w + 0.9, 0.22, 1.35), matWood);
+    balcony.position.set(0, h * 0.52, d * 0.5 + 0.65);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(w + 0.85, 0.75, 0.12), matDarkTrim);
+    rail.position.set(0, h * 0.52 + 0.42, d * 0.5 + 1.25);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w, d) * 0.58, 2.3, 4), matSlateRoof);
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = h + 1.1;
+    roof.castShadow = shadows;
+    for (const wx of [-w * 0.28, w * 0.28]) {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.2, 0.16), matGlass);
+      win.position.set(wx, h * 0.76, (d + 0.35) * 0.5 + 0.05);
+      house.add(win);
+    }
+    house.add(groundWall, upperWall, balcony, rail, roof);
+    root.add(house);
+    addCol(cx, cz, w + 0.6, d + 0.6, h + 2.2);
+  };
+
+  // Helper: Steel Suspension Bridge with Twin Towers & Cables
+  const addSuspensionBridge = (bx: number, bz: number, length: number, width: number, rotY = 0) => {
+    const br = new THREE.Group();
+    br.position.set(bx, 0.25, bz);
+    br.rotation.y = rotY;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(width, 0.45, length), matWood);
+    deck.receiveShadow = shadows;
+    br.add(deck);
+    for (const tz of [-length * 0.42, length * 0.42]) {
+      for (const tx of [-width * 0.5, width * 0.5]) {
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(0.42, 6.2, 0.42), matSteel);
+        tower.position.set(tx, 3.0, tz);
+        br.add(tower);
+      }
+      const cross = new THREE.Mesh(new THREE.BoxGeometry(width + 0.4, 0.38, 0.38), matSteel);
+      cross.position.set(0, 5.8, tz);
+      br.add(cross);
+    }
+    for (const tx of [-width * 0.5, width * 0.5]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.1, length), matDarkTrim);
+      rail.position.set(tx, 0.78, 0);
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, length * 0.9, 6), matSteel);
+      cable.rotation.x = Math.PI / 2;
+      cable.position.set(tx, 4.4, 0);
+      br.add(rail, cable);
+    }
+    root.add(br);
+  };
+
+  // 1. MAP-SPECIFIC DISPLACED HEIGHTFIELD TERRAIN WITH RICH NATURAL VERTEX COLORS + PAKISTAN PBR OVERLAY
   const terrainGeo = new THREE.PlaneGeometry(460, 460, 116, 116);
   terrainGeo.rotateX(-Math.PI / 2);
   const posAttr = terrainGeo.attributes.position as THREE.BufferAttribute;
@@ -1039,21 +1166,21 @@ export function buildOpenWorldEnvironment(
     posAttr.setY(i, vy);
 
     if (mapId === 'ow_mountain_valley') {
-      if (vy > 24) tmpC.setHex(0x7d8791).lerp(new THREE.Color(0xeaf2f8), Math.min(1, (vy - 24) / 14));
-      else if (vy > 8) tmpC.setHex(0x526b42).lerp(new THREE.Color(0x767f88), Math.min(1, (vy - 8) / 12));
-      else tmpC.setHex(0x587246);
+      if (vy > 22) tmpC.setHex(0x88929b).lerp(new THREE.Color(0xf0f6fc), Math.min(1, (vy - 22) / 13));
+      else if (vy > 7.5) tmpC.setHex(0x527042).lerp(new THREE.Color(0x7c8288), Math.min(1, (vy - 7.5) / 11));
+      else tmpC.setHex(0x5b7c47);
     } else if (mapId === 'ow_river_forest') {
-      if (vy < -0.2) tmpC.setHex(0x8e7c5b);
-      else if (vy > 4.5) tmpC.setHex(0x3f5e34);
-      else tmpC.setHex(0x567b42);
+      if (vy < -0.2) tmpC.setHex(0x8c7b5c);
+      else if (vy > 5.5) tmpC.setHex(0x3f6235);
+      else tmpC.setHex(0x568043);
     } else if (mapId === 'ow_urban_industrial') {
-      if (vy > 2.5) tmpC.setHex(0x636e5c);
-      else tmpC.setHex(0x7a828c);
+      if (vy > 2.5) tmpC.setHex(0x5c7c48);
+      else tmpC.setHex(0x6e8458);
     } else {
-      // ow_desert_outpost
-      if (vy > 10) tmpC.setHex(0xb47b52);
-      else if (vy > 2.5) tmpC.setHex(0xd2b47c);
-      else tmpC.setHex(0xc4a774);
+      // Gilgit-Baltistan & Karakoram
+      if (vy > 18) tmpC.setHex(0x8a867e).lerp(new THREE.Color(0xedf3f8), Math.min(1, (vy - 18) / 10));
+      else if (vy > 5) tmpC.setHex(0x9a876f);
+      else tmpC.setHex(0xb49f7c);
     }
     colArr[i * 3] = tmpC.r;
     colArr[i * 3 + 1] = tmpC.g;
@@ -1061,14 +1188,21 @@ export function buildOpenWorldEnvironment(
   }
   terrainGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
   terrainGeo.computeVertexNormals();
-  const terrainMesh = new THREE.Mesh(
-    terrainGeo,
-    new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.88, metalness: 0.04 })
-  );
+  const baseTerrainMat =
+    mapId === 'ow_mountain_valley'
+      ? matAlpineGrass.clone()
+      : mapId === 'ow_urban_industrial'
+      ? matSwatTerrace.clone()
+      : mapId === 'ow_desert_outpost'
+      ? matGranite.clone()
+      : matAlpineGrass.clone();
+  baseTerrainMat.vertexColors = true;
+  baseTerrainMat.color.setHex(0xffffff);
+  const terrainMesh = new THREE.Mesh(terrainGeo, baseTerrainMat);
   terrainMesh.receiveShadow = shadows;
   root.add(terrainMesh);
 
-  let mapLabel = 'MOUNTAIN VALLEY';
+  let mapLabel = 'KAGHAN VALLEY';
   let skyHex = 0x8cc2eb;
   let fogHex = 0xa7cde8;
   let sunHex = 0xfff8ea;
@@ -1076,16 +1210,17 @@ export function buildOpenWorldEnvironment(
   let zones: WorldZone[] = [];
 
   if (mapId === 'ow_mountain_valley') {
-    mapLabel = 'MAP A — MOUNTAIN VALLEY';
+    mapLabel = 'KAGHAN VALLEY — NORTHERN PAKISTAN';
     skyHex = 0x86bce6;
     fogHex = 0xa8cde8;
-    sunHex = 0xfff8eb;
+    sunHex = 0xfff6e2;
+    waterBounds = { minX: -140, maxX: 140, minZ: -78, maxZ: -54, surfaceY: -0.22 };
     zones = [
-      { name: 'HIGHLAND VALLEY PASS', centerX: 0, centerZ: 0, radius: 46, color: '#93c5fd' },
-      { name: 'TIMBER OUTPOST ALPHA', centerX: 32, centerZ: -42, radius: 34, color: '#4ade80' },
+      { name: 'KAGHAN VALLEY PASS', centerX: 0, centerZ: 0, radius: 46, color: '#93c5fd' },
+      { name: 'KUNHAR WATERFALL & BRIDGE', centerX: 0, centerZ: -64, radius: 38, color: '#38bdf8' },
+      { name: 'KAGHAN HIGHLAND VILLAGE', centerX: 32, centerZ: -42, radius: 34, color: '#4ade80' },
       { name: 'NORTH RIDGE WATCHPOST', centerX: 0, centerZ: -110, radius: 40, color: '#facc15' },
     ];
-    // Mountain Pass Highway segments following the valley floor
     for (let z = -150; z <= 120; z += 18) {
       const rx = Math.sin(z * 0.015) * 18;
       const roadSeg = new THREE.Mesh(new THREE.PlaneGeometry(11, 20), matAsphalt);
@@ -1094,55 +1229,59 @@ export function buildOpenWorldEnvironment(
       roadSeg.receiveShadow = shadows;
       root.add(roadSeg);
     }
-    // Realistic Pitched-Roof Mountain Outpost Buildings + Watchtowers + Boulders + Dense Conifer Forest
-    addPitchedOutpostBuilding(root, colliders, 32, -42, 13, 10, 4.4, 0, matWood, matRoofShingle, matDarkTrim, matGlass, shadows);
-    addPitchedOutpostBuilding(root, colliders, -34, -55, 11, 9, 4.2, 0, matConcrete, matRoofShingle, matDarkTrim, matGlass, shadows);
-    addPitchedOutpostBuilding(root, colliders, -4, -108, 16, 11, 5.0, 0, matConcrete, matSteel, matDarkTrim, matGlass, shadows);
-    addPitchedOutpostBuilding(root, colliders, 26, 28, 10, 8, 3.8, 0, matWood, matRoofShingle, matDarkTrim, matGlass, shadows);
+    const stream = new THREE.Mesh(new THREE.PlaneGeometry(240, 22), matWater);
+    stream.rotation.x = -Math.PI / 2;
+    stream.position.set(0, -0.18, -66);
+    root.add(stream);
+    addSuspensionBridge(-10, -66, 26, 9.5, 0.14);
+    addWaterfall(-46, -74, 22, 9.5, 0.35);
+
+    addPakistanVillageHouse(32, -42, 12, 9, 5.2, -0.2);
+    addPakistanVillageHouse(-34, -44, 11, 8.5, 4.8, 0.25);
+    addPakistanVillageHouse(26, 26, 10, 8, 4.6, -0.4);
+    addPitchedOutpostBuilding(root, colliders, -4, -108, 16, 11, 5.0, 0, matStoneMasonry, matSlateRoof, matDarkTrim, matGlass, shadows);
     for (const [wx, wz] of [[18, -32], [-18, -96], [16, -98]]) {
       assetManager.mountGlbInto(root, 'watchtower', [wx, getH(wx, wz), wz], 0, 1.05, shadows);
       addCol(wx, wz, 3.4, 3.4, 9.5);
     }
-    // 56 Terrain-Seated Alpine Pine Trees & Granite Boulders
-    for (let i = 0; i < 56; i++) {
-      const angle = (i / 56) * Math.PI * 2 + (i % 3) * 0.14;
+    for (let i = 0; i < 60; i++) {
+      const angle = (i / 60) * Math.PI * 2 + (i % 3) * 0.14;
       const rad = 28 + (i % 7) * 18;
       const tx = Math.cos(angle) * rad;
       const tz = Math.sin(angle) * rad - 20;
       const passX = Math.sin(tz * 0.015) * 18;
-      if (Math.abs(tx - passX) < 13 || Math.hypot(tx - 32, tz + 42) < 14 || Math.hypot(tx + 34, tz + 55) < 14) continue;
+      if (Math.abs(tx - passX) < 13 || Math.hypot(tx - 32, tz + 42) < 14 || Math.hypot(tx + 34, tz + 44) < 14 || Math.abs(tz + 66) < 13) continue;
       const ty = getH(tx, tz);
-      if (ty < 22) addRealisticTree(root, tx, ty, tz, 0.9 + (i % 4) * 0.24, 'pine', shadows);
+      if (ty < 22) addRealisticTree(root, tx, ty, tz, 0.95 + (i % 4) * 0.24, 'pine', shadows);
     }
-    for (let bi = 0; bi < 18; bi++) {
+    for (let bi = 0; bi < 20; bi++) {
       const bx = -95 + ((bi * 37) % 190);
       const bz = -135 + ((bi * 53) % 220);
       if (Math.abs(bx) < 15) continue;
       const by = getH(bx, bz);
-      const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6 + (bi % 3) * 0.9, 1), matRock);
+      const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7 + (bi % 3) * 0.9, 1), matGranite);
       boulder.scale.set(1.3, 0.72, 1.1);
       boulder.position.set(bx, by + 0.5, bz);
       boulder.castShadow = shadows;
       root.add(boulder);
     }
   } else if (mapId === 'ow_river_forest') {
-    mapLabel = 'MAP B — RIVER & FOREST';
+    mapLabel = 'NARAN ALPINE TERRAIN — NORTHERN PAKISTAN';
     skyHex = 0x8cc8ec;
     fogHex = 0x9ecdb8;
     sunHex = 0xfff5d6;
     waterBounds = { minX: -180, maxX: 180, minZ: -56, maxZ: -18, surfaceY: -0.24 };
     zones = [
-      { name: 'STEEL RIVER CROSSING', centerX: 0, centerZ: -36, radius: 34, color: '#06b6d4' },
-      { name: 'TIMBER RANGER STATION', centerX: -36, centerZ: -8, radius: 32, color: '#22c55e' },
-      { name: 'SOUTH WOODLAND CAMP', centerX: 38, centerZ: 28, radius: 36, color: '#4ade80' },
+      { name: 'NARAN GLACIAL BRIDGE', centerX: 0, centerZ: -36, radius: 34, color: '#06b6d4' },
+      { name: 'NARAN FORWARD CAMP', centerX: -36, centerZ: -8, radius: 32, color: '#22c55e' },
+      { name: 'DEODAR PINE RIDGE', centerX: 38, centerZ: 28, radius: 36, color: '#4ade80' },
     ];
-    // Wide Shimmering Flowing River across the valley straight ahead of spawn!
     const riverPlane = new THREE.Mesh(new THREE.PlaneGeometry(380, 48), matWater);
     riverPlane.rotation.x = -Math.PI / 2;
     riverPlane.position.set(0, -0.24, -36);
     root.add(riverPlane);
+    addWaterfall(42, -56, 20, 10, -0.32);
 
-    // Forest Road + Multi-Span Steel Truss Bridge over River
     const nsRoad = new THREE.Mesh(new THREE.PlaneGeometry(11, 290), matAsphalt);
     nsRoad.rotation.x = -Math.PI / 2;
     nsRoad.position.set(0, 0.06, 0);
@@ -1170,123 +1309,83 @@ export function buildOpenWorldEnvironment(
       pR.position.x = 6.0;
       root.add(cross, pL, pR);
     }
-    // Riverside Timber Ranger Station, Boathouse + Wooden Pier & Forest Lodge
-    addPitchedOutpostBuilding(root, colliders, -36, -8, 12, 9.5, 4.1, 0, matWood, matRoofShingle, matDarkTrim, matGlass, shadows);
-    addPitchedOutpostBuilding(root, colliders, 38, 28, 13, 10, 4.3, 0, matWood, matRoofShingle, matDarkTrim, matGlass, shadows);
-    addPitchedOutpostBuilding(root, colliders, -32, -76, 11, 8.5, 3.9, 0, matWood, matRoofShingle, matDarkTrim, matGlass, shadows);
+    addPakistanVillageHouse(-36, -8, 12, 9.5, 5.0, 0.15);
+    addPakistanVillageHouse(38, 28, 13, 10, 5.2, -0.2);
+    addPakistanVillageHouse(-32, -76, 11, 8.5, 4.8, 0.1);
+    assetManager.mountGlbInto(root, 'watchtower', [-22, getH(-22, -16), -16], 0, 1.05, shadows);
+    addCol(-22, -16, 3.4, 3.4, 9.5);
     const woodenDock = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.32, 11), matWood);
     woodenDock.position.set(-24, 0.05, -22);
     root.add(woodenDock);
-    // 68 Layered Pine & Broadleaf Oak Forest Trees seated cleanly on hills & riverbanks
     for (let i = 0; i < 68; i++) {
       const tx = -135 + ((i * 41) % 270);
       const tz = -125 + ((i * 59) % 250);
       const riverZ = -36 + Math.sin(tx * 0.025) * 16;
       if (Math.abs(tx) < 12 || Math.abs(tz - riverZ) < 15) continue;
-      if (Math.hypot(tx + 36, tz - 8) < 13 || Math.hypot(tx - 38, tz + 38) < 13) continue;
+      if (Math.hypot(tx + 36, tz + 8) < 13 || Math.hypot(tx - 38, tz - 28) < 13) continue;
       const ty = getH(tx, tz);
       addRealisticTree(root, tx, ty, tz, 0.92 + (i % 4) * 0.22, i % 2 === 0 ? 'pine' : 'oak', shadows);
     }
   } else if (mapId === 'ow_urban_industrial') {
-    mapLabel = 'MAP C — URBAN / INDUSTRIAL ZONE';
-    skyHex = 0x89b3d6;
-    fogHex = 0x99b2c7;
-    sunHex = 0xfff5e4;
+    mapLabel = 'SWAT VALLEY — NORTHERN PAKISTAN';
+    skyHex = 0x7fb4dc;
+    fogHex = 0x9dbdd4;
+    sunHex = 0xfff4de;
+    waterBounds = { minX: -160, maxX: 160, minZ: -80, maxZ: -54, surfaceY: -0.22 };
     zones = [
-      { name: 'METROPOLITAN AVENUE', centerX: 0, centerZ: 0, radius: 44, color: '#38bdf8' },
-      { name: 'STEEL WAREHOUSE YARD', centerX: -48, centerZ: -44, radius: 42, color: '#f97316' },
-      { name: 'CONTAINER FREIGHT DECK', centerX: 48, centerZ: -46, radius: 40, color: '#facc15' },
+      { name: 'SWAT VALLEY HIGHWAY', centerX: 0, centerZ: 0, radius: 44, color: '#38bdf8' },
+      { name: 'TERRACED HILLSIDE TOWN', centerX: -34, centerZ: -32, radius: 42, color: '#22c55e' },
+      { name: 'COMMS RELAY OUTPOST', centerX: 46, centerZ: -44, radius: 40, color: '#facc15' },
     ];
-    // Paved City Grid + Crosswalks + Sidewalks
+    const swatRiver = new THREE.Mesh(new THREE.PlaneGeometry(340, 26), matWater);
+    swatRiver.rotation.x = -Math.PI / 2;
+    swatRiver.position.set(0, -0.22, -66);
+    root.add(swatRiver);
+    const swatBridge = new THREE.Mesh(new THREE.BoxGeometry(14, 0.65, 30), matConcrete);
+    swatBridge.position.set(0, 0.28, -66);
+    root.add(swatBridge);
     for (const ax of [0, -56, 56]) {
-      const road = new THREE.Mesh(new THREE.PlaneGeometry(13, 280), matAsphalt);
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(12, 280), matAsphalt);
       road.rotation.x = -Math.PI / 2;
       road.position.set(ax, 0.05, 0);
       road.receiveShadow = shadows;
       root.add(road);
     }
-    for (const az of [0, -64, 64]) {
-      const road = new THREE.Mesh(new THREE.PlaneGeometry(280, 13), matAsphalt);
+    for (const az of [0, 62]) {
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(260, 12), matAsphalt);
       road.rotation.x = -Math.PI / 2;
       road.position.set(0, 0.06, az);
       road.receiveShadow = shadows;
       root.add(road);
     }
-    // Detailed Multi-Storey Urban Glass-Balcony Buildings with Rooftop HVAC & Parapets (NO plain cubes!)
-    const addUrbanBlock = (cx: number, cz: number, w: number, d: number, floors: number, facadeMat: THREE.Material) => {
-      const fH = 3.7;
-      const totH = floors * fH;
-      const blk = new THREE.Group();
-      blk.position.set(cx, 0, cz);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(w - 0.4, totH, d - 0.4), facadeMat);
-      body.position.y = totH / 2;
-      body.castShadow = shadows;
-      body.receiveShadow = shadows;
-      blk.add(body);
-      for (let fl = 0; fl < floors; fl++) {
-        const y = fl * fH;
-        const cornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.45, 0.38, d + 0.45), matDarkTrim);
-        cornice.position.y = y + fH;
-        const glassBand = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 1.85, d + 0.06), matGlass);
-        glassBand.position.y = y + 2.05;
-        blk.add(cornice, glassBand);
-      }
-      // Vertical architectural piers + rooftop parapet + HVAC chiller unit + comms mast
-      for (const sx of [-w * 0.48, 0, w * 0.48]) {
-        const pierF = new THREE.Mesh(new THREE.BoxGeometry(0.62, totH + 0.4, 0.48), facadeMat);
-        pierF.position.set(sx, totH / 2, d / 2);
-        const pierB = pierF.clone();
-        pierB.position.z = -d / 2;
-        blk.add(pierF, pierB);
-      }
-      const canopy = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.25, 2.2), matDarkTrim);
-      canopy.position.set(0, 3.4, d / 2 + 1.1);
-      const hvac = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.5, 2.6), matSteel);
-      hvac.position.set(w * 0.2, totH + 0.9, -d * 0.15);
-      const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 4.8, 6), matDarkTrim);
-      antenna.position.set(-w * 0.25, totH + 2.5, 0);
-      blk.add(canopy, hvac, antenna);
-      root.add(blk);
-      addCol(cx, cz, w + 0.2, d + 0.2, totH + 1.5);
-    };
-    addUrbanBlock(28, -32, 18, 16, 4, matConcrete);
-    addUrbanBlock(-28, 32, 16, 16, 3, matBrick);
-    addUrbanBlock(28, 32, 18, 15, 5, matConcrete);
-    addUrbanBlock(-28, -94, 20, 16, 4, matBrick);
-    addUrbanBlock(86, -30, 18, 18, 3, matConcrete);
-
-    // Corrugated Steel Industrial Warehouse with Open Drive-In Bay, Overhead Gantry Crane & Containers
-    addPitchedOutpostBuilding(root, colliders, -30, -34, 20, 14, 6.2, 0, matSteel, matDarkTrim, matDarkTrim, matGlass, shadows);
-    const gantryMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.42, metalness: 0.65 });
-    const craneBeam = new THREE.Mesh(new THREE.BoxGeometry(22, 1.1, 1.2), gantryMat);
-    craneBeam.position.set(52, 10.2, -46);
-    for (const gx of [42, 62]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.8, 10.4, 1.2), gantryMat);
-      leg.position.set(gx, 5.2, -46);
-      root.add(leg);
-      addCol(gx, -46, 1.0, 1.4, 10.5);
-    }
-    root.add(craneBeam);
-    for (const [cx, cz, rot] of [[46, -42, 0], [56, -48, Math.PI / 2], [-78, -28, 0], [18, -86, Math.PI / 2]]) {
-      assetManager.mountGlbInto(root, 'shipping_container', [cx, 0, cz], rot, 1.15, shadows);
-      addCol(cx, cz, rot === 0 ? 7.0 : 3.0, rot === 0 ? 3.0 : 7.0, 3.0);
-    }
-    for (let z = -80; z <= 80; z += 32) {
-      assetManager.mountGlbInto(root, 'street_lamp', [8.0, 0, z], Math.PI, 1.0, shadows);
-      assetManager.mountGlbInto(root, 'street_lamp', [-8.0, 0, z], 0, 1.0, shadows);
+    addPakistanVillageHouse(-28, -32, 13, 10, 5.6, 0.12);
+    addPakistanVillageHouse(-44, -22, 12, 9, 5.2, 0.18);
+    addPakistanVillageHouse(-28, 30, 14, 10, 5.4, -0.1);
+    addPakistanVillageHouse(28, -32, 14, 11, 5.8, -0.15);
+    addPakistanVillageHouse(28, 30, 13, 10, 5.2, 0.08);
+    addPakistanVillageHouse(-26, -96, 15, 11, 5.8, 0);
+    addPitchedOutpostBuilding(root, colliders, 46, -42, 14, 10, 4.8, 0, matStoneMasonry, matSlateRoof, matDarkTrim, matGlass, shadows);
+    assetManager.mountGlbInto(root, 'radar_dome', [54, 0, -48], 0, 1.15, shadows);
+    addCol(54, -48, 7, 7, 8);
+    assetManager.mountGlbInto(root, 'watchtower', [36, 0, -48], 0, 1.05, shadows);
+    addCol(36, -48, 3.4, 3.4, 9.5);
+    for (let i = 0; i < 42; i++) {
+      const tx = -120 + ((i * 47) % 240);
+      const tz = -115 + ((i * 53) % 230);
+      if (Math.abs(tx) < 14 || Math.abs(tz + 66) < 16 || Math.abs(tz) < 14 || Math.hypot(tx - 46, tz + 42) < 18) continue;
+      addRealisticTree(root, tx, getH(tx, tz), tz, 0.9 + (i % 3) * 0.25, i % 2 === 0 ? 'oak' : 'pine', shadows);
     }
   } else {
-    // Map D — Desert Military Outpost (ow_desert_outpost)
-    mapLabel = 'MAP D — DESERT MILITARY OUTPOST';
-    skyHex = 0xd9b37c;
-    fogHex = 0xdcc195;
+    mapLabel = 'GILGIT-BALTISTAN & KARAKORAM';
+    skyHex = 0x89b4d8;
+    fogHex = 0xc9beac;
     sunHex = 0xffebd0;
+    waterBounds = { minX: -160, maxX: 160, minZ: -74, maxZ: -52, surfaceY: -0.24 };
     zones = [
-      { name: 'FORTIFIED DESERT FOB', centerX: 0, centerZ: 0, radius: 48, color: '#f59e0b' },
-      { name: 'CURVED HANGAR APRON', centerX: 44, centerZ: -42, radius: 36, color: '#eab308' },
-      { name: 'SANDSTONE MESA RADAR', centerX: -48, centerZ: -46, radius: 38, color: '#fb923c' },
+      { name: 'KARAKORAM FORTIFIED FOB', centerX: 0, centerZ: 0, radius: 48, color: '#f59e0b' },
+      { name: 'GLACIAL GORGE SUSPENSION BRIDGE', centerX: 0, centerZ: -62, radius: 36, color: '#38bdf8' },
+      { name: 'KARAKORAM RADAR RIDGE', centerX: -52, centerZ: -52, radius: 38, color: '#fb923c' },
     ];
-    // Sun-Baked Desert Highway Crossroads
     const dRoadNS = new THREE.Mesh(new THREE.PlaneGeometry(11, 280), matAsphalt);
     dRoadNS.rotation.x = -Math.PI / 2;
     dRoadNS.position.set(0, 0.05, 0);
@@ -1294,26 +1393,28 @@ export function buildOpenWorldEnvironment(
     dRoadEW.rotation.x = -Math.PI / 2;
     dRoadEW.position.set(0, 0.06, 0);
     root.add(dRoadNS, dRoadEW);
+    const gorgeRiver = new THREE.Mesh(new THREE.PlaneGeometry(300, 22), matWater);
+    gorgeRiver.rotation.x = -Math.PI / 2;
+    gorgeRiver.position.set(0, -0.24, -62);
+    root.add(gorgeRiver);
+    addSuspensionBridge(0, -62, 26, 10, 0);
 
-    // Fortified HESCO-Barrier Military Perimeter Walls with Entry Gates
-    const hescoMat = new THREE.MeshStandardMaterial({ color: 0xb09668, roughness: 0.9 });
     for (const [hx, hz, sx, sz] of [
-      [-28, -46, 36, 2.2], [28, -46, 36, 2.2],
-      [-28, 46, 36, 2.2], [28, 46, 36, 2.2],
-      [-46, -28, 2.2, 36], [-46, 28, 2.2, 36],
-      [46, -28, 2.2, 36], [46, 28, 2.2, 36],
+      [-28, -42, 34, 2.2], [28, -42, 34, 2.2],
+      [-28, 44, 34, 2.2], [28, 44, 34, 2.2],
+      [-44, -26, 2.2, 32], [-44, 26, 2.2, 32],
+      [44, -26, 2.2, 32], [44, 26, 2.2, 32],
     ]) {
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(sx, 3.0, sz), hescoMat);
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(sx, 3.0, sz), matStoneMasonry);
       wall.position.set(hx, 1.5, hz);
       wall.castShadow = shadows;
       wall.receiveShadow = shadows;
       root.add(wall);
       addCol(hx, hz, sx, sz, 3.2);
     }
-    // Concrete Command Bunkers + Curved Corrugated Steel Aircraft Hangars + Radar Dome + Watchtowers
-    addPitchedOutpostBuilding(root, colliders, -26, -26, 14, 10, 4.4, 0, matSandConcrete, matDarkTrim, matDarkTrim, matGlass, shadows);
-    addPitchedOutpostBuilding(root, colliders, 26, 26, 13, 10, 4.2, 0, matSandConcrete, matSteel, matDarkTrim, matGlass, shadows);
-    for (const [hx, hz] of [[30, -28], [-28, 28]]) {
+    addPakistanVillageHouse(-26, -24, 14, 10, 5.2, 0.1);
+    addPitchedOutpostBuilding(root, colliders, 26, 26, 13, 10, 4.4, 0, matSandConcrete, matSlateRoof, matDarkTrim, matGlass, shadows);
+    for (const [hx, hz] of [[30, -24], [-28, 28]]) {
       const arch = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 16, 18, 1, false, 0, Math.PI), matSteel);
       arch.rotation.z = Math.PI / 2;
       arch.rotation.y = Math.PI / 2;
@@ -1323,21 +1424,19 @@ export function buildOpenWorldEnvironment(
       addCol(hx - 7.8, hz, 1.2, 16, 6.5);
       addCol(hx + 7.8, hz, 1.2, 16, 6.5);
     }
-    for (const [wx, wz] of [[-44, -44], [44, -44], [-44, 44], [44, 44]]) {
+    for (const [wx, wz] of [[-42, -40], [42, -40], [-42, 42], [42, 42]]) {
       assetManager.mountGlbInto(root, 'watchtower', [wx, 0, wz], 0, 1.1, shadows);
       addCol(wx, wz, 3.4, 3.4, 10);
     }
     assetManager.mountGlbInto(root, 'radar_dome', [-52, getH(-52, -52), -52], 0, 1.25, shadows);
     addCol(-52, -52, 8, 8, 9);
-    // Sandstone Rock Outcrops across dunes
-    const sandstoneMat = new THREE.MeshStandardMaterial({ color: 0xb68153, roughness: 0.92 });
-    for (let ri = 0; ri < 22; ri++) {
+    for (let ri = 0; ri < 24; ri++) {
       const rx = -135 + ((ri * 47) % 270);
       const rz = -130 + ((ri * 61) % 260);
-      if (Math.hypot(rx, rz) < 52) continue;
+      if (Math.hypot(rx, rz) < 52 || Math.abs(rz + 62) < 14) continue;
       const ry = getH(rx, rz);
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.2 + (ri % 3) * 1.1, 1), sandstoneMat);
-      rock.scale.set(1.4, 0.65, 1.2);
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.3 + (ri % 3) * 1.1, 1), matGranite);
+      rock.scale.set(1.4, 0.72, 1.2);
       rock.position.set(rx, ry + 0.6, rz);
       rock.castShadow = shadows;
       root.add(rock);

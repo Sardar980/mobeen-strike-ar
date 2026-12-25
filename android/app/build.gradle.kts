@@ -18,8 +18,8 @@ android {
         applicationId = "com.sardarmobeen.mobeenstrikear"
         minSdk = 28
         targetSdk = 35
-        versionCode = 14
-        versionName = "8.0.1"
+        versionCode = 15
+        versionName = "8.1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

@@ -60,6 +60,14 @@ export type StudioAudioId =
   | 'sfx_smoke_hiss'
   | 'sfx_beacon_ping'
   | 'sfx_armor_break'
+  | 'ambience_mountain_wind'
+  | 'ambience_river_waterfall'
+  | 'ambience_rain_storm'
+  | 'sfx_melee_slash'
+  | 'sfx_uav_turbine'
+  | 'sfx_flashlight_click'
+  | 'sfx_objective_complete'
+  | 'music_northern_ops_theme'
   | VoiceCalloutId;
 
 export const ALL_VOICE_CALLOUTS: VoiceCalloutId[] = [
@@ -118,6 +126,14 @@ export const ALL_STUDIO_AUDIO: StudioAudioId[] = [
   'sfx_smoke_hiss',
   'sfx_beacon_ping',
   'sfx_armor_break',
+  'ambience_mountain_wind',
+  'ambience_river_waterfall',
+  'ambience_rain_storm',
+  'sfx_melee_slash',
+  'sfx_uav_turbine',
+  'sfx_flashlight_click',
+  'sfx_objective_complete',
+  'music_northern_ops_theme',
   ...ALL_VOICE_CALLOUTS,
 ];
 
@@ -503,6 +519,11 @@ export class SoundEngine {
       case 'mgl_40':
       case 'at4_launcher':
         return 'sfx_weapon_rpg';
+      case 'combat_knife':
+      case 'karambit_tactical':
+      case 'tactical_tomahawk':
+      case 'carbon_katana':
+        return 'sfx_melee_slash';
       default: {
         const wavMap: Record<WeaponDefinition['soundType'], StudioAudioId> = {
           pistol: 'sfx_weapon_pistol',
@@ -513,9 +534,24 @@ export class SoundEngine {
           cannon: 'sfx_weapon_lmg',
           dual: 'sfx_weapon_deagle',
           rpg: 'sfx_weapon_rpg',
+          melee: 'sfx_melee_slash',
         };
         return wavMap[type] || 'sfx_weapon_m4';
       }
+    }
+  }
+
+  playFlashlightClick(): void {
+    if (!this.playBufferOneShot('sfx_flashlight_click', 0.6)) {
+      void this.loadBuffer('sfx_flashlight_click');
+      this.playUiClick();
+    }
+  }
+
+  playObjectiveComplete(): void {
+    if (!this.playBufferOneShot('sfx_objective_complete', 0.78)) {
+      void this.loadBuffer('sfx_objective_complete');
+      this.playUiClick();
     }
   }
 
@@ -535,6 +571,9 @@ export class SoundEngine {
     void this.loadBuffer(audioId);
     // Immediate zero-latency procedural fallback while WAV buffer finishes decoding
     switch (type) {
+      case 'melee':
+        this.playFilteredBurst(0.14, 2400, 0.36, pan, 0, 0.22);
+        break;
       case 'pistol':
         this.playLowPunch(220, 62, 0.075, 0.34, pan);
         this.playFilteredBurst(0.095, 1950, 0.38, pan, 0, 0.26);

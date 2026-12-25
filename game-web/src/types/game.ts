@@ -154,7 +154,12 @@ export type WeaponId =
   | 'spectre_precision'
   | 'titan_cannon'
   | 'gemini_dual'
-  | 'helios_carbine';
+  | 'helios_carbine'
+  // 3. Melee Weapons (v8.1.1 Functional 3D CAD Melee Arsenal)
+  | 'combat_knife'
+  | 'karambit_tactical'
+  | 'tactical_tomahawk'
+  | 'carbon_katana';
 
 export type TacticalId =
   | 'shield_device'
@@ -208,14 +213,24 @@ export type CharacterId =
   | 'capt_amara'
   | 'spec_nadia'
   | 'sgt_zara'
-  // v8.0.1 Expanded Human Roster (18 Male + 12 Female = 30 Human Operators)
+  // v8.0.1 + v8.1.1 Expanded Human Roster (20 Male + 20 Female = 40 Human Operators)
   | 'col_hassan'
   | 'lt_kenji'
+  | 'maj_bilal'
+  | 'capt_tariq'
   | 'maj_fatima'
   | 'sgt_chloe'
   | 'lt_priya'
   | 'cpl_sofia'
-  // v8.0.1 Special Gorilla-Themed Tactical Suit Operators (Separate Special Roster)
+  | 'capt_ayesha'
+  | 'lt_hina'
+  | 'sgt_meilin'
+  | 'cpl_freya'
+  | 'spec_zainab'
+  | 'lt_camila'
+  | 'sgt_nora'
+  | 'capt_sana'
+  // Special Gorilla-Themed Tactical Suit Operators (4 — Separate Special Roster)
   | 'gorilla_alpha'
   | 'gorilla_silverback'
   | 'gorilla_jungle'
@@ -243,7 +258,7 @@ export interface WeaponDefinition {
   unlockLevel: number;
   unlockCost: number;
   currency?: CurrencyType;
-  soundType: 'pistol' | 'rifle' | 'smg' | 'shotgun' | 'sniper' | 'cannon' | 'dual' | 'rpg';
+  soundType: 'pistol' | 'rifle' | 'smg' | 'shotgun' | 'sniper' | 'cannon' | 'dual' | 'rpg' | 'melee';
   modelShape:
     | 'pistol'
     | 'heavy_pistol'
@@ -261,7 +276,8 @@ export interface WeaponDefinition {
     | 'lmg'
     | 'cannon'
     | 'dual'
-    | 'rpg';
+    | 'rpg'
+    | 'melee';
 }
 
 export interface EquipmentDefinition {
@@ -779,6 +795,7 @@ export interface GameSettings {
   aimSensitivity: number;
   adsSensitivity: number;
   invertY?: boolean;
+  fovDeg?: number;
   autoReload?: boolean;
   gyroEnabled: boolean;
   orientationMode: OrientationMode;

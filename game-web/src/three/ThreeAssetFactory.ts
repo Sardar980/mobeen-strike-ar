@@ -201,6 +201,21 @@ export function buildWeapon3D(
     unit.position.x = xOffset;
 
     const shape = def.modelShape;
+    if (shape === 'melee') {
+      const bladeMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.92, roughness: 0.16 });
+      const gripMat = new THREE.MeshStandardMaterial({ color: 0x1e242c, metalness: 0.14, roughness: 0.72 });
+      const guardMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8, roughness: 0.28 });
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.18, 10), gripMat);
+      grip.rotation.x = Math.PI / 2;
+      grip.position.set(0, 0, 0.11);
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.092, 0.018), guardMat);
+      guard.position.set(0, 0, 0.02);
+      const bladeLen = def.id === 'carbon_katana' ? 0.68 : def.id === 'tactical_tomahawk' ? 0.24 : 0.28;
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.01, def.id === 'tactical_tomahawk' ? 0.14 : 0.044, bladeLen), bladeMat);
+      blade.position.set(0, 0.006, -bladeLen * 0.5);
+      unit.add(grip, guard, blade);
+      return { unit, muzzleZ: -bladeLen };
+    }
     const isPistol = shape === 'pistol' || shape === 'heavy_pistol' || shape === 'revolver' || shape === 'suppressed_pistol';
     const isLong = shape === 'sniper' || shape === 'rifle' || shape === 'ak_rifle' || shape === 'bullpup' || shape === 'lmg' || shape === 'cannon';
     const isSmgFamily = shape === 'smg' || shape === 'uzi' || shape === 'p90' || shape === 'vector';

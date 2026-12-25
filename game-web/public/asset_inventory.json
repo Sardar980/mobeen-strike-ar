@@ -1,16 +1,16 @@
 {
   "app": "Mobeen Strike AR",
-  "version": "8.0.1",
-  "generatedAt": "2026-12-25T17:27:42.649Z",
-  "totalFiles": 310,
-  "totalBytes": 188386596,
-  "totalMiB": 179.66,
+  "version": "8.1.1",
+  "generatedAt": "2026-12-25T18:37:22.978Z",
+  "totalFiles": 390,
+  "totalBytes": 244303826,
+  "totalMiB": 232.99,
   "unusedFilesCount": 0,
   "downloadablePackBytes": 0,
   "categories": {
     "AAA Showcase, Hangar, Gunsmith & Map Artwork": {
-      "count": 24,
-      "bytes": 18717777,
+      "count": 28,
+      "bytes": 22942573,
       "delivery": "Bundled in APK (Offline Ready)"
     },
     "Skeletal-Rigged Human 3D Operators — Zero Robots (.glb)": {
@@ -24,8 +24,8 @@
       "delivery": "Bundled in APK (Offline Ready)"
     },
     "CAD-Beveled 3D Weapon Arsenal (incl. Pistols, Rifles, Snipers & RPGs) — 27 Models (.glb)": {
-      "count": 27,
-      "bytes": 2268740,
+      "count": 31,
+      "bytes": 2294176,
       "delivery": "Bundled in APK (Offline Ready)"
     },
     "8-Slot Modular 3D Gunsmith Attachments — 23 Models (.glb)": {
@@ -49,8 +49,8 @@
       "delivery": "Bundled in APK (Offline Ready)"
     },
     "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)": {
-      "count": 39,
-      "bytes": 34127912,
+      "count": 63,
+      "bytes": 50336610,
       "delivery": "Bundled in APK (Offline Ready)"
     },
     "1024x1024 Full-HD Vibrant Weapon Skin PBR Textures (18 Skin Sets)": {
@@ -59,13 +59,13 @@
       "delivery": "Bundled in APK (Offline Ready)"
     },
     "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)": {
-      "count": 48,
-      "bytes": 46275736,
+      "count": 88,
+      "bytes": 66863164,
       "delivery": "Bundled in APK (Offline Ready)"
     },
     "Original Studio WAV Soundtracks, Weapon-Specific Gunfire, Suppressor, Reload & Voice Callouts (52 WAVs)": {
-      "count": 52,
-      "bytes": 23049532,
+      "count": 60,
+      "bytes": 37920404,
       "delivery": "Bundled in APK (Offline Ready)"
     }
   },
@@ -181,6 +181,28 @@
       "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
     },
     {
+      "path": "art/map_kaghan_valley.jpg",
+      "fileName": "map_kaghan_valley.jpg",
+      "fileType": "JPG",
+      "bytes": 1025777,
+      "category": "AAA Showcase, Hangar, Gunsmith & Map Artwork",
+      "licenseOrigin": "Original AI-Generated Game Art (Mobeen Digital Studios)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
+      "path": "art/map_karakoram_gb.jpg",
+      "fileName": "map_karakoram_gb.jpg",
+      "fileType": "JPG",
+      "bytes": 1022751,
+      "category": "AAA Showcase, Hangar, Gunsmith & Map Artwork",
+      "licenseOrigin": "Original AI-Generated Game Art (Mobeen Digital Studios)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
       "path": "art/map_military_airbase.jpg",
       "fileName": "map_military_airbase.jpg",
       "fileType": "JPG",
@@ -203,10 +225,32 @@
       "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
     },
     {
+      "path": "art/map_naran_alpine.jpg",
+      "fileName": "map_naran_alpine.jpg",
+      "fileType": "JPG",
+      "bytes": 1066316,
+      "category": "AAA Showcase, Hangar, Gunsmith & Map Artwork",
+      "licenseOrigin": "Original AI-Generated Game Art (Mobeen Digital Studios)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
       "path": "art/map_open_world_frontier.jpg",
       "fileName": "map_open_world_frontier.jpg",
       "fileType": "JPG",
       "bytes": 974005,
+      "category": "AAA Showcase, Hangar, Gunsmith & Map Artwork",
+      "licenseOrigin": "Original AI-Generated Game Art (Mobeen Digital Studios)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts"
+    },
+    {
+      "path": "art/map_swat_valley.jpg",
+      "fileName": "map_swat_valley.jpg",
+      "fileType": "JPG",
+      "bytes": 1109952,
       "category": "AAA Showcase, Hangar, Gunsmith & Map Artwork",
       "licenseOrigin": "Original AI-Generated Game Art (Mobeen Digital Studios)",
       "loadedInGameplay": true,
@@ -522,6 +566,28 @@
       "runtimeLoader": "AssetManager.ts (GLTFLoader) -> ThreeWeaponInspector.ts & ThreeAREngine.ts"
     },
     {
+      "path": "models/weapons/carbon_katana.glb",
+      "fileName": "carbon_katana.glb",
+      "fileType": "GLB",
+      "bytes": 6356,
+      "category": "CAD-Beveled 3D Weapon Arsenal (incl. Pistols, Rifles, Snipers & RPGs) — 27 Models (.glb)",
+      "licenseOrigin": "Original Procedural CAD-Beveled GLB (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> ThreeWeaponInspector.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "models/weapons/combat_knife.glb",
+      "fileName": "combat_knife.glb",
+      "fileType": "GLB",
+      "bytes": 7000,
+      "category": "CAD-Beveled 3D Weapon Arsenal (incl. Pistols, Rifles, Snipers & RPGs) — 27 Models (.glb)",
+      "licenseOrigin": "Original Procedural CAD-Beveled GLB (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> ThreeWeaponInspector.ts & ThreeAREngine.ts"
+    },
+    {
       "path": "models/weapons/compact_p250.glb",
       "fileName": "compact_p250.glb",
       "fileType": "GLB",
@@ -559,6 +625,17 @@
       "fileName": "glock_17.glb",
       "fileType": "GLB",
       "bytes": 64664,
+      "category": "CAD-Beveled 3D Weapon Arsenal (incl. Pistols, Rifles, Snipers & RPGs) — 27 Models (.glb)",
+      "licenseOrigin": "Original Procedural CAD-Beveled GLB (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> ThreeWeaponInspector.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "models/weapons/karambit_tactical.glb",
+      "fileName": "karambit_tactical.glb",
+      "fileType": "GLB",
+      "bytes": 5720,
       "category": "CAD-Beveled 3D Weapon Arsenal (incl. Pistols, Rifles, Snipers & RPGs) — 27 Models (.glb)",
       "licenseOrigin": "Original Procedural CAD-Beveled GLB (Mobeen Digital Solutions)",
       "loadedInGameplay": true,
@@ -724,6 +801,17 @@
       "fileName": "svd_semi_sniper.glb",
       "fileType": "GLB",
       "bytes": 57852,
+      "category": "CAD-Beveled 3D Weapon Arsenal (incl. Pistols, Rifles, Snipers & RPGs) — 27 Models (.glb)",
+      "licenseOrigin": "Original Procedural CAD-Beveled GLB (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (GLTFLoader) -> ThreeWeaponInspector.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "models/weapons/tactical_tomahawk.glb",
+      "fileName": "tactical_tomahawk.glb",
+      "fileType": "GLB",
+      "bytes": 6360,
       "category": "CAD-Beveled 3D Weapon Arsenal (incl. Pistols, Rifles, Snipers & RPGs) — 27 Models (.glb)",
       "licenseOrigin": "Original Procedural CAD-Beveled GLB (Mobeen Digital Solutions)",
       "loadedInGameplay": true,
@@ -1468,6 +1556,39 @@
       "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
     },
     {
+      "path": "textures/pbr/deodar_cedar_bark_albedo.png",
+      "fileName": "deodar_cedar_bark_albedo.png",
+      "fileType": "PNG",
+      "bytes": 1131118,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/deodar_cedar_bark_normal.png",
+      "fileName": "deodar_cedar_bark_normal.png",
+      "fileType": "PNG",
+      "bytes": 1171720,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/deodar_cedar_bark_roughness.png",
+      "fileName": "deodar_cedar_bark_roughness.png",
+      "fileType": "PNG",
+      "bytes": 352846,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
       "path": "textures/pbr/desert_sand_albedo.png",
       "fileName": "desert_sand_albedo.png",
       "fileType": "PNG",
@@ -1655,6 +1776,105 @@
       "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
     },
     {
+      "path": "textures/pbr/kaghan_alpine_grass_albedo.png",
+      "fileName": "kaghan_alpine_grass_albedo.png",
+      "fileType": "PNG",
+      "bytes": 1016112,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/kaghan_alpine_grass_normal.png",
+      "fileName": "kaghan_alpine_grass_normal.png",
+      "fileType": "PNG",
+      "bytes": 497472,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/kaghan_alpine_grass_roughness.png",
+      "fileName": "kaghan_alpine_grass_roughness.png",
+      "fileType": "PNG",
+      "bytes": 302113,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/karakoram_granite_rock_albedo.png",
+      "fileName": "karakoram_granite_rock_albedo.png",
+      "fileType": "PNG",
+      "bytes": 1036654,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/karakoram_granite_rock_normal.png",
+      "fileName": "karakoram_granite_rock_normal.png",
+      "fileType": "PNG",
+      "bytes": 547661,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/karakoram_granite_rock_roughness.png",
+      "fileName": "karakoram_granite_rock_roughness.png",
+      "fileType": "PNG",
+      "bytes": 304628,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/karakoram_highway_albedo.png",
+      "fileName": "karakoram_highway_albedo.png",
+      "fileType": "PNG",
+      "bytes": 1397792,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/karakoram_highway_normal.png",
+      "fileName": "karakoram_highway_normal.png",
+      "fileType": "PNG",
+      "bytes": 850727,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/karakoram_highway_roughness.png",
+      "fileName": "karakoram_highway_roughness.png",
+      "fileType": "PNG",
+      "bytes": 325571,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
       "path": "textures/pbr/mountain_rock_albedo.png",
       "fileName": "mountain_rock_albedo.png",
       "fileType": "PNG",
@@ -1681,6 +1901,138 @@
       "fileName": "mountain_rock_roughness.png",
       "fileType": "PNG",
       "bytes": 540221,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/naran_glacial_river_albedo.png",
+      "fileName": "naran_glacial_river_albedo.png",
+      "fileType": "PNG",
+      "bytes": 985204,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/naran_glacial_river_normal.png",
+      "fileName": "naran_glacial_river_normal.png",
+      "fileType": "PNG",
+      "bytes": 618695,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/naran_glacial_river_roughness.png",
+      "fileName": "naran_glacial_river_roughness.png",
+      "fileType": "PNG",
+      "bytes": 173730,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/pakistan_stone_masonry_albedo.png",
+      "fileName": "pakistan_stone_masonry_albedo.png",
+      "fileType": "PNG",
+      "bytes": 940754,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/pakistan_stone_masonry_normal.png",
+      "fileName": "pakistan_stone_masonry_normal.png",
+      "fileType": "PNG",
+      "bytes": 599744,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/pakistan_stone_masonry_roughness.png",
+      "fileName": "pakistan_stone_masonry_roughness.png",
+      "fileType": "PNG",
+      "bytes": 294699,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/slate_mountain_roof_albedo.png",
+      "fileName": "slate_mountain_roof_albedo.png",
+      "fileType": "PNG",
+      "bytes": 1017103,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/slate_mountain_roof_normal.png",
+      "fileName": "slate_mountain_roof_normal.png",
+      "fileType": "PNG",
+      "bytes": 501282,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/slate_mountain_roof_roughness.png",
+      "fileName": "slate_mountain_roof_roughness.png",
+      "fileType": "PNG",
+      "bytes": 320561,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/swat_valley_terrace_albedo.png",
+      "fileName": "swat_valley_terrace_albedo.png",
+      "fileType": "PNG",
+      "bytes": 1017933,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/swat_valley_terrace_normal.png",
+      "fileName": "swat_valley_terrace_normal.png",
+      "fileType": "PNG",
+      "bytes": 500122,
+      "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
+      "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts"
+    },
+    {
+      "path": "textures/pbr/swat_valley_terrace_roughness.png",
+      "fileName": "swat_valley_terrace_roughness.png",
+      "fileType": "PNG",
+      "bytes": 304457,
       "category": "1024x1024 Full-HD Environment PBR Textures (12 Material Sets)",
       "licenseOrigin": "Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions)",
       "loadedInGameplay": true,
@@ -2491,6 +2843,72 @@
       "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
     },
     {
+      "path": "textures/characters/capt_ayesha_albedo.png",
+      "fileName": "capt_ayesha_albedo.png",
+      "fileType": "PNG",
+      "bytes": 987887,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/capt_ayesha_normal.png",
+      "fileName": "capt_ayesha_normal.png",
+      "fileType": "PNG",
+      "bytes": 8438,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/capt_sana_albedo.png",
+      "fileName": "capt_sana_albedo.png",
+      "fileType": "PNG",
+      "bytes": 984057,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/capt_sana_normal.png",
+      "fileName": "capt_sana_normal.png",
+      "fileType": "PNG",
+      "bytes": 8438,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/capt_tariq_albedo.png",
+      "fileName": "capt_tariq_albedo.png",
+      "fileType": "PNG",
+      "bytes": 987793,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/capt_tariq_normal.png",
+      "fileName": "capt_tariq_normal.png",
+      "fileType": "PNG",
+      "bytes": 8438,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
       "path": "textures/characters/captain_farooq_albedo.png",
       "fileName": "captain_farooq_albedo.png",
       "fileType": "PNG",
@@ -2535,6 +2953,28 @@
       "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
     },
     {
+      "path": "textures/characters/col_hassan_albedo.png",
+      "fileName": "col_hassan_albedo.png",
+      "fileType": "PNG",
+      "bytes": 976306,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/col_hassan_normal.png",
+      "fileName": "col_hassan_normal.png",
+      "fileType": "PNG",
+      "bytes": 8438,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
       "path": "textures/characters/cpl_diego_albedo.png",
       "fileName": "cpl_diego_albedo.png",
       "fileType": "PNG",
@@ -2550,6 +2990,50 @@
       "fileName": "cpl_diego_normal.png",
       "fileType": "PNG",
       "bytes": 20648,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/cpl_freya_albedo.png",
+      "fileName": "cpl_freya_albedo.png",
+      "fileType": "PNG",
+      "bytes": 983970,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/cpl_freya_normal.png",
+      "fileName": "cpl_freya_normal.png",
+      "fileType": "PNG",
+      "bytes": 8438,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/cpl_sofia_albedo.png",
+      "fileName": "cpl_sofia_albedo.png",
+      "fileType": "PNG",
+      "bytes": 976109,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/cpl_sofia_normal.png",
+      "fileName": "cpl_sofia_normal.png",
+      "fileType": "PNG",
+      "bytes": 8438,
       "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
       "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
       "loadedInGameplay": true,
@@ -2623,6 +3107,182 @@
       "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
     },
     {
+      "path": "textures/characters/gorilla_alpha_albedo.png",
+      "fileName": "gorilla_alpha_albedo.png",
+      "fileType": "PNG",
+      "bytes": 1143883,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/gorilla_alpha_normal.png",
+      "fileName": "gorilla_alpha_normal.png",
+      "fileType": "PNG",
+      "bytes": 15418,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/gorilla_gold_albedo.png",
+      "fileName": "gorilla_gold_albedo.png",
+      "fileType": "PNG",
+      "bytes": 1203830,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/gorilla_gold_normal.png",
+      "fileName": "gorilla_gold_normal.png",
+      "fileType": "PNG",
+      "bytes": 15418,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/gorilla_jungle_albedo.png",
+      "fileName": "gorilla_jungle_albedo.png",
+      "fileType": "PNG",
+      "bytes": 1122265,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/gorilla_jungle_normal.png",
+      "fileName": "gorilla_jungle_normal.png",
+      "fileType": "PNG",
+      "bytes": 15418,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/gorilla_silverback_albedo.png",
+      "fileName": "gorilla_silverback_albedo.png",
+      "fileType": "PNG",
+      "bytes": 1108089,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/gorilla_silverback_normal.png",
+      "fileName": "gorilla_silverback_normal.png",
+      "fileType": "PNG",
+      "bytes": 15418,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/lt_camila_albedo.png",
+      "fileName": "lt_camila_albedo.png",
+      "fileType": "PNG",
+      "bytes": 1002144,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/lt_camila_normal.png",
+      "fileName": "lt_camila_normal.png",
+      "fileType": "PNG",
+      "bytes": 8438,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/lt_hina_albedo.png",
+      "fileName": "lt_hina_albedo.png",
+      "fileType": "PNG",
+      "bytes": 989186,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/lt_hina_normal.png",
+      "fileName": "lt_hina_normal.png",
+      "fileType": "PNG",
+      "bytes": 8438,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/lt_kenji_albedo.png",
+      "fileName": "lt_kenji_albedo.png",
+      "fileType": "PNG",
+      "bytes": 1014666,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/lt_kenji_normal.png",
+      "fileName": "lt_kenji_normal.png",
+      "fileType": "PNG",
+      "bytes": 8438,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/lt_priya_albedo.png",
+      "fileName": "lt_priya_albedo.png",
+      "fileType": "PNG",
+      "bytes": 957499,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/lt_priya_normal.png",
+      "fileName": "lt_priya_normal.png",
+      "fileType": "PNG",
+      "bytes": 8438,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
       "path": "textures/characters/lt_yusuf_albedo.png",
       "fileName": "lt_yusuf_albedo.png",
       "fileType": "PNG",
@@ -2638,6 +3298,50 @@
       "fileName": "lt_yusuf_normal.png",
       "fileType": "PNG",
       "bytes": 20648,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/maj_bilal_albedo.png",
+      "fileName": "maj_bilal_albedo.png",
+      "fileType": "PNG",
+      "bytes": 982836,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/maj_bilal_normal.png",
+      "fileName": "maj_bilal_normal.png",
+      "fileType": "PNG",
+      "bytes": 8438,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/maj_fatima_albedo.png",
+      "fileName": "maj_fatima_albedo.png",
+      "fileType": "PNG",
+      "bytes": 982530,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/maj_fatima_normal.png",
+      "fileName": "maj_fatima_normal.png",
+      "fileType": "PNG",
+      "bytes": 8438,
       "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
       "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
       "loadedInGameplay": true,
@@ -2733,6 +3437,28 @@
       "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
     },
     {
+      "path": "textures/characters/sgt_chloe_albedo.png",
+      "fileName": "sgt_chloe_albedo.png",
+      "fileType": "PNG",
+      "bytes": 997611,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/sgt_chloe_normal.png",
+      "fileName": "sgt_chloe_normal.png",
+      "fileType": "PNG",
+      "bytes": 8438,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
       "path": "textures/characters/sgt_marcus_albedo.png",
       "fileName": "sgt_marcus_albedo.png",
       "fileType": "PNG",
@@ -2748,6 +3474,50 @@
       "fileName": "sgt_marcus_normal.png",
       "fileType": "PNG",
       "bytes": 20648,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/sgt_meilin_albedo.png",
+      "fileName": "sgt_meilin_albedo.png",
+      "fileType": "PNG",
+      "bytes": 1018222,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/sgt_meilin_normal.png",
+      "fileName": "sgt_meilin_normal.png",
+      "fileType": "PNG",
+      "bytes": 8438,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/sgt_nora_albedo.png",
+      "fileName": "sgt_nora_albedo.png",
+      "fileType": "PNG",
+      "bytes": 989221,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/sgt_nora_normal.png",
+      "fileName": "sgt_nora_normal.png",
+      "fileType": "PNG",
+      "bytes": 8438,
       "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
       "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
       "loadedInGameplay": true,
@@ -2843,6 +3613,28 @@
       "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
     },
     {
+      "path": "textures/characters/spec_zainab_albedo.png",
+      "fileName": "spec_zainab_albedo.png",
+      "fileType": "PNG",
+      "bytes": 982644,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
+      "path": "textures/characters/spec_zainab_normal.png",
+      "fileName": "spec_zainab_normal.png",
+      "fileType": "PNG",
+      "bytes": 8438,
+      "category": "1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators)",
+      "licenseOrigin": "Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
+    },
+    {
       "path": "textures/characters/urban_viper_albedo.png",
       "fileName": "urban_viper_albedo.png",
       "fileType": "PNG",
@@ -2909,6 +3701,39 @@
       "runtimeLoader": "AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts"
     },
     {
+      "path": "audio/ambience_mountain_wind.wav",
+      "fileName": "ambience_mountain_wind.wav",
+      "fileType": "WAV",
+      "bytes": 3175244,
+      "category": "Original Studio WAV Soundtracks, Weapon-Specific Gunfire, Suppressor, Reload & Voice Callouts (52 WAVs)",
+      "licenseOrigin": "Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/ambience_rain_storm.wav",
+      "fileName": "ambience_rain_storm.wav",
+      "fileType": "WAV",
+      "bytes": 2822444,
+      "category": "Original Studio WAV Soundtracks, Weapon-Specific Gunfire, Suppressor, Reload & Voice Callouts (52 WAVs)",
+      "licenseOrigin": "Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/ambience_river_waterfall.wav",
+      "fileName": "ambience_river_waterfall.wav",
+      "fileType": "WAV",
+      "bytes": 2822444,
+      "category": "Original Studio WAV Soundtracks, Weapon-Specific Gunfire, Suppressor, Reload & Voice Callouts (52 WAVs)",
+      "licenseOrigin": "Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
       "path": "audio/music_boss_reckoning.wav",
       "fileName": "music_boss_reckoning.wav",
       "fileType": "WAV",
@@ -2946,6 +3771,17 @@
       "fileName": "music_mission_stealth.wav",
       "fileType": "WAV",
       "bytes": 2116844,
+      "category": "Original Studio WAV Soundtracks, Weapon-Specific Gunfire, Suppressor, Reload & Voice Callouts (52 WAVs)",
+      "licenseOrigin": "Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/music_northern_ops_theme.wav",
+      "fileName": "music_northern_ops_theme.wav",
+      "fileType": "WAV",
+      "bytes": 4233644,
       "category": "Original Studio WAV Soundtracks, Weapon-Specific Gunfire, Suppressor, Reload & Voice Callouts (52 WAVs)",
       "licenseOrigin": "Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions)",
       "loadedInGameplay": true,
@@ -3041,6 +3877,17 @@
       "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
     },
     {
+      "path": "audio/sfx_flashlight_click.wav",
+      "fileName": "sfx_flashlight_click.wav",
+      "fileType": "WAV",
+      "bytes": 38852,
+      "category": "Original Studio WAV Soundtracks, Weapon-Specific Gunfire, Suppressor, Reload & Voice Callouts (52 WAVs)",
+      "licenseOrigin": "Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
       "path": "audio/sfx_footstep_tactical.wav",
       "fileName": "sfx_footstep_tactical.wav",
       "fileType": "WAV",
@@ -3056,6 +3903,28 @@
       "fileName": "sfx_incendiary.wav",
       "fileType": "WAV",
       "bytes": 564558,
+      "category": "Original Studio WAV Soundtracks, Weapon-Specific Gunfire, Suppressor, Reload & Voice Callouts (52 WAVs)",
+      "licenseOrigin": "Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_melee_slash.wav",
+      "fileName": "sfx_melee_slash.wav",
+      "fileType": "WAV",
+      "bytes": 84716,
+      "category": "Original Studio WAV Soundtracks, Weapon-Specific Gunfire, Suppressor, Reload & Voice Callouts (52 WAVs)",
+      "licenseOrigin": "Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_objective_complete.wav",
+      "fileName": "sfx_objective_complete.wav",
+      "fileType": "WAV",
+      "bytes": 282284,
       "category": "Original Studio WAV Soundtracks, Weapon-Specific Gunfire, Suppressor, Reload & Voice Callouts (52 WAVs)",
       "licenseOrigin": "Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions)",
       "loadedInGameplay": true,
@@ -3111,6 +3980,17 @@
       "fileName": "sfx_stinger_victory.wav",
       "fileType": "WAV",
       "bytes": 396944,
+      "category": "Original Studio WAV Soundtracks, Weapon-Specific Gunfire, Suppressor, Reload & Voice Callouts (52 WAVs)",
+      "licenseOrigin": "Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions)",
+      "loadedInGameplay": true,
+      "optionalDownload": false,
+      "runtimeLoader": "SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts"
+    },
+    {
+      "path": "audio/sfx_uav_turbine.wav",
+      "fileName": "sfx_uav_turbine.wav",
+      "fileType": "WAV",
+      "bytes": 1411244,
       "category": "Original Studio WAV Soundtracks, Weapon-Specific Gunfire, Suppressor, Reload & Voice Callouts (52 WAVs)",
       "licenseOrigin": "Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions)",
       "loadedInGameplay": true,

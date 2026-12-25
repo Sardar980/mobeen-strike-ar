@@ -27,8 +27,8 @@ export class ThreeLobbyScene {
   private running = false;
   private disposed = false;
   private userRotY = 0;
-  private targetCamZ = 3.05;
-  private currentCamZ = 3.05;
+  private targetCamZ = 3.26;
+  private currentCamZ = 3.26;
   private dragging = false;
   private lastX = 0;
   private canvas: HTMLCanvasElement;
@@ -82,10 +82,10 @@ export class ThreeLobbyScene {
     this.scene = new THREE.Scene();
     applyTacticalEnvironment(this.renderer, this.scene);
 
-    // Frame complete head-to-boots human operator clearly in center of viewport
+    // Frame complete head-to-boots human operator clearly above bottom action bar
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.08, 60);
-    this.camera.position.set(0, 1.06, this.currentCamZ);
-    this.camera.lookAt(0, 0.96, 0);
+    this.camera.position.set(0, 1.02, this.currentCamZ);
+    this.camera.lookAt(0, 0.86, 0);
 
     // Studio 3-Point Military Command Center Lighting (warm key, cool rim, clean front face fill)
     this.scene.add(new THREE.HemisphereLight(0xeef6ff, 0x1d2430, 1.25));
@@ -121,7 +121,7 @@ export class ThreeLobbyScene {
       roughness: 0.28,
     });
     const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.12, 0.08, 48), pedestalMat);
-    pedestal.position.y = -0.04;
+    pedestal.position.y = 0.20;
     pedestal.receiveShadow = this.shadows;
     this.scene.add(pedestal);
 
@@ -130,7 +130,7 @@ export class ThreeLobbyScene {
       new THREE.MeshBasicMaterial({ color: 0xd4a64a, transparent: true, opacity: 0.65 })
     );
     this.holoRing1.rotation.x = Math.PI / 2;
-    this.holoRing1.position.y = 0.014;
+    this.holoRing1.position.y = 0.254;
     this.scene.add(this.holoRing1);
 
     this.holoRing2 = new THREE.Mesh(
@@ -138,9 +138,10 @@ export class ThreeLobbyScene {
       new THREE.MeshBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.34 })
     );
     this.holoRing2.rotation.x = Math.PI / 2;
-    this.holoRing2.position.y = 0.016;
+    this.holoRing2.position.y = 0.256;
     this.scene.add(this.holoRing2);
 
+    this.operatorRoot.position.y = 0.24;
     this.scene.add(this.operatorRoot);
 
     this.currentOverrides = {

@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import type { CharacterDefinition, EmoteId } from '../types/game';
+import { assetManager } from './AssetManager';
 import { getPolymerGripBump, getTacticalFabricTexture } from './PbrMaterials';
 
 export type OperatorAnimState =
@@ -141,6 +142,7 @@ export function buildRealisticOperator3D(
     roughness: 0.78,
     metalness: 0.08,
   });
+  assetManager.loadOperatorUniformMaps(charDef.id, uniformMat);
   const trouserMat = new THREE.MeshStandardMaterial({
     map: fabricTex,
     color: new THREE.Color(secondaryHex),
@@ -798,21 +800,32 @@ export function buildRealisticOperator3D(
     hand.position.set(0, -0.25, 0);
     foreArm.add(hand);
 
-    // Sculpted Tactical Gloved Palm + Curled Fingers + Thumb
+    // Sculpted Tactical Gloved Palm + Knuckle Armor + Opposable Thumb + 4 Articulated Fingers
     const palm = new THREE.Mesh(
-      new THREE.BoxGeometry(foreArmR * 1.65, 0.082, foreArmR * 1.1),
+      new THREE.BoxGeometry(foreArmR * 1.55, 0.072, foreArmR * 0.96),
       gloveMat
     );
-    palm.position.y = -0.032;
+    palm.position.y = -0.028;
     const knuckles = new THREE.Mesh(
-      new THREE.BoxGeometry(foreArmR * 1.72, 0.028, foreArmR * 1.15),
+      new THREE.BoxGeometry(foreArmR * 1.62, 0.022, foreArmR * 1.04),
       armorPlateMat
     );
-    knuckles.position.set(0, -0.056, 0.012);
-    const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.012, 0.052, 8), gloveMat);
-    thumb.position.set(-side * foreArmR * 0.85, -0.032, 0.024);
-    thumb.rotation.z = side * 0.45;
+    knuckles.position.set(0, -0.048, 0.014);
+    const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.048, 8), gloveMat);
+    thumb.position.set(-side * foreArmR * 0.84, -0.032, 0.026);
+    thumb.rotation.set(0.32, 0, side * 0.48);
     hand.add(palm, knuckles, thumb);
+    for (let fi = 0; fi < 4; fi++) {
+      const fx = (-1.5 + fi) * (foreArmR * 0.36);
+      const flen = fi === 1 || fi === 2 ? 0.044 : 0.037;
+      const prox = new THREE.Mesh(new THREE.CylinderGeometry(0.0072, 0.0082, flen * 0.58, 7), gloveMat);
+      prox.position.set(fx, -0.068, 0.012);
+      prox.rotation.x = 0.28;
+      const dist = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0072, flen * 0.5, 7), gloveMat);
+      dist.position.set(fx, -0.088, 0.024);
+      dist.rotation.x = 0.72;
+      hand.add(prox, dist);
+    }
 
     return { upperArm, foreArm, hand };
   };

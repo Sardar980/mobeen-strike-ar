@@ -58,9 +58,9 @@ export function renderSplashScreen(root: HTMLElement, onEnter: () => void): () =
       <div style="position:relative;z-index:3;width:100%;max-width:720px;height:100%;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:18px 16px;">
         <!-- Top Military Emblem & Version -->
         <div style="text-align:center;margin-top:4px;">
-          <div class="aaa-subtitle" style="opacity:0.96;letter-spacing:2.4px;">MODERN MILITARY FPS &bull; ROOM-SCALE AR &bull; v8.0.1</div>
+          <div class="aaa-subtitle" style="opacity:0.96;letter-spacing:2.4px;">MODERN MILITARY FPS &bull; ROOM-SCALE AR &bull; v8.1.1</div>
           <h1 class="aaa-title" style="margin:4px 0 2px;font-size:clamp(26px,4.6vw,44px);text-shadow:0 4px 28px rgba(0,0,0,0.92);">MOBEEN STRIKE AR</h1>
-          <div class="aaa-tagline" style="font-size:12px;">34 Distinct Operators &bull; 4 Solo Open World Maps &bull; IGI 20-Mission Co-op &bull; TDM 1v1–4v4</div>
+          <div class="aaa-tagline" style="font-size:12px;">44 Distinct Operators &bull; Northern Pakistan Open World &bull; 8 Story Missions &bull; TDM 1v1–4v4</div>
         </div>
 
         <!-- Center Framing Window -->
@@ -185,9 +185,9 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
           <div class="aaa-auth-grid">
             <div>
               <div class="hero-card" style="text-align:center;border-color:rgba(212,166,74,0.48);">
-                <div class="aaa-subtitle" style="font-size:10px;margin-bottom:4px;">MODERN MILITARY FPS &bull; ROOM-SCALE AR &bull; v8.0.1</div>
+                <div class="aaa-subtitle" style="font-size:10px;margin-bottom:4px;">MODERN MILITARY FPS &bull; ROOM-SCALE AR &bull; v8.1.1</div>
                 <h1 class="aaa-title" style="margin:0;font-size:26px;">MOBEEN STRIKE AR</h1>
-                <div class="aaa-tagline" style="margin-top:4px;font-size:11px;">34 Realistic Operators (18M / 12F / 4 Special) &bull; 4 Open World Maps &bull; IGI 20-Mission Co-op &bull; TDM</div>
+                <div class="aaa-tagline" style="margin-top:4px;font-size:11px;">44 Realistic Operators (20M / 20F / 4 Special) &bull; Northern Pakistan Open World &bull; 8 Story Missions &bull; TDM</div>
                 <div style="margin-top:8px;">
                   <span class="pill pill-emerald">☁️ Dedicated Mobeen Strike AR Auth</span>
                 </div>
@@ -221,7 +221,7 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
                       </div>
                       <div class="grid-2">
                         <a href="com.sardarmobeen.mobeenstrikear://room/${esc(cleanCode)}" class="btn btn-emerald btn-sm" style="text-decoration:none;">🎮 Open Mobeen Strike AR</a>
-                        <a href="https://github.com/Sardar980/mobeen-strike-ar/releases/tag/v8.0.1" class="btn btn-ghost btn-sm" style="text-decoration:none;">⬇ Get Android APK (v8.0.1)</a>
+                        <a href="https://github.com/Sardar980/mobeen-strike-ar/releases/tag/v8.1.1" class="btn btn-ghost btn-sm" style="text-decoration:none;">⬇ Get Android APK (v8.1.1)</a>
                       </div>
                     </div>`
                   : ''
@@ -641,7 +641,7 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
           <div class="bar-track" style="height:5px;margin-bottom:3px;"><div class="bar-fill bar-fill-gold" style="width:${xpPct}%"></div></div>
           <div class="row-between" style="font-size:10px;color:#cbd5e1;">
             <span>XP ${prof.xp}/${nextLevelXp} &bull; Pass T${prof.battle_pass_tier}/15</span>
-            <span class="aaa-credit-gold" style="font-size:9px;letter-spacing:1.2px;">MOBEEN STRIKE AR v8.0.1 &bull; CREATED BY SARDAR MOBEEN &bull; MOBEEN DIGITAL SOLUTIONS</span>
+            <span class="aaa-credit-gold" style="font-size:9px;letter-spacing:1.2px;">MOBEEN STRIKE AR v8.1.1 &bull; CREATED BY SARDAR MOBEEN &bull; MOBEEN DIGITAL SOLUTIONS</span>
           </div>
         </div>
 
@@ -723,7 +723,7 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
             <button class="btn btn-primary" data-nav="play" style="flex:1.25;min-height:44px;font-size:13px;">🎖️ IGI CO-OP &amp; PLAY</button>
           </div>
           <div class="grid-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
-            <button class="btn btn-sm btn-ghost" data-nav="army">🪖 34 Operators</button>
+            <button class="btn btn-sm btn-ghost" data-nav="army">🪖 44 Operators</button>
             <button class="btn btn-sm btn-ghost" data-nav="factory">🔧 Gunsmith</button>
             <button id="btn-instant-solo" class="btn btn-sm btn-ghost">📷 Home AR</button>
             <button class="btn btn-sm btn-gold" data-nav="store" style="color:#0b1220;font-weight:900;">🛒 Store</button>
@@ -816,7 +816,7 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
   );
 
   root.querySelector('#btn-instant-openworld')?.addEventListener('click', () => {
-    actions.launchMatch({ mode: 'open_world', mapId: 'ow_mountain_valley', title: 'MAP A — MOUNTAIN VALLEY (UAV SOLO)', forceNonAr: true });
+    actions.launchMatch({ mode: 'open_world', mapId: 'ow_mountain_valley', title: 'KAGHAN VALLEY — NORTHERN PAKISTAN (UAV SOLO)', forceNonAr: true });
   });
 
   root.querySelector('#btn-instant-tdm')?.addEventListener('click', () => {

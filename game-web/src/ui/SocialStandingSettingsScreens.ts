@@ -644,6 +644,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
                 <div class="field"><label>Camera Sensitivity (${s.cameraSensitivity.toFixed(1)}x)</label><input type="range" id="g-csens" min="0.4" max="2.5" step="0.1" value="${s.cameraSensitivity}" style="width:100%;" /></div>
                 <div class="field"><label>Aim Sensitivity (${s.aimSensitivity.toFixed(1)}x)</label><input type="range" id="g-asens" min="0.4" max="2.5" step="0.1" value="${s.aimSensitivity}" style="width:100%;" /></div>
                 <div class="field"><label>ADS Sensitivity (${s.adsSensitivity.toFixed(1)}x)</label><input type="range" id="g-adssens" min="0.3" max="2.0" step="0.1" value="${s.adsSensitivity}" style="width:100%;" /></div>
+                <div class="field"><label>Field of View — FOV (${Math.round(s.fovDeg || 68)}°)</label><input type="range" id="g-fov" min="60" max="95" step="1" value="${Math.round(s.fovDeg || 68)}" style="width:100%;" /></div>
                 <div class="field"><label>HUD Opacity (${Math.round(s.hudOpacity * 100)}%)</label><input type="range" id="g-hud" min="0.4" max="1" step="0.05" value="${s.hudOpacity}" style="width:100%;" /></div>
                 <div class="card" style="background:rgba(6,11,24,0.75);margin:8px 0;">
                   <div class="row-between" style="margin-bottom:6px;">
@@ -754,7 +755,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           }
 
           <div class="card" style="text-align:center;background:rgba(8,12,20,0.92);border-color:rgba(212,166,74,0.38);">
-            <div style="font-size:11px;font-weight:900;color:#38bdf8;letter-spacing:1.6px;">MOBEEN STRIKE AR • v8.0.1</div>
+            <div style="font-size:11px;font-weight:900;color:#38bdf8;letter-spacing:1.6px;">MOBEEN STRIKE AR • v8.1.1</div>
             <div class="aaa-credit-gold" style="font-size:12px;margin-top:4px;letter-spacing:1.8px;">CREATED BY SARDAR MOBEEN</div>
             <div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;letter-spacing:1.6px;">MOBEEN DIGITAL SOLUTIONS</div>
           </div>
@@ -954,6 +955,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           cameraSensitivity: Number((root.querySelector('#g-csens') as HTMLInputElement).value),
           aimSensitivity: Number((root.querySelector('#g-asens') as HTMLInputElement).value),
           adsSensitivity: Number((root.querySelector('#g-adssens') as HTMLInputElement).value),
+          fovDeg: Number((root.querySelector('#g-fov') as HTMLInputElement)?.value ?? 68),
           hudOpacity: Number((root.querySelector('#g-hud') as HTMLInputElement).value),
           masterVolume: Number((root.querySelector('#g-vol') as HTMLInputElement).value),
           sfxVolume: Number((root.querySelector('#g-sfx') as HTMLInputElement).value),

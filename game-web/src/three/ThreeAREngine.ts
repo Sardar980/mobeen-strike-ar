@@ -504,8 +504,18 @@ export class ThreeAREngine {
     applyTacticalEnvironment(this.renderer, this.scene);
     const farClip = gfxTier === 'ultra_hd' ? 420 : gfxTier === 'hd' ? 340 : gfxTier === 'high' ? 280 : gfxTier === 'medium' ? 230 : 185;
     // Phase 1 Fix: near = 0.04 prevents weapon/arm near-plane clipping polygons!
-    this.camera = new THREE.PerspectiveCamera(62, 1, 0.04, farClip);
+    const baseFov = Math.max(60, Math.min(95, Math.round(this.settings.fovDeg || 68)));
+    this.camera = new THREE.PerspectiveCamera(baseFov, 1, 0.04, farClip);
     this.scene.add(this.camera);
+
+    // v8.1.1 Working Tactical Flashlight mounted directly to camera (auto-ON in Night Ops or via 🔦 / L key)
+    const fl = new THREE.SpotLight(0xfff5e0, this.config.mapId === 'night_ops' ? 6.5 : 0, 56, Math.PI / 5.4, 0.48, 1.15);
+    fl.position.set(0.14, -0.06, 0);
+    fl.target.position.set(0, -0.04, -12);
+    this.camera.add(fl);
+    this.camera.add(fl.target);
+    this.camera.userData.tacticalFlashlight = fl;
+    this.camera.userData.flashlightOn = this.config.mapId === 'night_ops';
 
     this.hemiLight = new THREE.HemisphereLight(0xc8dcf5, 0x262d36, 0.92);
     this.scene.add(this.hemiLight);
@@ -1017,8 +1027,9 @@ export class ThreeAREngine {
     const wId = this.getActiveWeaponId();
     const def = getWeaponById(wId);
     const isPistol = def.slot === 'primary';
+    const isMelee = def.category === 'Melee';
     const custom = backend.getWeaponCustomization(wId);
-    const built = buildWeapon3D(wId, custom, true);
+    const built = buildWeapon3D(wId, custom, false);
     const leftSign = this.settings.leftHanded ? -1 : 1;
     built.group.scale.setScalar(0.56);
     this.weaponBasePos.set(leftSign * 0.25, -0.25, -0.58);
@@ -1033,6 +1044,100 @@ export class ThreeAREngine {
     this.weaponMagRestY = built.magazineGroup.position.y;
     this.weaponMuzzleLocal.set(leftSign * 0.22, -0.19, -0.84 + built.muzzlePos.z * 0.35);
     this.muzzleLight.color = new THREE.Color(custom.energyColor || def.beamColor);
+
+    // v8.1.1 Operator-Matched Realistic First-Person Tactical Arms, Armored Gloves & 5-Finger Grips
+    // Mounted IMMEDIATELY on weaponModelGroup so pistols, rifles & melee ALWAYS display clean gloved hands (zero tan spheres!)
+    const prof = backend.getProfile();
+    const selOp = CHARACTERS.find((c) => c.id === prof?.character_id) || CHARACTERS[0];
+    const isOpFemale = selOp.gender === 'female';
+    const isOpGorilla = selOp.category === 'special' || selOp.outfitStyle === 'gorilla_heavy';
+    const armMul = isOpGorilla ? 1.14 : isOpFemale ? 0.86 : 1.0;
+    const sleeveMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(selOp.primaryColor || '#3e4d38'),
+      roughness: isOpGorilla ? 0.36 : 0.78,
+      metalness: isOpGorilla ? 0.62 : 0.1,
+    });
+    const cuffMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(selOp.secondaryColor || '#1e242b'),
+      roughness: 0.65,
+      metalness: 0.22,
+    });
+    const gloveMat = new THREE.MeshStandardMaterial({
+      color: isOpGorilla ? new THREE.Color(selOp.secondaryColor || '#1c2026') : new THREE.Color(0x1f252e),
+      roughness: isOpGorilla ? 0.34 : 0.56,
+      metalness: isOpGorilla ? 0.56 : 0.2,
+    });
+    const knuckleMat = new THREE.MeshStandardMaterial({
+      color: isOpGorilla ? new THREE.Color(selOp.visorColor || '#d4a64a') : new THREE.Color(0x4b5563),
+      roughness: 0.32,
+      metalness: 0.62,
+    });
+
+    const fpHands = new THREE.Group();
+    fpHands.name = 'v811_fp_tactical_hands';
+    fpHands.position.set(isPistol ? -0.015 : 0, isPistol ? 0.21 : 0.145, isPistol ? -0.11 : -0.06);
+
+    // Right trigger/grip hand: armored glove palm + Kevlar knuckle plate + 4 curled fingers + opposable thumb + cuffed sleeve
+    const rPalm = new THREE.Mesh(new THREE.BoxGeometry(0.082 * armMul, 0.088 * armMul, 0.112), gloveMat);
+    rPalm.position.set(0.02, -0.068, isPistol ? 0.088 : 0.145);
+    rPalm.rotation.set(0.16, 0, -0.08);
+    fpHands.add(rPalm);
+    const rKnuckle = new THREE.Mesh(new THREE.BoxGeometry(0.086 * armMul, 0.028, 0.062), knuckleMat);
+    rKnuckle.position.set(0.022, -0.036, isPistol ? 0.068 : 0.125);
+    fpHands.add(rKnuckle);
+    for (let fi = 0; fi < 4; fi++) {
+      const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.01 * armMul, 0.011 * armMul, 0.07, 8), gloveMat);
+      finger.rotation.z = Math.PI / 2;
+      finger.position.set(-0.005, -0.048 - fi * 0.017, (isPistol ? 0.045 : 0.102) + fi * 0.008);
+      fpHands.add(finger);
+    }
+    const rThumb = new THREE.Mesh(new THREE.CylinderGeometry(0.012 * armMul, 0.014 * armMul, 0.076, 8), gloveMat);
+    rThumb.rotation.set(Math.PI / 2 - 0.15, 0, 0.25);
+    rThumb.position.set(-0.026, -0.02, isPistol ? 0.055 : 0.115);
+    fpHands.add(rThumb);
+    const rCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.042 * armMul, 0.046 * armMul, 0.072, 10), cuffMat);
+    rCuff.rotation.x = Math.PI / 2 - 0.2;
+    rCuff.position.set(0.052, -0.098, isPistol ? 0.168 : 0.225);
+    fpHands.add(rCuff);
+    const rForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.048 * armMul, 0.062 * armMul, 0.38, 12), sleeveMat);
+    rForearm.rotation.set(Math.PI / 2 - 0.22, 0, -0.24);
+    rForearm.position.set(0.135, -0.155, isPistol ? 0.305 : 0.36);
+    fpHands.add(rForearm);
+
+    // Left support hand (cupping pistol grip, supporting rifle forend, or guard stance for melee)
+    if (!isMelee) {
+      const lPalm = new THREE.Mesh(new THREE.BoxGeometry(0.08 * armMul, 0.074 * armMul, 0.106), gloveMat);
+      lPalm.position.set(isPistol ? -0.036 : -0.024, isPistol ? -0.072 : -0.044, isPistol ? 0.07 : -0.155);
+      lPalm.rotation.set(0.12, 0.28, 0.24);
+      fpHands.add(lPalm);
+      const lKnuckle = new THREE.Mesh(new THREE.BoxGeometry(0.084 * armMul, 0.026, 0.056), knuckleMat);
+      lKnuckle.position.set(isPistol ? -0.044 : -0.03, isPistol ? -0.048 : -0.024, isPistol ? 0.058 : -0.165);
+      fpHands.add(lKnuckle);
+      for (let fi = 0; fi < 4; fi++) {
+        const lFinger = new THREE.Mesh(new THREE.CylinderGeometry(0.0095 * armMul, 0.0105 * armMul, 0.064, 8), gloveMat);
+        lFinger.rotation.set(0, 0.2, Math.PI / 2);
+        lFinger.position.set(isPistol ? -0.012 : 0.004, (isPistol ? -0.06 : -0.034) - fi * 0.013, (isPistol ? 0.055 : -0.165) + fi * 0.014);
+        fpHands.add(lFinger);
+      }
+      const lThumb = new THREE.Mesh(new THREE.CylinderGeometry(0.012 * armMul, 0.014 * armMul, 0.07, 8), gloveMat);
+      lThumb.rotation.set(Math.PI / 2 - 0.1, 0, -0.2);
+      lThumb.position.set(isPistol ? -0.044 : -0.046, isPistol ? -0.03 : -0.012, isPistol ? 0.034 : -0.17);
+      fpHands.add(lThumb);
+      const lCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.04 * armMul, 0.044 * armMul, 0.068, 10), cuffMat);
+      lCuff.rotation.set(Math.PI / 2 - 0.18, 0.4, 0.3);
+      lCuff.position.set(-0.092, isPistol ? -0.105 : -0.082, isPistol ? 0.148 : -0.055);
+      fpHands.add(lCuff);
+      // Tactical field watch bezel on left wrist
+      const watch = new THREE.Mesh(new THREE.CylinderGeometry(0.024 * armMul, 0.024 * armMul, 0.012, 12), knuckleMat);
+      watch.position.set(-0.074, isPistol ? -0.082 : -0.058, isPistol ? 0.132 : -0.072);
+      watch.rotation.set(0.2, 0.3, 0.4);
+      fpHands.add(watch);
+      const lForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.046 * armMul, 0.058 * armMul, 0.38, 12), sleeveMat);
+      lForearm.rotation.set(Math.PI / 2 - 0.2, 0.44, 0.34);
+      lForearm.position.set(isPistol ? -0.195 : -0.205, isPistol ? -0.155 : -0.142, isPistol ? 0.265 : 0.08);
+      fpHands.add(lForearm);
+    }
+    this.weaponModelGroup.add(fpHands);
 
     // Phase 1 Fix: Load clean CAD-beveled weapon GLB facing straight down -Z (rotation.y = 0!),
     // remove fps_arms_rig (which caused giant brown clipping polygon), and hide fallback gun body to stop black z-fighting lines!
@@ -1065,87 +1170,6 @@ export class ThreeAREngine {
       // Barrel points cleanly straight ahead along -Z (NEVER sideways Math.PI/2!)
       holder.rotation.set(0, 0, 0);
       holder.add(weaponGlb);
-
-      // v8.0.1 Operator-Matched Realistic First-Person Tactical Arms, Fingers & Gloved Hands!
-      const prof = backend.getProfile();
-      const selOp = CHARACTERS.find((c) => c.id === prof?.character_id) || CHARACTERS[0];
-      const isOpFemale = selOp.gender === 'female';
-      const isOpGorilla = selOp.category === 'special' || selOp.outfitStyle === 'gorilla_heavy';
-      const armMul = isOpGorilla ? 1.16 : isOpFemale ? 0.85 : 1.0;
-      const sleeveMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(selOp.primaryColor || '#3e4d38'),
-        roughness: isOpGorilla ? 0.36 : 0.76,
-        metalness: isOpGorilla ? 0.62 : 0.12,
-      });
-      const gloveMat = new THREE.MeshStandardMaterial({
-        color: isOpGorilla ? new THREE.Color(selOp.secondaryColor || '#1e2228') : new THREE.Color(0x282e38),
-        roughness: isOpGorilla ? 0.34 : 0.6,
-        metalness: isOpGorilla ? 0.58 : 0.18,
-      });
-      const knuckleMat = new THREE.MeshStandardMaterial({
-        color: isOpGorilla ? new THREE.Color(selOp.visorColor || '#d4a64a') : new THREE.Color(0x6b7280),
-        roughness: 0.38,
-        metalness: 0.55,
-      });
-      const skinMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(isOpGorilla ? (selOp.primaryColor || '#262b32') : (selOp.skinTone || '#d4a17e')),
-        roughness: 0.62,
-        metalness: isOpGorilla ? 0.48 : 0.04,
-      });
-
-      const fpHands = new THREE.Group();
-      fpHands.name = 'v71_fp_tactical_hands';
-      fpHands.position.set(0, 0.032, 0);
-      // Right trigger hand wrapping pistol grip + individual curled fingers + thumb + wrist + sleeve
-      const rPalm = new THREE.Mesh(new THREE.BoxGeometry(0.082 * armMul, 0.088 * armMul, 0.11), gloveMat);
-      rPalm.position.set(0.02, -0.068, isPistol ? 0.088 : 0.14);
-      rPalm.rotation.set(0.16, 0, -0.08);
-      fpHands.add(rPalm);
-      const rKnuckle = new THREE.Mesh(new THREE.BoxGeometry(0.086 * armMul, 0.03, 0.062), knuckleMat);
-      rKnuckle.position.set(0.022, -0.036, isPistol ? 0.068 : 0.12);
-      fpHands.add(rKnuckle);
-      // Curled trigger & grip fingers clearly hugging weapon frame
-      for (let fi = 0; fi < 3; fi++) {
-        const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.011 * armMul, 0.011 * armMul, 0.068, 8), gloveMat);
-        finger.rotation.z = Math.PI / 2;
-        finger.position.set(-0.004, -0.054 - fi * 0.019, (isPistol ? 0.048 : 0.105) + fi * 0.008);
-        fpHands.add(finger);
-      }
-      const rThumb = new THREE.Mesh(new THREE.CylinderGeometry(0.013 * armMul, 0.015 * armMul, 0.076, 8), gloveMat);
-      rThumb.rotation.set(Math.PI / 2 - 0.15, 0, 0.25);
-      rThumb.position.set(-0.026, -0.022, isPistol ? 0.055 : 0.11);
-      fpHands.add(rThumb);
-      const rWrist = new THREE.Mesh(new THREE.CylinderGeometry(0.037 * armMul, 0.041 * armMul, 0.078, 10), skinMat);
-      rWrist.rotation.x = Math.PI / 2 - 0.2;
-      rWrist.position.set(0.052, -0.098, isPistol ? 0.168 : 0.22);
-      fpHands.add(rWrist);
-      const rForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.046 * armMul, 0.06 * armMul, 0.36, 12), sleeveMat);
-      rForearm.rotation.set(Math.PI / 2 - 0.22, 0, -0.24);
-      rForearm.position.set(0.135, -0.155, isPistol ? 0.305 : 0.355);
-      fpHands.add(rForearm);
-
-      // Left support hand cupping pistol grip or gripping rifle forend + fingers + wrist + sleeve
-      const lPalm = new THREE.Mesh(new THREE.BoxGeometry(0.08 * armMul, 0.074 * armMul, 0.106), gloveMat);
-      lPalm.position.set(isPistol ? -0.034 : -0.024, isPistol ? -0.074 : -0.044, isPistol ? 0.068 : -0.155);
-      lPalm.rotation.set(0.12, 0.28, 0.24);
-      fpHands.add(lPalm);
-      const lKnuckle = new THREE.Mesh(new THREE.BoxGeometry(0.084 * armMul, 0.028, 0.056), knuckleMat);
-      lKnuckle.position.set(isPistol ? -0.042 : -0.03, isPistol ? -0.048 : -0.024, isPistol ? 0.058 : -0.165);
-      fpHands.add(lKnuckle);
-      const lThumb = new THREE.Mesh(new THREE.CylinderGeometry(0.013 * armMul, 0.015 * armMul, 0.07, 8), gloveMat);
-      lThumb.rotation.set(Math.PI / 2 - 0.1, 0, -0.2);
-      lThumb.position.set(isPistol ? -0.044 : -0.046, isPistol ? -0.032 : -0.012, isPistol ? 0.032 : -0.17);
-      fpHands.add(lThumb);
-      const lWrist = new THREE.Mesh(new THREE.CylinderGeometry(0.035 * armMul, 0.039 * armMul, 0.072, 10), skinMat);
-      lWrist.rotation.set(Math.PI / 2 - 0.18, 0.4, 0.3);
-      lWrist.position.set(isPistol ? -0.092 : -0.092, isPistol ? -0.105 : -0.082, isPistol ? 0.148 : -0.055);
-      fpHands.add(lWrist);
-      const lForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.045 * armMul, 0.056 * armMul, 0.38, 12), sleeveMat);
-      lForearm.rotation.set(Math.PI / 2 - 0.2, 0.44, 0.34);
-      lForearm.position.set(isPistol ? -0.195 : -0.205, isPistol ? -0.155 : -0.142, isPistol ? 0.265 : 0.08);
-      fpHands.add(lForearm);
-
-      holder.add(fpHands);
 
       // Mount all 8 Gunsmith slots onto the FP weapon cleanly aligned along -Z
       const slotOffsets: Array<[string | null | undefined, [number, number, number], number]> = [
@@ -1506,6 +1530,7 @@ export class ThreeAREngine {
     if (code === 'Space') this.triggerJump();
     if (code === 'KeyR') this.triggerReload();
     if (code === 'KeyV') this.toggleCameraMode();
+    if (code === 'KeyL') this.toggleFlashlight();
     if (code === 'KeyE') {
       if (!this.interactWorld()) this.toggleVehicle();
     }
@@ -1514,6 +1539,16 @@ export class ThreeAREngine {
     if (code === 'Digit3') this.selectWeaponSlot('special');
     if (code === 'KeyF') this.setFiringHeld(true);
   };
+
+  /** Toggle camera-mounted tactical flashlight beam for Night Operations and dark interiors */
+  public toggleFlashlight(): boolean {
+    const fl = this.camera.userData.tacticalFlashlight as THREE.SpotLight | undefined;
+    const next = !this.camera.userData.flashlightOn;
+    this.camera.userData.flashlightOn = next;
+    if (fl) fl.intensity = next ? 6.5 : 0;
+    soundEngine.playFlashlightClick();
+    return next;
+  }
 
   private onKeyUp = (e: KeyboardEvent): void => {
     const code = e.code;
@@ -2199,7 +2234,8 @@ export class ThreeAREngine {
     const custom = backend.getWeaponCustomization(wId);
     if (now - this.lastFireMs < stats.fireRateMs) return;
 
-    if (this.ammoMap[this.activeSlot] <= 0) {
+    const isMelee = def.modelShape === 'melee';
+    if (!isMelee && this.ammoMap[this.activeSlot] <= 0) {
       soundEngine.playDryFire();
       soundEngine.playVoiceCallout('voice_reload_alert');
       if (this.settings.autoReload !== false && (this.reserveAmmoMap[this.activeSlot] || 0) > 0) {
@@ -2211,10 +2247,10 @@ export class ThreeAREngine {
     }
 
     this.lastFireMs = now;
-    this.ammoMap[this.activeSlot] -= 1;
+    if (!isMelee) this.ammoMap[this.activeSlot] -= 1;
     this.shotsFired += 1;
-    this.recoil = def.soundType === 'rpg' ? 1.45 : def.soundType === 'sniper' ? 1.25 : 1;
-    this.muzzleLight.intensity = custom.muzzle === 'muzzle_suppressor' ? 2.2 : def.soundType === 'rpg' ? 9.5 : 6.5;
+    this.recoil = isMelee ? 1.35 : def.soundType === 'rpg' ? 1.45 : def.soundType === 'sniper' ? 1.25 : 1;
+    this.muzzleLight.intensity = isMelee ? 0 : custom.muzzle === 'muzzle_suppressor' ? 2.2 : def.soundType === 'rpg' ? 9.5 : 6.5;
 
     const isSuppressed = custom.muzzle === 'muzzle_suppressor';
     soundEngine.playWeaponFire(def.soundType, 0, 0, wId, isSuppressed);
@@ -2224,7 +2260,7 @@ export class ThreeAREngine {
     const muzzleWorld = this.weaponMuzzleLocal.clone().applyMatrix4(this.camera.matrixWorld);
     const spreadMult = (this.adsActive ? 0.25 : 0.85) * (this.crouching ? 0.72 : 1.0);
     const colliders = this.getActiveColliders();
-    const maxRange = Math.max(40, def.rangeMeters || 120);
+    const maxRange = isMelee ? Math.max(4.5, def.rangeMeters || 4.5) : Math.max(40, def.rangeMeters || 120);
     let hitAny = false;
 
     const enemies = this.entities

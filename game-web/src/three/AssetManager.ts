@@ -22,7 +22,15 @@ export type PbrMaterialId =
   | 'tactical_camo'
   | 'carbon_fiber'
   | 'interior_floor'
-  | 'water_surface';
+  | 'water_surface'
+  | 'kaghan_alpine_grass'
+  | 'naran_glacial_river'
+  | 'swat_valley_terrace'
+  | 'karakoram_granite_rock'
+  | 'pakistan_stone_masonry'
+  | 'deodar_cedar_bark'
+  | 'slate_mountain_roof'
+  | 'karakoram_highway';
 
 export type GlbModelId =
   | 'watchtower'
@@ -84,7 +92,11 @@ export type WeaponGlbId =
   | 'm249_lmg'
   | 'rpg_7'
   | 'mgl_40'
-  | 'at4_launcher';
+  | 'at4_launcher'
+  | 'combat_knife'
+  | 'karambit_tactical'
+  | 'tactical_tomahawk'
+  | 'carbon_katana';
 
 export type ThrowableGlbId =
   | 'frag_grenade'
@@ -119,6 +131,14 @@ export const ALL_PBR_MATERIALS: Array<{ id: PbrMaterialId; hasMetallic: boolean 
   { id: 'carbon_fiber', hasMetallic: true },
   { id: 'interior_floor', hasMetallic: false },
   { id: 'water_surface', hasMetallic: false },
+  { id: 'kaghan_alpine_grass', hasMetallic: false },
+  { id: 'naran_glacial_river', hasMetallic: false },
+  { id: 'swat_valley_terrace', hasMetallic: false },
+  { id: 'karakoram_granite_rock', hasMetallic: false },
+  { id: 'pakistan_stone_masonry', hasMetallic: false },
+  { id: 'deodar_cedar_bark', hasMetallic: false },
+  { id: 'slate_mountain_roof', hasMetallic: false },
+  { id: 'karakoram_highway', hasMetallic: false },
 ];
 
 export const ALL_GLB_MODELS: GlbModelId[] = [
@@ -174,6 +194,10 @@ export const ALL_WEAPON_GLBS: WeaponGlbId[] = [
   'rpg_7',
   'mgl_40',
   'at4_launcher',
+  'combat_knife',
+  'karambit_tactical',
+  'tactical_tomahawk',
+  'carbon_katana',
 ];
 
 export const ALL_THROWABLE_GLBS: ThrowableGlbId[] = [
@@ -285,6 +309,14 @@ export function resolveWeaponGlbId(weaponId: WeaponId): WeaponGlbId {
       return 'mgl_40';
     case 'at4_launcher':
       return 'at4_launcher';
+    case 'combat_knife':
+      return 'combat_knife';
+    case 'karambit_tactical':
+      return 'karambit_tactical';
+    case 'tactical_tomahawk':
+      return 'tactical_tomahawk';
+    case 'carbon_katana':
+      return 'carbon_katana';
     case 'm249_lmg':
     case 'titan_cannon':
     default:
@@ -910,6 +942,14 @@ class V60AssetManager {
       carbon_fiber: '#2f3640',
       water_surface: '#1d6f94',
       brick_facade: '#8e5a46',
+      kaghan_alpine_grass: '#4f7242',
+      naran_glacial_river: '#228096',
+      swat_valley_terrace: '#5c7c44',
+      karakoram_granite_rock: '#6e6a64',
+      pakistan_stone_masonry: '#877d6d',
+      deodar_cedar_bark: '#5a4230',
+      slate_mountain_roof: '#4b525c',
+      karakoram_highway: '#4c5158',
     };
     const baseColor = opts?.tint !== undefined ? new THREE.Color(opts.tint) : new THREE.Color(defaultFallbacks[id] || '#808994');
 
@@ -966,6 +1006,48 @@ class V60AssetManager {
 
     this.pbrMatCache.set(key, mat);
     return mat;
+  }
+
+  /** Stream unique 1024x1024 operator uniform Albedo & Normal maps cleanly once decoded (zero black-texture frames) */
+  loadOperatorUniformMaps(characterId: string, mat: THREE.MeshStandardMaterial): void {
+    if (!this.canLoadNetworkAssets()) return;
+    if (!this.texLoader) this.texLoader = new THREE.TextureLoader();
+    const aniso = this.textureQuality === 'high' ? 4 : 2;
+    const albUrl = `textures/characters/${characterId}_albedo.png`;
+    this.texLoader.load(
+      albUrl,
+      (tex) => {
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2, 2);
+        tex.anisotropy = aniso;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        this.loadedAssets.add(albUrl);
+        mat.map = tex;
+        mat.color.setHex(0xf2f2f2);
+        mat.needsUpdate = true;
+      },
+      undefined,
+      () => {}
+    );
+    if (this.textureQuality !== 'low') {
+      const nrmUrl = `textures/characters/${characterId}_normal.png`;
+      this.texLoader.load(
+        nrmUrl,
+        (tex) => {
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(2, 2);
+          tex.anisotropy = aniso;
+          this.loadedAssets.add(nrmUrl);
+          mat.normalMap = tex;
+          mat.normalScale = new THREE.Vector2(0.85, 0.85);
+          mat.needsUpdate = true;
+        },
+        undefined,
+        () => {}
+      );
+    }
   }
 
   async loadGlbClone(id: GlbModelId, shadows = true): Promise<THREE.Group | null> {

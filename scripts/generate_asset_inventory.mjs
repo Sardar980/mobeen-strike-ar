@@ -152,7 +152,7 @@ for (const g of GROUPS) {
 const totalBytes = files.reduce((a, f) => a + f.bytes, 0);
 const manifest = {
   app: 'Mobeen Strike AR',
-  version: '8.0.1',
+  version: '8.1.1',
   generatedAt: new Date().toISOString(),
   totalFiles: files.length,
   totalBytes,
@@ -166,12 +166,12 @@ const manifest = {
 fs.writeFileSync(OUT_JSON, JSON.stringify(manifest, null, 2));
 
 const mdLines = [
-  '# Mobeen Strike AR v8.0.1 — Verified Bundled Asset Inventory',
+  '# Mobeen Strike AR v8.1.1 — Verified Bundled Asset Inventory',
   '',
   '**CREATED BY SARDAR MOBEEN — MOBEEN DIGITAL SOLUTIONS**',
   '',
   `- **Total Genuine Assets Bundled:** ${manifest.totalFiles} files (**${manifest.totalMiB} MiB** uncompressed)`,
-  '- **Unused / Artificial Padding Files:** **0** (100% actively loaded: 34 Distinct Operators [18 Male + 12 Female + 4 Special Gorilla Tactical], 27 CAD weapons incl. RPGs, 23 8-slot Gunsmith attachments, 10 throwables, 6 armor/helmet models, Predator Military UAV, 18 HD PBR weapon skins, 12 environment PBR sets, 24 military artworks & 52 weapon-specific/voice WAVs)',
+  '- **Unused / Artificial Padding Files:** **0** (100% actively loaded: 44 Distinct Operators [20 Male + 20 Female + 4 Special Gorilla Tactical], 31 CAD weapons incl. 4 Melee & RPGs, 23 8-slot Gunsmith attachments, 10 throwables, 6 armor/helmet models, Predator Military UAV, 18 HD PBR weapon skins, 20 environment PBR sets incl. 8 Northern Pakistan biomes, 28 military artworks & 60 stereo/combat/voice WAVs)',
   '- **Optional External Downloadable Asset Pack:** 0 MiB (100% bundled offline-ready inside the signed APK)',
   '',
   '## Category Breakdown',
@@ -195,4 +195,4 @@ const mdLines = [
 
 fs.mkdirSync(path.dirname(OUT_MD), { recursive: true });
 fs.writeFileSync(OUT_MD, mdLines.join('\n'));
-console.log(`Generated v8.0.1 asset inventory: ${manifest.totalFiles} files, ${manifest.totalMiB} MiB -> ${OUT_JSON} & ${OUT_MD}`);
+console.log(`Generated v8.1.1 asset inventory: ${manifest.totalFiles} files, ${manifest.totalMiB} MiB -> ${OUT_JSON} & ${OUT_MD}`);
