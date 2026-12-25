@@ -81,7 +81,10 @@ export type WeaponGlbId =
   | 'awm_sniper'
   | 'svd_semi_sniper'
   | 'mk14_dmr'
-  | 'm249_lmg';
+  | 'm249_lmg'
+  | 'rpg_7'
+  | 'mgl_40'
+  | 'at4_launcher';
 
 export type ThrowableGlbId =
   | 'frag_grenade'
@@ -169,6 +172,9 @@ export const ALL_WEAPON_GLBS: WeaponGlbId[] = [
   'svd_semi_sniper',
   'mk14_dmr',
   'm249_lmg',
+  'rpg_7',
+  'mgl_40',
+  'at4_launcher',
 ];
 
 export const ALL_THROWABLE_GLBS: ThrowableGlbId[] = [
@@ -273,6 +279,12 @@ export function resolveWeaponGlbId(weaponId: WeaponId): WeaponGlbId {
       return 'svd_semi_sniper';
     case 'mk14_dmr':
       return 'mk14_dmr';
+    case 'rpg_7':
+      return 'rpg_7';
+    case 'mgl_40':
+      return 'mgl_40';
+    case 'at4_launcher':
+      return 'at4_launcher';
     case 'm249_lmg':
     case 'titan_cannon':
     default:
@@ -623,10 +635,14 @@ class V60AssetManager {
     return clone;
   }
 
-  /** Wrap any 3D weapon group with real multi-channel 1024x1024 PBR weapon skin textures! */
+  /** Wrap any 3D weapon group with real multi-channel 1024x1024 PBR weapon skin textures (18 skins)! */
   applyWeaponPbrSkin(group: THREE.Object3D, skinId: string, customBodyHex?: string): void {
     const resolved: WeaponSkinPbrId =
       skinId === 'gold_24k' || skinId === 'legendary_gold' ? 'legendary_gold'
+      : skinId === 'crimson_obsidian' || skinId === 'red_black' ? 'crimson_obsidian'
+      : skinId === 'cobalt_silver' || skinId === 'blue_silver' ? 'cobalt_silver'
+      : skinId === 'amethyst_royal' || skinId === 'purple' ? 'amethyst_royal'
+      : skinId === 'neon_cyber' || skinId === 'neon' ? 'neon_cyber'
       : skinId === 'silver_chrome' || skinId === 'silver_finish' || skinId === 'silver' ? 'silver_chrome'
       : skinId === 'premium_metallic' || skinId === 'metallic' ? 'metallic'
       : skinId === 'carbon_fiber' || skinId === 'carbon_stealth' || skinId === 'carbon' ? 'carbon'
@@ -659,11 +675,23 @@ class V60AssetManager {
       const mat = mesh.material as THREE.MeshStandardMaterial;
       if (!mat || !mat.isMeshStandardMaterial) return;
       if (mat.name === 'weapon_receiver' || (!mat.name.includes('lens') && !mat.name.includes('glow') && !mat.name.includes('wood'))) {
+        // Apply vibrant skin swatch immediately so all 18 colors look vivid on frame 1 & if offline/throttled
+        mat.color.set(customBodyHex || spec.swatch);
         if (maps!.map) {
           mat.map = maps!.map;
-          mat.color.setHex(0xffffff);
-        } else if (customBodyHex) {
-          mat.color.set(customBodyHex);
+          const img = maps!.map.image as { width?: number } | undefined;
+          if (img && (img.width || 0) > 0) {
+            mat.color.setHex(0xffffff);
+          } else {
+            const onTexReady = () => {
+              const loadedImg = maps?.map?.image as { width?: number } | undefined;
+              if (loadedImg && (loadedImg.width || 0) > 0) {
+                mat.color.setHex(0xffffff);
+                mat.needsUpdate = true;
+              }
+            };
+            if (typeof window !== 'undefined') window.setTimeout(onTexReady, 450);
+          }
         }
         if (maps!.normalMap) {
           mat.normalMap = maps!.normalMap;
@@ -675,9 +703,21 @@ class V60AssetManager {
         if (resolved === 'plasma_animated') {
           mat.emissive = new THREE.Color(0x0088cc);
           mat.emissiveIntensity = 0.28;
+        } else if (resolved === 'neon_cyber') {
+          mat.emissive = new THREE.Color(0xd91c86);
+          mat.emissiveIntensity = 0.32;
         } else if (resolved === 'legendary_gold') {
           mat.emissive = new THREE.Color(0x4a3200);
+          mat.emissiveIntensity = 0.16;
+        } else if (resolved === 'crimson_obsidian') {
+          mat.emissive = new THREE.Color(0x3a070b);
           mat.emissiveIntensity = 0.14;
+        } else if (resolved === 'cobalt_silver') {
+          mat.emissive = new THREE.Color(0x08224a);
+          mat.emissiveIntensity = 0.14;
+        } else if (resolved === 'amethyst_royal') {
+          mat.emissive = new THREE.Color(0x2d0b4e);
+          mat.emissiveIntensity = 0.18;
         } else {
           mat.emissive = new THREE.Color(0x000000);
           mat.emissiveIntensity = 0;

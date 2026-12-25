@@ -73,8 +73,14 @@ export function getAttachmentById(id: GunsmithAttachmentId | null | undefined): 
 
 export function isAttachmentCompatible(weaponSlot: WeaponSlotCategory, weaponCategory: string, att: GunsmithAttachmentDef): boolean {
   if (att.compatibleSlots && !att.compatibleSlots.includes(weaponSlot)) return false;
-  // Prevent 6x/8x sniper scopes on shotguns or compact SMGs
   const cat = weaponCategory.toLowerCase();
+  // Launchers / RPGs only accept optics (<=4x) and rail accessories, never silencers/drum mags/barrels/stocks
+  if (cat.includes('rpg') || cat.includes('launcher')) {
+    if (att.slot === 'optic' && att.id !== 'optic_6x' && att.id !== 'optic_sniper_8x') return true;
+    if (att.slot === 'rail') return true;
+    return false;
+  }
+  // Prevent 6x/8x sniper scopes on shotguns or pistols
   if ((att.id === 'optic_6x' || att.id === 'optic_sniper_8x') && (cat.includes('shotgun') || cat.includes('pistol') || cat.includes('revolver'))) {
     return false;
   }
@@ -94,6 +100,10 @@ export type WeaponSkinPbrId =
   | 'carbon'
   | 'metallic'
   | 'silver_chrome'
+  | 'crimson_obsidian'
+  | 'cobalt_silver'
+  | 'amethyst_royal'
+  | 'neon_cyber'
   | 'plasma_animated'
   | 'legendary_gold';
 
@@ -113,15 +123,19 @@ export const PBR_WEAPON_SKINS: PbrWeaponSkinDef[] = [
   { id: 'standard', name: 'Standard Gunmetal', rarity: 'common', cost: 0, currency: 'strike_coins', swatch: '#2b323d', metalness: 0.85, roughness: 0.30 },
   { id: 'matte_black', name: 'Matte Black Spec-Ops', rarity: 'common', cost: 180, currency: 'strike_coins', swatch: '#181b20', metalness: 0.42, roughness: 0.68 },
   { id: 'tactical_black', name: 'Tactical Black Hex', rarity: 'common', cost: 240, currency: 'strike_coins', swatch: '#1e232c', metalness: 0.74, roughness: 0.38 },
-  { id: 'military', name: 'Military Olive OD', rarity: 'common', cost: 220, currency: 'strike_coins', swatch: '#4a563d', metalness: 0.35, roughness: 0.56 },
-  { id: 'desert', name: 'Desert Coyote Camo', rarity: 'uncommon', cost: 320, currency: 'strike_coins', swatch: '#b99b6b', metalness: 0.28, roughness: 0.62 },
+  { id: 'military', name: 'Military Green OD', rarity: 'common', cost: 220, currency: 'strike_coins', swatch: '#4a563d', metalness: 0.35, roughness: 0.56 },
+  { id: 'desert', name: 'Desert Tan Camo', rarity: 'uncommon', cost: 320, currency: 'strike_coins', swatch: '#b99b6b', metalness: 0.28, roughness: 0.62 },
   { id: 'woodland', name: 'Woodland Recon Camo', rarity: 'uncommon', cost: 360, currency: 'strike_coins', swatch: '#354c2e', metalness: 0.28, roughness: 0.60 },
-  { id: 'arctic', name: 'Arctic Frost Camo', rarity: 'rare', cost: 480, currency: 'strike_coins', swatch: '#dbe6f2', metalness: 0.32, roughness: 0.48 },
+  { id: 'arctic', name: 'Arctic White Frost', rarity: 'rare', cost: 480, currency: 'strike_coins', swatch: '#dbe6f2', metalness: 0.32, roughness: 0.48 },
   { id: 'digital_camo', name: 'Digital Tactical Camo', rarity: 'rare', cost: 520, currency: 'strike_coins', swatch: '#5c6660', metalness: 0.38, roughness: 0.52 },
   { id: 'urban', name: 'Urban Hex Grid', rarity: 'rare', cost: 540, currency: 'strike_coins', swatch: '#525f70', metalness: 0.45, roughness: 0.46 },
+  { id: 'crimson_obsidian', name: 'Crimson Red & Black', rarity: 'rare', cost: 580, currency: 'strike_coins', swatch: '#dc2626', metalness: 0.64, roughness: 0.30 },
+  { id: 'cobalt_silver', name: 'Cobalt Blue & Silver', rarity: 'rare', cost: 620, currency: 'strike_coins', swatch: '#2563eb', metalness: 0.82, roughness: 0.20 },
   { id: 'carbon', name: '2x2 Carbon Fiber', rarity: 'epic', cost: 680, currency: 'strike_coins', swatch: '#1c222b', metalness: 0.62, roughness: 0.26 },
-  { id: 'metallic', name: 'Brushed Steel Metallic', rarity: 'epic', cost: 740, currency: 'strike_coins', swatch: '#c5d2e0', metalness: 0.96, roughness: 0.14 },
+  { id: 'metallic', name: 'Steel Grey Metallic', rarity: 'epic', cost: 740, currency: 'strike_coins', swatch: '#c5d2e0', metalness: 0.96, roughness: 0.14 },
   { id: 'silver_chrome', name: 'Polished Silver Finish', rarity: 'epic', cost: 820, currency: 'strike_coins', swatch: '#dde5ef', metalness: 0.98, roughness: 0.10 },
+  { id: 'amethyst_royal', name: 'Royal Amethyst Purple', rarity: 'epic', cost: 880, currency: 'strike_coins', swatch: '#9333ea', metalness: 0.72, roughness: 0.24 },
+  { id: 'neon_cyber', name: 'Neon Cyber Circuit', rarity: 'legendary', cost: 1150, currency: 'strike_coins', swatch: '#ec4899', metalness: 0.55, roughness: 0.20, animated: true },
   { id: 'plasma_animated', name: 'Cyber Plasma Pulse', rarity: 'legendary', cost: 45, currency: 'elite_diamonds', swatch: '#00d8ff', metalness: 0.72, roughness: 0.22, animated: true },
   { id: 'legendary_gold', name: '24K Engraved Gold', rarity: 'mythic', cost: 65, currency: 'elite_diamonds', swatch: '#f0c44d', metalness: 0.96, roughness: 0.14, animated: true },
 ];

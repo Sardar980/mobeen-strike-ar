@@ -119,6 +119,9 @@ export type WeaponId =
   | 'svd_semi_sniper'
   | 'mk14_dmr'
   | 'm249_lmg'
+  | 'rpg_7'
+  | 'mgl_40'
+  | 'at4_launcher'
   | 'vanguard_plasma'
   | 'hyperion_smg'
   | 'nova_scatter'
@@ -194,7 +197,7 @@ export interface WeaponDefinition {
   unlockLevel: number;
   unlockCost: number;
   currency?: CurrencyType;
-  soundType: 'pistol' | 'rifle' | 'smg' | 'shotgun' | 'sniper' | 'cannon' | 'dual';
+  soundType: 'pistol' | 'rifle' | 'smg' | 'shotgun' | 'sniper' | 'cannon' | 'dual' | 'rpg';
   modelShape:
     | 'pistol'
     | 'heavy_pistol'
@@ -211,7 +214,8 @@ export interface WeaponDefinition {
     | 'sniper'
     | 'lmg'
     | 'cannon'
-    | 'dual';
+    | 'dual'
+    | 'rpg';
 }
 
 export interface EquipmentDefinition {
@@ -768,6 +772,9 @@ export interface MultiplayerRoom {
   has_password: boolean;
   require_host_approval?: boolean;
   bots_enabled?: boolean;
+  autoBots?: boolean;
+  autoDrones?: boolean;
+  autoNpcEnemies?: boolean;
   bot_difficulty?: BotDifficulty;
   expires_at?: string;
   max_players: number;

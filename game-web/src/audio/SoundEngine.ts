@@ -16,7 +16,10 @@ export type VoiceCalloutId =
   | 'voice_player_eliminated'
   | 'voice_team_move'
   | 'voice_victory'
-  | 'voice_defeat';
+  | 'voice_defeat'
+  | 'voice_low_health'
+  | 'voice_reload_alert'
+  | 'voice_enemy_detected';
 
 export type StudioAudioId =
   | 'music_menu_theme'
@@ -31,6 +34,7 @@ export type StudioAudioId =
   | 'sfx_weapon_shotgun'
   | 'sfx_weapon_sniper'
   | 'sfx_weapon_lmg'
+  | 'sfx_weapon_rpg'
   | 'sfx_reload_mag'
   | 'sfx_reload_bolt'
   | 'sfx_explosion_heavy'
@@ -61,6 +65,9 @@ export const ALL_VOICE_CALLOUTS: VoiceCalloutId[] = [
   'voice_team_move',
   'voice_victory',
   'voice_defeat',
+  'voice_low_health',
+  'voice_reload_alert',
+  'voice_enemy_detected',
 ];
 
 export const ALL_STUDIO_AUDIO: StudioAudioId[] = [
@@ -76,6 +83,7 @@ export const ALL_STUDIO_AUDIO: StudioAudioId[] = [
   'sfx_weapon_shotgun',
   'sfx_weapon_sniper',
   'sfx_weapon_lmg',
+  'sfx_weapon_rpg',
   'sfx_reload_mag',
   'sfx_reload_bolt',
   'sfx_explosion_heavy',
@@ -435,9 +443,10 @@ export class SoundEngine {
       sniper: 'sfx_weapon_sniper',
       cannon: 'sfx_weapon_lmg',
       dual: 'sfx_weapon_deagle',
+      rpg: 'sfx_weapon_rpg',
     };
     const rate = 0.96 + Math.random() * 0.08;
-    if (this.playBufferOneShot(wavMap[type] || 'sfx_weapon_rifle', 0.68, pan, distanceMeters, rate)) {
+    if (this.playBufferOneShot(wavMap[type] || 'sfx_weapon_rifle', type === 'rpg' ? 0.9 : 0.68, pan, distanceMeters, rate)) {
       return;
     }
     // Immediate zero-latency procedural fallback while WAV buffer finishes decoding
@@ -465,6 +474,10 @@ export class SoundEngine {
       case 'cannon':
         this.playLowPunch(130, 30, 0.32, 0.58, pan);
         this.playFilteredBurst(0.32, 540, 0.6, pan, 0, 0.38, 0.7);
+        break;
+      case 'rpg':
+        this.playLowPunch(98, 28, 0.38, 0.72, pan);
+        this.playFilteredBurst(0.85, 620, 0.64, pan, 0.04, 0.48, 0.65);
         break;
       case 'dual':
         this.playLowPunch(235, 68, 0.075, 0.32, pan);

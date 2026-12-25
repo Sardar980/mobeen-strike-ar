@@ -56,7 +56,7 @@ export function renderSplashScreen(root: HTMLElement, onEnter: () => void): () =
       <div style="position:relative;z-index:3;width:100%;max-width:680px;height:100%;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:18px 16px;">
         <!-- Top Brand Title Header -->
         <div style="text-align:center;margin-top:4px;">
-          <div class="aaa-subtitle" style="opacity:0.96;letter-spacing:2.4px;">AAA 3D TACTICAL SHOOTER &bull; ROOM-SCALE AR &bull; v7.0</div>
+          <div class="aaa-subtitle" style="opacity:0.96;letter-spacing:2.4px;">AAA 3D TACTICAL SHOOTER &bull; ROOM-SCALE AR &bull; v7.1</div>
           <h1 class="aaa-title" style="margin:4px 0 2px;font-size:clamp(26px,4.5vw,42px);text-shadow:0 4px 28px rgba(0,0,0,0.9);">MOBEEN STRIKE AR</h1>
           <div class="aaa-tagline" style="font-size:12px;">24 CAD Weapons &bull; 16 Operators &bull; 8-Slot Gunsmith &bull; 12P Multi-Team</div>
         </div>
@@ -182,9 +182,9 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
           <div class="aaa-auth-grid">
             <div>
               <div class="hero-card" style="text-align:center;border-color:rgba(212,166,74,0.45);">
-                <div class="aaa-subtitle" style="font-size:10px;margin-bottom:4px;">AAA TACTICAL FPS &bull; ROOM-SCALE AR &bull; v7.0</div>
+                <div class="aaa-subtitle" style="font-size:10px;margin-bottom:4px;">AAA TACTICAL FPS &bull; ROOM-SCALE AR &bull; v7.1</div>
                 <h1 class="aaa-title" style="margin:0;font-size:26px;">MOBEEN STRIKE AR</h1>
-                <div class="aaa-tagline" style="margin-top:4px;font-size:11px;">16 Rigged 3D Operators. 24 Weapons. 8-Slot Gunsmith. Live 12P Multiplayer.</div>
+                <div class="aaa-tagline" style="margin-top:4px;font-size:11px;">27 CAD Weapons + RPGs. 18 Vibrant Skins. 16 Operators. Human-Only MP.</div>
                 <div style="margin-top:8px;">
                   <span class="pill pill-emerald">☁️ Dedicated Mobeen Strike AR Auth</span>
                 </div>
@@ -218,7 +218,7 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
                       </div>
                       <div class="grid-2">
                         <a href="com.sardarmobeen.mobeenstrikear://room/${esc(cleanCode)}" class="btn btn-emerald btn-sm" style="text-decoration:none;">🎮 Open Mobeen Strike AR</a>
-                        <a href="https://github.com/Sardar980/mobeen-strike-ar/releases/download/v7.0.0/mobeen-strike-ar-v7.0.0-signed.apk" class="btn btn-ghost btn-sm" style="text-decoration:none;">⬇ Get Android APK (v7.0)</a>
+                        <a href="https://github.com/Sardar980/mobeen-strike-ar/releases/download/v7.1.0/mobeen-strike-ar-v7.1.0-signed.apk" class="btn btn-ghost btn-sm" style="text-decoration:none;">⬇ Get Android APK (v7.1)</a>
                       </div>
                     </div>`
                   : ''
@@ -587,14 +587,14 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
             </div>
             <div style="padding:12px;border-radius:12px;border:1px solid rgba(212,166,74,0.4);background:rgba(6,11,24,0.88);margin-bottom:10px;">
               <div class="aaa-title" style="font-size:20px;margin:0;">MOBEEN STRIKE AR</div>
-              <div style="font-size:11px;color:#38bdf8;margin:4px 0;">Version 7.0.0 &bull; Ultimate AAA Production Release</div>
+              <div style="font-size:11px;color:#38bdf8;margin:4px 0;">Version 7.1.0 &bull; Ultimate AAA Production Release</div>
               <div class="aaa-credit-gold" style="font-size:12px;margin-top:8px;">DESIGNED &amp; DEVELOPED BY SARDAR MOBEEN</div>
               <div class="aaa-studio-sub" style="font-size:10px;margin-top:3px;">A MOBEEN DIGITAL STUDIOS PRODUCTION</div>
             </div>
             <div style="text-align:left;font-size:11px;color:#cbd5e1;line-height:1.65;margin-bottom:10px;">
-              <div><b>3D Characters &amp; Arsenal:</b> 16 Distinct Selectable Operators (4 MIT Skeletal Rigs &times; 16 HD PBR Uniforms) &bull; 24 CAD-Beveled 3D Weapons &bull; 23 Modular 8-Slot Gunsmith Attachments &bull; 14 Full-HD PBR Weapon Skins &bull; 10 3D Throwables &bull; 6 Functional Armor/Helmet Models</div>
-              <div><b>Worlds &amp; Modes:</b> Real Home Room-Scale AR + Surface Anchor &bull; Tactical Residence Home CQB &bull; 10 Playable Maps &bull; 30 Story Missions &bull; 520m Open World &bull; 2–12P FFA &amp; 2–6 Team Rooms (Zero Auto-Bots)</div>
-              <div><b>Verified Full-HD Asset Bundle (~188 MiB Raw):</b> 20 AAA Artworks &bull; 42 Multi-Channel 1024&times;1024 PBR Sets &bull; 91 Binary GLTF 2.0 (.glb) 3D Models &bull; 39 Studio WAV Soundtracks, Foley &amp; 11 Tactical Radio Voice Callouts</div>
+              <div><b>3D Characters &amp; Arsenal:</b> 16 Distinct Selectable Operators &bull; 27 CAD-Beveled 3D Weapons (Pistols, Rifles, SMGs, Shotguns, Snipers, LMGs, DMRs, RPGs &amp; Launchers) &bull; 23 Modular 8-Slot Gunsmith Attachments &bull; 18 Vibrant Full-HD PBR Weapon Skins &bull; 10 3D Throwables &bull; 6 Functional Armor/Helmet Models</div>
+              <div><b>Worlds &amp; Modes:</b> Real Home Room-Scale AR + Surface Anchor &bull; Tactical Residence Home CQB &bull; 10 Playable Maps &bull; 30 Story Missions &bull; 520m Open World &bull; Up to 16P FFA &amp; 2–6 Team Human-Only Rooms (autoBots=false, autoDrones=false)</div>
+              <div><b>Verified Full-HD Asset Bundle (178.4 MiB Raw):</b> 20 AAA Artworks &bull; 46 Multi-Channel 1024&times;1024 PBR Sets &bull; 94 Binary GLTF 2.0 (.glb) 3D Models &bull; 43 Studio WAV Soundtracks, RPG/Equipment Foley &amp; 14 Spoken Voice Alerts/Callouts</div>
             </div>
             <button id="btn-close-overlay-btm" class="btn btn-gold btn-sm btn-block">Close Credits</button>
           </div>
@@ -636,7 +636,7 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
           <div class="bar-track" style="height:5px;margin-bottom:3px;"><div class="bar-fill bar-fill-gold" style="width:${xpPct}%"></div></div>
           <div class="row-between" style="font-size:10px;color:#cbd5e1;">
             <span>XP ${prof.xp}/${nextLevelXp} &bull; Pass T${prof.battle_pass_tier}/15</span>
-            <span class="aaa-credit-gold" style="font-size:9px;letter-spacing:1.2px;">MOBEEN STRIKE AR v7.0 &bull; DESIGNED BY SARDAR MOBEEN</span>
+            <span class="aaa-credit-gold" style="font-size:9px;letter-spacing:1.2px;">MOBEEN STRIKE AR v7.1 &bull; DESIGNED BY SARDAR MOBEEN</span>
           </div>
         </div>
 
@@ -1444,10 +1444,12 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                     <button type="button" class="btn btn-sm btn-ghost" data-ffamax="8">8P</button>
                     <button type="button" class="btn btn-sm btn-ghost" data-ffamax="10">10P</button>
                     <button type="button" class="btn btn-sm btn-ghost" data-ffamax="12">12P</button>
+                    <button type="button" class="btn btn-sm btn-emerald" data-ffamax="16">16P</button>
                   </div>
                   <div class="field"><label>Optional Password</label><input class="input" type="password" id="ffa-pass" placeholder="Leave empty for Room Code only" /></div>
+                  <div style="font-size:11px;color:#34d399;margin-bottom:6px;font-weight:700;">👥 Human Players Only (autoBots=false &bull; autoDrones=false &bull; autoNpcEnemies=false)</div>
                   <label class="row" style="font-size:12px;margin-bottom:6px;"><input type="checkbox" id="ffa-approve" checked /> Require Host Approval (Accept/Reject joining friends)</label>
-                  <label class="row" style="font-size:12px;margin-bottom:10px;"><input type="checkbox" id="ffa-bots" /> Optional: Add clearly labelled [BOT] AI players (OFF by default)</label>
+                  <label class="row" style="font-size:12px;margin-bottom:10px;opacity:0.75;"><input type="checkbox" id="ffa-bots" disabled /> Bots disabled in Online Human-Only Rooms (use Solo for Military Drones)</label>
                   <button type="submit" class="btn btn-primary btn-block">🚀 CREATE FREE FFA ROOM &amp; WHATSAPP LINK</button>
                 </form>
               </div>
@@ -1466,7 +1468,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
               : tab === 'teams'
               ? `
               <div class="card card-neon">
-                <div class="card-title">🛡️ CREATE FREE MULTI-TEAM BATTLE (2–12P • 2 to 6 Teams)</div>
+                <div class="card-title">🛡️ CREATE FREE MULTI-TEAM BATTLE (2–16P • 2 to 6 Teams)</div>
                 <form id="form-teams">
                   <div class="field"><label>Match Name</label><input class="input" id="tm-name" value="${esc(prof.squad_name || prof.username + ' Squad')} Battle" /></div>
                   <div class="grid-2">
@@ -1481,7 +1483,8 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                         <option value="4v4">4v4 Squad War (8 Players • 2 Teams)</option>
                         <option value="3v3v2">3v3v2 Tri-Assault (8 Players • 3 Teams)</option>
                         <option value="6v6">6v6 Full Tactical (12 Players • 2 Teams)</option>
-                        <option value="custom_teams">Custom Multi-Team (2–6 Teams • up to 12P)</option>
+                        <option value="8v8">8v8 Large Tactical (16 Players • 2 Teams)</option>
+                        <option value="custom_teams">Custom Multi-Team (2–6 Teams • up to 16P)</option>
                         <option value="tdm">Team Deathmatch</option>
                         <option value="elimination">Elimination (Team • Spectator on Death)</option>
                         <option value="objective_defense">Objective Defense (Team)</option>
@@ -1498,7 +1501,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                         <option value="3">3 Teams (Alpha / Omega / Delta)</option>
                         <option value="4">4 Teams (Alpha / Omega / Delta / Bravo)</option>
                         <option value="5">5 Teams (Alpha..Echo)</option>
-                        <option value="6">6 Teams (Alpha..Foxtrot • 2v2×6 = 12P)</option>
+                        <option value="6">6 Teams (Alpha..Foxtrot • up to 16P)</option>
                       </select>
                     </div>
                   </div>
@@ -1511,7 +1514,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                         <option value="local_bots">Practice Bots</option>
                       </select>
                     </div>
-                    <div class="field"><label>Max Players</label><input class="input" type="number" id="tm-custom-max" min="2" max="24" placeholder="Auto" /></div>
+                    <div class="field"><label>Max Players</label><input class="input" type="number" id="tm-custom-max" min="2" max="16" placeholder="Auto" /></div>
                     <div class="field">
                       <label>Code Length</label>
                       <select class="select" id="tm-codelen">
@@ -1522,8 +1525,10 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
                     </div>
                   </div>
                   <div class="field"><label>Optional Password</label><input class="input" type="password" id="tm-pass" placeholder="Leave empty for code only" /></div>
+                  <div style="font-size:11px;color:#34d399;margin-bottom:6px;font-weight:700;">👥 Human Players Only (autoBots=false &bull; autoDrones=false &bull; autoNpcEnemies=false)</div>
+                  <label class="row" style="font-size:12px;margin-bottom:6px;"><input type="checkbox" id="tm-ff" /> Allow Friendly Fire (OFF by default — protects teammates)</label>
                   <label class="row" style="font-size:12px;margin-bottom:6px;"><input type="checkbox" id="tm-approve" checked /> Require Host Approval (Accept/Reject joiners)</label>
-                  <label class="row" style="font-size:12px;margin-bottom:10px;"><input type="checkbox" id="tm-bots" /> Optional: Fill empty slots with clearly labelled [BOT] AI</label>
+                  <label class="row" style="font-size:12px;margin-bottom:10px;opacity:0.75;"><input type="checkbox" id="tm-bots" disabled /> Bots disabled in Online Human-Only Rooms (use Solo for Military Drones)</label>
                   <button type="submit" class="btn btn-primary btn-block">⚔️ CREATE FREE TEAM ROOM &amp; WHATSAPP LINK</button>
                 </form>
               </div>
@@ -1736,7 +1741,7 @@ export function renderPlayModeScreen(root: HTMLElement, actions: AppActions, pre
         maxPlayers: maxPlayersForMode(mode, customMax),
         allowSpectators: true,
         transport: (root.querySelector('#tm-net') as HTMLSelectElement).value as 'supabase_realtime' | 'lan_wifi' | 'local_bots',
-        customRules: { scoreLimit: 20, timeLimitSec: 210, friendlyFire: false, abilitiesEnabled: true, mapId: selectedMap, teamCount, botDifficulty: selectedBotDiff },
+        customRules: { scoreLimit: 20, timeLimitSec: 210, friendlyFire: Boolean((root.querySelector('#tm-ff') as HTMLInputElement | null)?.checked), abilitiesEnabled: true, mapId: selectedMap, teamCount, botDifficulty: selectedBotDiff },
       });
       showToast(res.ok ? `FREE ${teamCount}-Team Room ${res.room?.room_code} created!` : res.error || 'Error');
       draw();

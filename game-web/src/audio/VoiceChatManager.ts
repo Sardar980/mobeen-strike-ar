@@ -16,6 +16,7 @@ export interface VoiceStatus {
   micActive: boolean;
   pttPressed: boolean;
   permissionState: 'idle' | 'granted' | 'denied' | 'unsupported';
+  networkQuality: 'good' | 'fair' | 'poor' | 'offline';
   connectedPeers: string[];
   speakingPeers: string[];
   localSpeaking: boolean;
@@ -59,6 +60,10 @@ export class VoiceChatManager {
   }
 
   getStatus(): VoiceStatus {
+    const ping = multiplayer.getPingMs();
+    const connState = multiplayer.getConnectionState();
+    const networkQuality: VoiceStatus['networkQuality'] =
+      connState === 'idle' ? 'offline' : ping <= 90 ? 'good' : ping <= 190 ? 'fair' : 'poor';
     return {
       enabled: this.mode !== 'muted' && this.localStream !== null,
       mode: this.mode,
@@ -66,6 +71,7 @@ export class VoiceChatManager {
       micActive: this.isTransmitting(),
       pttPressed: this.pttPressed,
       permissionState: this.permissionState,
+      networkQuality,
       connectedPeers: Array.from(this.peers.entries())
         .filter(([, pc]) => pc.connectionState === 'connected' || pc.iceConnectionState === 'connected')
         .map(([id]) => id),
@@ -118,6 +124,17 @@ export class VoiceChatManager {
           video: false,
         });
         this.permissionState = 'granted';
+        // Handle hardware microphone disconnect gracefully
+        for (const track of this.localStream.getAudioTracks()) {
+          track.onended = () => {
+            this.error = 'Microphone disconnected. Reconnect headset/mic and re-enable voice chat.';
+            this.mode = 'muted';
+            this.pttPressed = false;
+            this.localSpeaking = false;
+            this.stopAll();
+            this.emit();
+          };
+        }
         this.startLocalMeter();
       } catch (e) {
         this.permissionState = 'denied';

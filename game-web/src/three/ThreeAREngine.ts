@@ -121,6 +121,7 @@ export interface HudSnapshot3D {
   helmetMaxDurability: number;
   ammo: number;
   maxAmmo: number;
+  reserveAmmo: number;
   reloading: boolean;
   reloadProgress: number;
   weaponName: string;
@@ -313,6 +314,11 @@ export class ThreeAREngine {
   private flashbangUntil = 0;
   private activeSlot: 'primary' | 'secondary' | 'special' = 'primary';
   private ammoMap: Record<'primary' | 'secondary' | 'special', number> = { primary: 30, secondary: 15, special: 20 };
+  private reserveAmmoMap: Record<'primary' | 'secondary' | 'special', number> = { primary: 120, secondary: 60, special: 80 };
+  private lowHealthWarned = false;
+  private lastDetectedEnemyId = '';
+  private thermalLowFpsSec = 0;
+  private thermalDownscaled = false;
   private paused = false;
   private pausedAccumMs = 0;
   private pauseStartedAt = 0;
@@ -462,9 +468,16 @@ export class ThreeAREngine {
     this.shield = this.config.room ? 0 : this.maxShield; // Multiplayer uses real HP + Armor Vest/Helmet directly
 
     const loadout = backend.getActiveLoadout();
-    this.ammoMap.primary = backend.getWeaponStats(loadout.primary).ammoCapacity;
-    this.ammoMap.secondary = backend.getWeaponStats(loadout.secondary).ammoCapacity;
-    this.ammoMap.special = backend.getWeaponStats(loadout.special || loadout.primary).ammoCapacity;
+    const pCap = backend.getWeaponStats(loadout.primary).ammoCapacity;
+    const sCap = backend.getWeaponStats(loadout.secondary).ammoCapacity;
+    const spCap = backend.getWeaponStats(loadout.special || loadout.primary).ammoCapacity;
+    const reserveMult = 4 + (packDef.extraReserveMags || 0);
+    this.ammoMap.primary = pCap;
+    this.ammoMap.secondary = sCap;
+    this.ammoMap.special = spCap;
+    this.reserveAmmoMap.primary = pCap * reserveMult;
+    this.reserveAmmoMap.secondary = sCap * reserveMult;
+    this.reserveAmmoMap.special = spCap * reserveMult;
 
     for (const eq of EQUIPMENT) {
       this.abilityCharges[eq.id] = eq.maxChargesPerMatch + packDef.extraGrenadeSlots;
@@ -797,6 +810,56 @@ export class ThreeAREngine {
       holder.rotation.set(0, 0, 0);
       holder.add(weaponGlb);
 
+      // v7.1 Realistic First-Person Tactical Arms & Gloved Hands (visibly gripping pistol/rifle, ZERO near-plane clipping!)
+      const prof = backend.getProfile();
+      const jDef = JACKET_SKINS.find((j) => j.id === prof?.jacket_skin) || JACKET_SKINS[0];
+      const sleeveMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(jDef.color || '#3e4d38'), roughness: 0.76, metalness: 0.12 });
+      const gloveMat = new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.62, metalness: 0.18 });
+      const knuckleMat = new THREE.MeshStandardMaterial({ color: 0x8b765b, roughness: 0.45, metalness: 0.32 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xd4a17e, roughness: 0.68, metalness: 0.04 });
+
+      const fpHands = new THREE.Group();
+      fpHands.name = 'v71_fp_tactical_hands';
+      // Right trigger hand wrapping the grip + thumb + wrist + sleeve
+      const rPalm = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.095, 0.11), gloveMat);
+      rPalm.position.set(0.022, -0.068, isPistol ? 0.08 : 0.14);
+      rPalm.rotation.set(0.16, 0, -0.1);
+      fpHands.add(rPalm);
+      const rKnuckle = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.032, 0.062), knuckleMat);
+      rKnuckle.position.set(0.024, -0.036, isPistol ? 0.065 : 0.125);
+      fpHands.add(rKnuckle);
+      const rThumb = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.075, 8), gloveMat);
+      rThumb.rotation.set(Math.PI / 2 - 0.15, 0, 0.25);
+      rThumb.position.set(-0.028, -0.025, isPistol ? 0.055 : 0.115);
+      fpHands.add(rThumb);
+      const rWrist = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.075, 10), skinMat);
+      rWrist.rotation.x = Math.PI / 2 - 0.22;
+      rWrist.position.set(0.055, -0.105, isPistol ? 0.16 : 0.22);
+      fpHands.add(rWrist);
+      const rForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.062, 0.34, 12), sleeveMat);
+      rForearm.rotation.set(Math.PI / 2 - 0.28, 0, -0.26);
+      rForearm.position.set(0.14, -0.175, isPistol ? 0.30 : 0.36);
+      fpHands.add(rForearm);
+
+      // Left support hand cupping pistol grip or gripping rifle forend + wrist + sleeve
+      const lPalm = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.078, 0.108), gloveMat);
+      lPalm.position.set(isPistol ? -0.036 : -0.025, isPistol ? -0.078 : -0.045, isPistol ? 0.06 : -0.16);
+      lPalm.rotation.set(0.12, 0.28, 0.24);
+      fpHands.add(lPalm);
+      const lKnuckle = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.028, 0.058), knuckleMat);
+      lKnuckle.position.set(isPistol ? -0.045 : -0.032, isPistol ? -0.052 : -0.025, isPistol ? 0.052 : -0.17);
+      fpHands.add(lKnuckle);
+      const lWrist = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.07, 10), skinMat);
+      lWrist.rotation.set(Math.PI / 2 - 0.2, 0.42, 0.32);
+      lWrist.position.set(isPistol ? -0.095 : -0.095, isPistol ? -0.115 : -0.088, isPistol ? 0.14 : -0.06);
+      fpHands.add(lWrist);
+      const lForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.058, 0.36, 12), sleeveMat);
+      lForearm.rotation.set(Math.PI / 2 - 0.24, 0.48, 0.38);
+      lForearm.position.set(isPistol ? -0.20 : -0.21, isPistol ? -0.175 : -0.155, isPistol ? 0.26 : 0.08);
+      fpHands.add(lForearm);
+
+      holder.add(fpHands);
+
       // Mount all 8 Gunsmith slots onto the FP weapon cleanly aligned along -Z
       const slotOffsets: Array<[string | null | undefined, [number, number, number], number]> = [
         [custom.optic, [0, isPistol ? 0.10 : 0.12, isPistol ? -0.02 : -0.05], isPistol ? 0.85 : 0.78],
@@ -861,6 +924,9 @@ export class ThreeAREngine {
 
   private isFriendly(e: Entity3D): boolean {
     if (this.config.mode === 'ffa') return false;
+    if (this.config.room?.custom_rules?.friendlyFire === true || this.config.customRules?.friendlyFire === true) {
+      return false;
+    }
     if (
       this.myTeam === 'alpha' ||
       this.myTeam === 'omega' ||
@@ -1245,6 +1311,11 @@ export class ThreeAREngine {
     if (this.config.spectator || this.eliminatedSpectator || this.paused || this.reloading) return;
     const stats = backend.getWeaponStats(this.getActiveWeaponId());
     if (this.ammoMap[this.activeSlot] >= stats.ammoCapacity) return;
+    if ((this.reserveAmmoMap[this.activeSlot] || 0) <= 0) {
+      soundEngine.playUiClick();
+      this.killFeed = ['⚠️ OUT OF RESERVE AMMO — Collect Ammo Crate or Switch Weapon', ...this.killFeed].slice(0, 4);
+      return;
+    }
     this.reloading = true;
     this.adsActive = false;
     this.reloadAudioStage = 0;
@@ -1685,7 +1756,8 @@ export class ThreeAREngine {
     if (now - this.lastFireMs < stats.fireRateMs) return;
 
     if (this.ammoMap[this.activeSlot] <= 0) {
-      if (this.settings.autoReload !== false) {
+      soundEngine.playVoiceCallout('voice_reload_alert');
+      if (this.settings.autoReload !== false && (this.reserveAmmoMap[this.activeSlot] || 0) > 0) {
         this.triggerReload();
       } else {
         this.lastFireMs = now;
@@ -1697,11 +1769,11 @@ export class ThreeAREngine {
     this.lastFireMs = now;
     this.ammoMap[this.activeSlot] -= 1;
     this.shotsFired += 1;
-    this.recoil = 1;
-    this.muzzleLight.intensity = 6.5;
+    this.recoil = def.soundType === 'rpg' ? 1.45 : 1;
+    this.muzzleLight.intensity = def.soundType === 'rpg' ? 9.5 : 6.5;
 
     soundEngine.playWeaponFire(def.soundType);
-    nativeBridge.triggerHaptic(def.soundType === 'cannon' || def.soundType === 'shotgun' ? 'heavy_fire' : 'fire', this.settings.hapticsEnabled);
+    nativeBridge.triggerHaptic(def.soundType === 'cannon' || def.soundType === 'shotgun' || def.soundType === 'rpg' ? 'heavy_fire' : 'fire', this.settings.hapticsEnabled);
 
     const beamHex = custom.energyColor || def.beamColor;
     const muzzleWorld = this.weaponMuzzleLocal.clone().applyMatrix4(this.camera.matrixWorld);
@@ -1716,15 +1788,16 @@ export class ThreeAREngine {
       this.raycaster.setFromCamera(ndc, this.camera);
       const rayDir = this.raycaster.ray.direction.clone().normalize();
 
-      // Spawn glowing 3D laser/tracer bolt projectile
-      const boltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(beamHex) });
-      const boltGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.95, 6);
+      // Spawn glowing 3D laser/tracer bolt or RPG warhead rocket projectile
+      const isRpg = def.soundType === 'rpg';
+      const boltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(isRpg ? '#ff7b00' : beamHex) });
+      const boltGeo = isRpg ? new THREE.CylinderGeometry(0.055, 0.035, 0.65, 8) : new THREE.CylinderGeometry(0.022, 0.022, 0.95, 6);
       boltGeo.rotateX(Math.PI / 2);
       const bolt = new THREE.Mesh(boltGeo, boltMat);
       bolt.position.copy(muzzleWorld);
       bolt.lookAt(muzzleWorld.clone().add(rayDir));
       this.scene.add(bolt);
-      this.bolts.push({ mesh: bolt, vel: rayDir.clone().multiplyScalar(58), expiresAt: now + 380 });
+      this.bolts.push({ mesh: bolt, vel: rayDir.clone().multiplyScalar(isRpg ? 36 : 58), expiresAt: now + (isRpg ? 720 : 380) });
 
       // Broadcast shot visuals to connected friends in multiplayer room
       const profShot = backend.getProfile();
@@ -1737,6 +1810,7 @@ export class ThreeAREngine {
             origin: [muzzleWorld.x, muzzleWorld.y, muzzleWorld.z],
             dir: [rayDir.x, rayDir.y, rayDir.z],
             color: beamHex,
+            weaponId: wId,
           },
           ts: Date.now(),
         });
@@ -1757,27 +1831,50 @@ export class ThreeAREngine {
         .filter((e) => !this.isFriendly(e))
         .sort((a, b) => a.mesh.position.distanceTo(this.camera.position) - b.mesh.position.distanceTo(this.camera.position));
 
+      let directHitPoint: THREE.Vector3 | null = null;
       for (const e of enemies) {
         const hitCenter = e.mesh.position.clone();
         if (e.type === 'virtual_opponent') hitCenter.y += 1.05;
         const distToRay = this.raycaster.ray.distanceToPoint(hitCenter);
-        if (distToRay <= e.hitRadius) {
+        if (distToRay <= e.hitRadius + (isRpg ? 0.55 : 0)) {
           const coreWorld = new THREE.Vector3();
           e.coreMesh.getWorldPosition(coreWorld);
-          const isPrecision = this.raycaster.ray.distanceToPoint(coreWorld) <= e.hitRadius * 0.45;
+          const isPrecision = !isRpg && this.raycaster.ray.distanceToPoint(coreWorld) <= e.hitRadius * 0.45;
           const scanMult = now < this.scannerUntil ? 1.25 : 1;
           const dmg = Math.round(stats.damage * (isPrecision ? stats.precisionMultiplier : 1) * scanMult);
 
           hitAny = true;
+          directHitPoint = hitCenter.clone();
           this.damageEntity(e, dmg, isPrecision, now);
-          this.spawnExplosion3D(hitCenter, isPrecision ? 0xfacc15 : new THREE.Color(beamHex).getHex(), 8);
+          this.spawnExplosion3D(hitCenter, isRpg ? 0xff6b00 : isPrecision ? 0xfacc15 : new THREE.Color(beamHex).getHex(), isRpg ? 20 : 8);
           break;
+        }
+      }
+
+      // RPG / Launcher 5.5m Area Splash Detonation!
+      if (isRpg) {
+        const blastCenter = directHitPoint || muzzleWorld.clone().addScaledVector(rayDir, 22);
+        soundEngine.playExplosion();
+        this.spawnExplosion3D(blastCenter, 0xff5500, 24);
+        for (const e of [...enemies]) {
+          const ePos = e.mesh.position.clone();
+          const dist = ePos.distanceTo(blastCenter);
+          if (dist > 0.2 && dist <= 5.8) {
+            const falloff = Math.max(0.35, 1 - dist / 6.2);
+            this.damageEntity(e, Math.round(stats.damage * 0.65 * falloff), false, now);
+            hitAny = true;
+          }
         }
       }
     }
 
     if (hitAny) this.shotsHit += 1;
-    if (this.ammoMap[this.activeSlot] <= 0 && this.settings.autoReload !== false) this.triggerReload();
+    if (this.ammoMap[this.activeSlot] <= 0) {
+      soundEngine.playVoiceCallout('voice_reload_alert');
+      if (this.settings.autoReload !== false && (this.reserveAmmoMap[this.activeSlot] || 0) > 0) {
+        this.triggerReload();
+      }
+    }
   }
 
   private damageEntity(e: Entity3D, dmg: number, isPrecision: boolean, now: number): void {
@@ -2075,6 +2172,11 @@ export class ThreeAREngine {
       rem -= abs;
     }
     this.hp = Math.max(0, this.hp - rem);
+    if (this.hp > 0 && this.hp <= 28 && !this.lowHealthWarned) {
+      this.lowHealthWarned = true;
+      soundEngine.playVoiceCallout('voice_low_health', true);
+      this.killFeed = ['⚠️ LOW HEALTH — Take cover or use Medkit!', ...this.killFeed].slice(0, 4);
+    }
 
     // Phase 11: Persistent HP (NO automatic reset mid-round!) — at 0 HP player is eliminated and becomes Spectator!
     if (this.hp <= 0) {
@@ -2253,6 +2355,19 @@ export class ThreeAREngine {
 
     const dt = Math.min(0.05, dtMs / 1000);
     this.fpsCounter = Math.round(this.fpsCounter * 0.85 + (1000 / Math.max(1, dtMs)) * 0.15);
+    if (this.settings.dynamicResolution && !this.thermalDownscaled && now - this.startTimeMs > 4000) {
+      if (this.fpsCounter < 22) {
+        this.thermalLowFpsSec += dt;
+        if (this.thermalLowFpsSec >= 3.0) {
+          this.thermalDownscaled = true;
+          const nextPr = Math.max(0.65, Math.min(1.0, (window.devicePixelRatio || 1) * 0.65));
+          this.renderer.setPixelRatio(nextPr);
+          this.killFeed = ['🌡️ THERMAL SAFEGUARD: Dynamic resolution scaled for smooth FPS', ...this.killFeed].slice(0, 4);
+        }
+      } else {
+        this.thermalLowFpsSec = Math.max(0, this.thermalLowFpsSec - dt * 0.5);
+      }
+    }
 
     this.update(dt, now);
     this.renderer.render(this.scene, this.camera);
@@ -2653,7 +2768,12 @@ export class ThreeAREngine {
       }
 
       if (prog >= 1) {
-        this.ammoMap[this.activeSlot] = backend.getWeaponStats(this.getActiveWeaponId()).ammoCapacity;
+        const cap = backend.getWeaponStats(this.getActiveWeaponId()).ammoCapacity;
+        const needed = Math.max(0, cap - this.ammoMap[this.activeSlot]);
+        const available = this.reserveAmmoMap[this.activeSlot] || 0;
+        const pulled = Math.min(needed, available);
+        this.ammoMap[this.activeSlot] += pulled;
+        this.reserveAmmoMap[this.activeSlot] = Math.max(0, available - pulled);
         this.reloading = false;
         this.reloadsCompleted += 1;
         this.weaponPivot.rotation.set(0, 0, 0);
@@ -2959,10 +3079,12 @@ export class ThreeAREngine {
     if (pk.kind === 'ammo') {
       const cap = backend.getWeaponStats(this.getActiveWeaponId()).ammoCapacity;
       this.ammoMap[this.activeSlot] = cap;
+      this.reserveAmmoMap[this.activeSlot] = (this.reserveAmmoMap[this.activeSlot] || 0) + cap * 2;
       this.reloading = false;
-      this.killFeed = ['🔋 AMMO PICKUP: Magazine Refilled', ...this.killFeed].slice(0, 4);
+      this.killFeed = [`🔋 AMMO PICKUP: Mag Full + ${cap * 2} Reserve`, ...this.killFeed].slice(0, 4);
     } else if (pk.kind === 'health') {
       this.hp = Math.min(this.maxHp, this.hp + 35);
+      if (this.hp > 40) this.lowHealthWarned = false;
       this.killFeed = ['❤️ MEDKIT PICKUP: +35 HP', ...this.killFeed].slice(0, 4);
     } else if (pk.kind === 'shield') {
       this.shield = Math.min(this.maxShield, this.shield + 40);
@@ -3191,9 +3313,10 @@ export class ThreeAREngine {
       }
     }
     if (locked) {
-      if (now - this.lastEnemySpottedMs > 16000) {
+      if (this.lastDetectedEnemyId !== locked.id && now - this.lastEnemySpottedMs > 9000) {
+        this.lastDetectedEnemyId = locked.id;
         this.lastEnemySpottedMs = now;
-        soundEngine.playVoiceCallout('voice_enemy_spotted');
+        soundEngine.playVoiceCallout('voice_enemy_detected');
       }
       const topWorld = locked.mesh.position.clone();
       topWorld.y += locked.type === 'virtual_opponent' ? 2.2 : 1.15;
@@ -3225,6 +3348,7 @@ export class ThreeAREngine {
       helmetMaxDurability: this.helmetMaxDurability,
       ammo: this.ammoMap[this.activeSlot],
       maxAmmo: stats.ammoCapacity,
+      reserveAmmo: this.reserveAmmoMap[this.activeSlot] || 0,
       reloading: this.reloading,
       reloadProgress: this.reloading ? Math.min(1, (now - this.reloadStartMs) / Math.max(1, this.reloadDurationMs)) : 0,
       weaponName: def.name,

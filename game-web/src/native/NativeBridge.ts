@@ -78,8 +78,8 @@ export class NativeBridge {
     return {
       appName: 'Mobeen Strike AR',
       packageName: 'com.sardarmobeen.mobeenstrikear',
-      versionName: '7.0.0',
-      versionCode: 10,
+      versionName: '7.1.0',
+      versionCode: 11,
       creator: 'Designed & Developed by Sardar Mobeen',
     };
   }

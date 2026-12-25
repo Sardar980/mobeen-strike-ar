@@ -234,7 +234,8 @@ export class MultiplayerSync {
       }
     }
 
-    const useBots = opts.transport === 'local_bots' ? true : Boolean(opts.botsEnabled);
+    // v7.1 Strict Human-Only Multiplayer Default Policy: zero auto-bots, zero auto-drones, zero NPC enemies!
+    const useBots = opts.transport === 'local_bots' ? true : false;
 
     this.activeRoom = {
       id: roomId,
@@ -249,6 +250,9 @@ export class MultiplayerSync {
       has_password: Boolean(opts.password?.trim()),
       require_host_approval: Boolean(opts.requireHostApproval),
       bots_enabled: useBots,
+      autoBots: false,
+      autoDrones: false,
+      autoNpcEnemies: false,
       bot_difficulty: resolvedBotDiff,
       expires_at: expiresAt,
       max_players: clampedMax,
@@ -267,7 +271,7 @@ export class MultiplayerSync {
         id: `sys_${Date.now()}`,
         sender_id: 'system',
         sender_name: 'COMMAND',
-        body: `FREE Room ${roomCode} created (${isFfa ? 'Free-for-All Individual' : `${opts.gameMode.toUpperCase()} • ${resolvedTeamCount} Teams`} • Map: ${resolvedMap.replace(/_/g, ' ')} • Max ${clampedMax} Players).`,
+        body: `FREE Human-Only Room ${roomCode} created (${isFfa ? 'Free-for-All Individual' : `${opts.gameMode.toUpperCase()} • ${resolvedTeamCount} Teams`} • Map: ${resolvedMap.replace(/_/g, ' ')} • Max ${clampedMax} Players • Friendly Fire: ${mergedRules.friendlyFire ? 'ON' : 'OFF'}).`,
         created_at: new Date().toISOString(),
       },
     ];

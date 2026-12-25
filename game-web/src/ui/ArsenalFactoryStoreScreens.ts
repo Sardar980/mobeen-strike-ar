@@ -78,11 +78,25 @@ function formatPrice(cost: number, currency?: CurrencyType): string {
 // ============================================================================
 export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => void {
   let tab: 'primary' | 'secondary' | 'tertiary' | 'character' | 'loadouts' = 'primary';
+  let weaponClassFilter: 'all' | 'assault' | 'smg' | 'shotgun' | 'sniper' | 'lmg' | 'dmr' | 'rpg' = 'all';
   let previewWeaponId: WeaponId = backend.getActiveLoadout().primary || 'glock_17';
   let previewEquipId: AbilityId = backend.getActiveLoadout().grenade || 'frag_grenade';
   let previewSkinOverride: string | null = null;
   let inspector: ThreeWeaponInspector | null = null;
   let operatorScene: ThreeLobbyScene | null = null;
+
+  const matchesClassFilter = (w: (typeof WEAPONS)[number]): boolean => {
+    if (weaponClassFilter === 'all') return true;
+    const c = w.category.toLowerCase();
+    if (weaponClassFilter === 'assault') return c.includes('assault') || c.includes('carbine') || c.includes('bullpup') || (c.includes('rifle') && !c.includes('sniper') && !c.includes('marksman'));
+    if (weaponClassFilter === 'smg') return c.includes('smg') || c.includes('submachine') || c.includes('pdw');
+    if (weaponClassFilter === 'shotgun') return c.includes('shotgun') || c.includes('scatter');
+    if (weaponClassFilter === 'sniper') return c.includes('sniper') || c.includes('precision');
+    if (weaponClassFilter === 'lmg') return c.includes('lmg') || c.includes('machine') || c.includes('cannon');
+    if (weaponClassFilter === 'dmr') return c.includes('dmr') || c.includes('marksman');
+    if (weaponClassFilter === 'rpg') return c.includes('rpg') || c.includes('launcher');
+    return true;
+  };
 
   const disposeInspector = () => {
     inspector?.dispose();
@@ -108,15 +122,37 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
 
     root.innerHTML = `
       <div class="screen" style="background:linear-gradient(180deg,rgba(5,9,20,0.78),rgba(4,8,16,0.95)), url('${bgArt}') center/cover no-repeat;">
-        ${renderTopBar('ARMORY • 3D Tactical Showcase')}
+        ${renderTopBar('ARMORY • 3D Weapon Shop & Showcase')}
         <div class="scroll-body">
           <div class="tabs">
             <button class="tab ${tab === 'primary' ? 'active' : ''}" data-atab="primary">1. Pistols</button>
-            <button class="tab ${tab === 'secondary' ? 'active' : ''}" data-atab="secondary">2. Main Guns</button>
-            <button class="tab ${tab === 'tertiary' ? 'active' : ''}" data-atab="tertiary">3. Field Kit</button>
+            <button class="tab ${tab === 'secondary' ? 'active' : ''}" data-atab="secondary">2. Main Guns &amp; RPGs</button>
+            <button class="tab ${tab === 'tertiary' ? 'active' : ''}" data-atab="tertiary">3. Throwables &amp; Kit</button>
             <button class="tab ${tab === 'character' ? 'active' : ''}" data-atab="character">Operator 3D</button>
             <button class="tab ${tab === 'loadouts' ? 'active' : ''}" data-atab="loadouts">Loadouts</button>
           </div>
+
+          ${
+            tab === 'secondary'
+              ? `<div class="row wrap" style="gap:6px;margin-bottom:8px;">
+                  ${([
+                    ['all', 'All Main Guns'],
+                    ['assault', 'Assault Rifles'],
+                    ['smg', 'SMGs'],
+                    ['shotgun', 'Shotguns'],
+                    ['sniper', 'Sniper Rifles'],
+                    ['lmg', 'LMGs'],
+                    ['dmr', 'DMRs'],
+                    ['rpg', 'RPGs & Launchers'],
+                  ] as const)
+                    .map(
+                      ([id, label]) =>
+                        `<button class="btn btn-sm ${weaponClassFilter === id ? 'btn-primary' : 'btn-ghost'}" data-wclass="${id}">${label}</button>`
+                    )
+                    .join('')}
+                </div>`
+              : ''
+          }
 
           ${
             show3DViewport
@@ -161,7 +197,7 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
                             <div class="stat-box"><div class="stat-val" style="font-size:14px;">${previewStats.ammoCapacity} • ${(previewStats.reloadMs / 1000).toFixed(1)}s</div><div class="stat-lbl">Mag / Reload</div></div>
                           </div>
                           <div style="margin-top:8px;">
-                            <div style="font-size:10px;font-weight:800;color:#7dd3fc;margin-bottom:5px;letter-spacing:0.8px;">LIVE 3D PBR WEAPON SKINS (TAP TO PREVIEW / APPLY)</div>
+                            <div style="font-size:10px;font-weight:800;color:#7dd3fc;margin-bottom:5px;letter-spacing:0.8px;">LIVE 18 VIBRANT 3D PBR WEAPON SKINS (TAP TO PREVIEW / APPLY)</div>
                             <div class="skin-swatch-row">
                               ${PBR_WEAPON_SKINS.map((sk) => {
                                 const isSel = activeSkinId === sk.id;
@@ -183,7 +219,7 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
 
           ${
             tab === 'primary' || tab === 'secondary'
-              ? WEAPONS.filter((w) => w.slot === tab)
+              ? WEAPONS.filter((w) => w.slot === tab && (tab === 'primary' || matchesClassFilter(w)))
                   .map((w) => {
                     const unlocked = backend.isItemUnlocked(w.slot, w.id);
                     const inv = backend.getInventoryItem(w.slot, w.id);
@@ -579,6 +615,14 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
         if (tab === 'primary') previewWeaponId = lo.primary;
         if (tab === 'secondary') previewWeaponId = lo.secondary;
         if (tab === 'tertiary') previewEquipId = lo.grenade;
+        draw();
+      })
+    );
+    root.querySelectorAll<HTMLElement>('[data-wclass]').forEach((b) =>
+      b.addEventListener('click', () => {
+        weaponClassFilter = (b.getAttribute('data-wclass') || 'all') as typeof weaponClassFilter;
+        const first = WEAPONS.find((w) => w.slot === 'secondary' && matchesClassFilter(w));
+        if (first) previewWeaponId = first.id;
         draw();
       })
     );
@@ -1853,7 +1897,7 @@ export function mountBattleScreen3D(
       set('hud-helm-dur', `${h.helmetDurability}/${h.helmetMaxDurability}`);
       set('hud-acc', `${h.accuracy}%`);
       set('hud-kills', String(h.kills));
-      set('hud-ammo', h.reloading ? `${h.weaponName} • RELOAD ${Math.round(h.reloadProgress * 100)}%` : `${h.weaponName} • ${h.ammo}/${h.maxAmmo}`);
+      set('hud-ammo', h.reloading ? `${h.weaponName} • RELOAD ${Math.round(h.reloadProgress * 100)}%` : `${h.weaponName} • ${h.ammo}/${h.maxAmmo} (RES ${h.reserveAmmo})`);
 
       // Phase 2A: Show AR Surface Anchor placement button ONLY in live CameraX/AR mode
       const arSurfBtn = root.querySelector('#hud-ar-surface') as HTMLElement | null;
