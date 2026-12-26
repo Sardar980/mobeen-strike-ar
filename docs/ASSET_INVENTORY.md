@@ -1,4 +1,4 @@
-# Mobeen Strike AR v8.1.2 — Verified Bundled Asset Inventory
+# Mobeen Strike AR v8.1.3 — Verified Bundled Asset Inventory
 
 **CREATED BY SARDAR MOBEEN — MOBEEN DIGITAL SOLUTIONS**
 

@@ -227,6 +227,26 @@ export class SoundEngine {
     this.indoorMode = indoor;
   }
 
+  /** Unlock WebAudio on the user's first touch/click/key gesture (Android WebView & mobile Safari/Chrome safe) */
+  unlock(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    try {
+      // Play 1-sample silent buffer to unlock iOS/Android WebView audio hardware channel immediately
+      const silent = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = silent;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      // ignore
+    }
+    this.preloadCoreSfx();
+  }
+
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
@@ -255,34 +275,73 @@ export class SoundEngine {
     if (!pending) {
       pending = fetch(`audio/${id}.wav`)
         .then((r) => (r.ok ? r.arrayBuffer() : null))
-        .then((ab) => (ab ? ctx.decodeAudioData(ab) : null))
+        .then((ab) => (ab ? ctx.decodeAudioData(ab.slice(0)) : null))
         .then((decoded) => {
-          if (decoded) this.bufferCache.set(id, decoded);
+          if (decoded) {
+            this.bufferCache.set(id, decoded);
+          } else {
+            // Never permanently cache a failed fetch/decode so transient network or suspended decode retries cleanly
+            this.loadingBuffers.delete(id);
+          }
           return decoded;
         })
-        .catch(() => null);
+        .catch(() => {
+          this.loadingBuffers.delete(id);
+          return null;
+        });
       this.loadingBuffers.set(id, pending);
     }
     return pending;
   }
 
-  /** Pre-loads essential weapon & reload samples on user gesture */
+  /** Pre-loads essential weapon, dry-fire, reload, impact, footstep & drone samples on user gesture */
   preloadCoreSfx(): void {
     const core: StudioAudioId[] = [
       'sfx_weapon_pistol',
+      'sfx_weapon_deagle',
+      'sfx_weapon_m4',
       'sfx_weapon_rifle',
       'sfx_weapon_ak47',
+      'sfx_weapon_scar',
       'sfx_weapon_smg',
+      'sfx_weapon_mp5',
+      'sfx_weapon_uzi',
+      'sfx_weapon_p90',
       'sfx_weapon_shotgun',
       'sfx_weapon_sniper',
       'sfx_weapon_lmg',
+      'sfx_weapon_rpg',
+      'sfx_weapon_suppressed',
+      'sfx_melee_slash',
+      'sfx_dry_fire',
       'sfx_reload_mag',
       'sfx_reload_bolt',
+      'sfx_reload_shotgun',
       'sfx_explosion_heavy',
       'sfx_footstep_tactical',
       'sfx_drone_rotor',
+      'sfx_drone_deploy',
+      'sfx_drone_lock',
+      'sfx_drone_strike',
+      'sfx_drone_recall',
+      'sfx_flashlight_click',
+      'sfx_armor_break',
     ];
     for (const id of core) void this.loadBuffer(id);
+  }
+
+  /** Play realistic surface bullet impact foley (concrete/wall ricochet, armor plate clang, or body thud) */
+  playBulletImpact(surface: 'wall' | 'armor' | 'body' = 'wall', pan = 0, distanceMeters = 0): void {
+    if (surface === 'armor') {
+      if (this.playBufferOneShot('sfx_armor_break', 0.42, pan, distanceMeters, 1.15)) return;
+      this.playFilteredBurst(0.06, 2800, 0.22, pan, 0, 0.22, 2.2);
+    } else if (surface === 'body') {
+      this.playLowPunch(165, 58, 0.055, 0.24, pan);
+      this.playFilteredBurst(0.045, 980, 0.16, pan, 0, 0.25);
+    } else {
+      this.playFilteredBurst(0.055, 2200, 0.18, pan, 0, 0.22, 1.8);
+      this.playLowPunch(240, 90, 0.04, 0.14, pan);
+    }
   }
 
   private connectSpatialOutput(ctx: AudioContext, node: AudioNode, pan = 0, distanceMeters = 0): void {
@@ -320,14 +379,25 @@ export class SoundEngine {
       void this.loadBuffer(id);
       return false;
     }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    src.playbackRate.value = rate;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(vol, ctx.currentTime);
-    src.connect(g);
-    this.connectSpatialOutput(ctx, g, pan, distanceMeters);
-    src.start(ctx.currentTime);
+    const triggerStart = () => {
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.playbackRate.value = rate;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(vol, ctx.currentTime);
+        src.connect(g);
+        this.connectSpatialOutput(ctx, g, pan, distanceMeters);
+        src.start(ctx.currentTime);
+      } catch {
+        // ignore audio context teardown race
+      }
+    };
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(triggerStart).catch(() => {});
+    } else {
+      triggerStart();
+    }
     return true;
   }
 

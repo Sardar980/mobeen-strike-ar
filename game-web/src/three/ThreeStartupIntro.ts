@@ -168,7 +168,7 @@ export class ThreeStartupIntro {
     const logoTex = createMetallicTypographyTextures(
       [
         { text: 'MOBEEN STRIKE AR', size: 84, y: 122, color: 'gold', weight: '900' },
-        { text: 'TACTICAL MILITARY FPS  •  VERSION 8.1.2', size: 28, y: 198, color: 'steel', weight: '700' },
+        { text: 'TACTICAL MILITARY FPS  •  VERSION 8.1.3', size: 28, y: 198, color: 'steel', weight: '700' },
       ],
       1024,
       256

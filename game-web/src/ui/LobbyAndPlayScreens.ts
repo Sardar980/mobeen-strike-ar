@@ -40,7 +40,7 @@ export interface AppActions {
 }
 
 // ============================================================================
-// 0. CINEMATIC 3D METALLIC LOGO & DEVELOPER CREDIT START SCREEN (v8.1.2)
+// 0. CINEMATIC 3D METALLIC LOGO & DEVELOPER CREDIT START SCREEN (v8.1.3)
 // ============================================================================
 export function renderSplashScreen(root: HTMLElement, onEnter: () => void): () => void {
   root.innerHTML = `
@@ -53,7 +53,7 @@ export function renderSplashScreen(root: HTMLElement, onEnter: () => void): () =
       <div style="position:relative;z-index:3;width:100%;max-width:760px;height:100%;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:16px;">
         <!-- Top Subtle Tactical Header & Skip Intro Control -->
         <div class="row-between" style="width:100%;max-width:720px;">
-          <div style="font-size:10px;letter-spacing:2.2px;color:#cbd5e1;font-weight:800;opacity:0.9;">MOBEEN STRIKE AR &bull; v8.1.2</div>
+          <div style="font-size:10px;letter-spacing:2.2px;color:#cbd5e1;font-weight:800;opacity:0.9;">MOBEEN STRIKE AR &bull; v8.1.3</div>
           <div class="row" style="gap:6px;">
             <button id="btn-intro-audio" class="btn btn-sm btn-ghost" style="min-height:28px;padding:2px 10px;font-size:10px;">🔊 Intro Audio</button>
             <button id="btn-skip-intro" class="btn btn-sm btn-ghost" style="min-height:28px;padding:2px 10px;font-size:10px;border-color:rgba(212,166,74,0.45);color:#facc15;">⏭ Skip Intro</button>
@@ -192,7 +192,7 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
           <div class="aaa-auth-grid">
             <div>
               <div class="hero-card" style="text-align:center;border-color:rgba(212,166,74,0.48);">
-                <div class="aaa-subtitle" style="font-size:10px;margin-bottom:4px;">MODERN MILITARY FPS &bull; ROOM-SCALE AR &bull; v8.1.2</div>
+                <div class="aaa-subtitle" style="font-size:10px;margin-bottom:4px;">MODERN MILITARY FPS &bull; ROOM-SCALE AR &bull; v8.1.3</div>
                 <h1 class="aaa-title" style="margin:0;font-size:26px;">MOBEEN STRIKE AR</h1>
                 <div class="aaa-tagline" style="margin-top:4px;font-size:11px;">54 Realistic Operators (25M / 25F / 4 Gorilla) &bull; Pakistan &amp; Istanbul Open World &bull; 40 IGI Missions &bull; Controllable Drone</div>
                 <div style="margin-top:8px;">
@@ -228,7 +228,7 @@ export function renderAuthScreen(root: HTMLElement, actions: AppActions, pending
                       </div>
                       <div class="grid-2">
                         <a href="com.sardarmobeen.mobeenstrikear://room/${esc(cleanCode)}" class="btn btn-emerald btn-sm" style="text-decoration:none;">🎮 Open Mobeen Strike AR</a>
-                        <a href="https://github.com/Sardar980/mobeen-strike-ar/releases/tag/v8.1.2" class="btn btn-ghost btn-sm" style="text-decoration:none;">⬇ Get Android APK (v8.1.2)</a>
+                        <a href="https://github.com/Sardar980/mobeen-strike-ar/releases/tag/v8.1.3" class="btn btn-ghost btn-sm" style="text-decoration:none;">⬇ Get Android APK (v8.1.3)</a>
                       </div>
                     </div>`
                   : ''
@@ -648,7 +648,7 @@ export function renderLobbyScreen(root: HTMLElement, actions: AppActions): () =>
           <div class="bar-track" style="height:5px;margin-bottom:3px;"><div class="bar-fill bar-fill-gold" style="width:${xpPct}%"></div></div>
           <div class="row-between" style="font-size:10px;color:#cbd5e1;">
             <span>XP ${prof.xp}/${nextLevelXp} &bull; Pass T${prof.battle_pass_tier}/15</span>
-            <span class="aaa-credit-gold" style="font-size:9px;letter-spacing:1.2px;">MOBEEN STRIKE AR v8.1.2 &bull; CREATED BY SARDAR MOBEEN &bull; MOBEEN DIGITAL SOLUTIONS</span>
+            <span class="aaa-credit-gold" style="font-size:9px;letter-spacing:1.2px;">MOBEEN STRIKE AR v8.1.3 &bull; CREATED BY SARDAR MOBEEN &bull; MOBEEN DIGITAL SOLUTIONS</span>
           </div>
         </div>
 

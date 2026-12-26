@@ -40,7 +40,12 @@ import type {
   MatchLaunchConfig,
   WeaponId,
 } from '../types/game';
-import { applyTacticalEnvironment } from './PbrMaterials';
+import {
+  applyTacticalEnvironment,
+  getBrushedMetalBump,
+  getPolymerGripBump,
+  getTacticalFabricTexture,
+} from './PbrMaterials';
 import { assetManager } from './AssetManager';
 import {
   computeMuzzleToTargetDir,
@@ -326,9 +331,15 @@ export class ThreeAREngine {
   private targetPitch = 0;
   private dragYaw = 0;
   private dragPitch = 0;
+  private aimLagYaw = 0;
+  private aimLagPitch = 0;
   private isDragging = false;
+  private lookPointerId: number | null = null;
   private lastTouchX = 0;
   private lastTouchY = 0;
+  private processedHitEventIds = new Set<string>();
+  private processedHitOrder: string[] = [];
+  private hitSeq = 0;
 
   // Player Combat State (Phase 8: 100 HP base + Functional Armor Vest & Helmet Durability + Backpack + Holster)
   private hp = 100;
@@ -1053,99 +1064,124 @@ export class ThreeAREngine {
     this.weaponMuzzleLocal.set(leftSign * 0.22, -0.19, -0.84 + built.muzzlePos.z * 0.35);
     this.muzzleLight.color = new THREE.Color(custom.energyColor || def.beamColor);
 
-    // v8.1.1 Operator-Matched Realistic First-Person Tactical Arms, Armored Gloves & 5-Finger Grips
-    // Mounted IMMEDIATELY on weaponModelGroup so pistols, rifles & melee ALWAYS display clean gloved hands (zero tan spheres!)
+    // v8.1.3 Realistic Dark Leather & Kevlar First-Person Tactical Gloved Hands (NO giant untextured cylinder tubes!)
     const prof = backend.getProfile();
     const selOp = CHARACTERS.find((c) => c.id === prof?.character_id) || CHARACTERS[0];
     const isOpFemale = selOp.gender === 'female';
     const isOpGorilla = selOp.category === 'special' || selOp.outfitStyle === 'gorilla_heavy';
-    const armMul = isOpGorilla ? 1.14 : isOpFemale ? 0.86 : 1.0;
-    const sleeveCol = new THREE.Color(selOp.primaryColor || '#3e4d38');
-    if (sleeveCol.r + sleeveCol.g + sleeveCol.b > 2.2) sleeveCol.multiplyScalar(0.76);
+    const armMul = isOpGorilla ? 1.12 : isOpFemale ? 0.88 : 1.0;
+
+    const leatherBump = getPolymerGripBump();
+    const metalBump = getBrushedMetalBump();
+    const fabricTex = getTacticalFabricTexture('#232933', '#151920');
+
+    // Keep sleeves grounded, textured dark tactical fabric (toned down if civilian outfit is very bright so no glowing white tubes!)
+    const sleeveCol = new THREE.Color(selOp.primaryColor || '#262e36');
+    const sleeveLum = sleeveCol.r * 0.299 + sleeveCol.g * 0.587 + sleeveCol.b * 0.114;
+    if (sleeveLum > 0.42) sleeveCol.multiplyScalar(0.38 / sleeveLum);
     const sleeveMat = new THREE.MeshStandardMaterial({
+      map: fabricTex,
+      bumpMap: leatherBump,
+      bumpScale: 0.012,
       color: sleeveCol,
-      roughness: isOpGorilla ? 0.36 : 0.84,
-      metalness: isOpGorilla ? 0.62 : 0.08,
+      roughness: isOpGorilla ? 0.36 : 0.86,
+      metalness: isOpGorilla ? 0.56 : 0.08,
     });
     const cuffMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(selOp.secondaryColor || '#1e242b'),
-      roughness: 0.65,
-      metalness: 0.22,
+      bumpMap: leatherBump,
+      bumpScale: 0.014,
+      color: new THREE.Color(0x161a21),
+      roughness: 0.62,
+      metalness: 0.24,
     });
-    const gloveMat = new THREE.MeshStandardMaterial({
-      color: isOpGorilla ? new THREE.Color(selOp.secondaryColor || '#1c2026') : new THREE.Color(0x1f252e),
-      roughness: isOpGorilla ? 0.34 : 0.56,
-      metalness: isOpGorilla ? 0.56 : 0.2,
+    const leatherGloveMat = new THREE.MeshStandardMaterial({
+      bumpMap: leatherBump,
+      bumpScale: 0.018,
+      color: isOpGorilla ? new THREE.Color(selOp.secondaryColor || '#1a1e24') : new THREE.Color(0x20252d),
+      roughness: isOpGorilla ? 0.38 : 0.54,
+      metalness: isOpGorilla ? 0.48 : 0.14,
     });
-    const knuckleMat = new THREE.MeshStandardMaterial({
-      color: isOpGorilla ? new THREE.Color(selOp.visorColor || '#d4a64a') : new THREE.Color(0x4b5563),
-      roughness: 0.32,
-      metalness: 0.62,
+    const titaniumArmorMat = new THREE.MeshStandardMaterial({
+      bumpMap: metalBump,
+      bumpScale: 0.008,
+      color: isOpGorilla ? new THREE.Color(selOp.visorColor || '#d4a64a') : new THREE.Color(0x7c7463),
+      roughness: 0.26,
+      metalness: 0.82,
     });
 
     const fpHands = new THREE.Group();
-    fpHands.name = 'v811_fp_tactical_hands';
-    fpHands.position.set(isPistol ? -0.015 : 0, isPistol ? 0.21 : 0.145, isPistol ? -0.11 : -0.06);
+    fpHands.name = 'v813_fp_leather_gloved_hands';
+    fpHands.position.set(isPistol ? -0.01 : 0, isPistol ? 0.19 : 0.135, isPistol ? -0.085 : -0.045);
 
-    // Right trigger/grip hand: armored glove palm + Kevlar knuckle plate + 4 curled fingers + opposable thumb + cuffed sleeve
-    const rPalm = new THREE.Mesh(new THREE.BoxGeometry(0.082 * armMul, 0.088 * armMul, 0.112), gloveMat);
-    rPalm.position.set(0.02, -0.068, isPistol ? 0.088 : 0.145);
-    rPalm.rotation.set(0.16, 0, -0.08);
-    fpHands.add(rPalm);
-    const rKnuckle = new THREE.Mesh(new THREE.BoxGeometry(0.086 * armMul, 0.028, 0.062), knuckleMat);
-    rKnuckle.position.set(0.022, -0.036, isPistol ? 0.068 : 0.125);
-    fpHands.add(rKnuckle);
-    for (let fi = 0; fi < 4; fi++) {
-      const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.01 * armMul, 0.011 * armMul, 0.07, 8), gloveMat);
-      finger.rotation.z = Math.PI / 2;
-      finger.position.set(-0.005, -0.048 - fi * 0.017, (isPistol ? 0.045 : 0.102) + fi * 0.008);
-      fpHands.add(finger);
-    }
-    const rThumb = new THREE.Mesh(new THREE.CylinderGeometry(0.012 * armMul, 0.014 * armMul, 0.076, 8), gloveMat);
-    rThumb.rotation.set(Math.PI / 2 - 0.15, 0, 0.25);
-    rThumb.position.set(-0.026, -0.02, isPistol ? 0.055 : 0.115);
-    fpHands.add(rThumb);
-    const rCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.042 * armMul, 0.046 * armMul, 0.072, 10), cuffMat);
-    rCuff.rotation.x = Math.PI / 2 - 0.2;
-    rCuff.position.set(0.052, -0.098, isPistol ? 0.168 : 0.225);
-    fpHands.add(rCuff);
-    const rForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.048 * armMul, 0.062 * armMul, 0.38, 12), sleeveMat);
-    rForearm.rotation.set(Math.PI / 2 - 0.22, 0, -0.24);
-    rForearm.position.set(0.135, -0.155, isPistol ? 0.305 : 0.36);
-    fpHands.add(rForearm);
+    // Helper: sculpted rounded leather palm + contoured multi-segment fingers
+    const buildGlovedGripHand = (isRight: boolean) => {
+      const h = new THREE.Group();
+      const s = isRight ? 1 : -1;
 
-    // Left support hand (cupping pistol grip, supporting rifle forend, or guard stance for melee)
-    if (!isMelee) {
-      const lPalm = new THREE.Mesh(new THREE.BoxGeometry(0.08 * armMul, 0.074 * armMul, 0.106), gloveMat);
-      lPalm.position.set(isPistol ? -0.036 : -0.024, isPistol ? -0.072 : -0.044, isPistol ? 0.07 : -0.155);
-      lPalm.rotation.set(0.12, 0.28, 0.24);
-      fpHands.add(lPalm);
-      const lKnuckle = new THREE.Mesh(new THREE.BoxGeometry(0.084 * armMul, 0.026, 0.056), knuckleMat);
-      lKnuckle.position.set(isPistol ? -0.044 : -0.03, isPistol ? -0.048 : -0.024, isPistol ? 0.058 : -0.165);
-      fpHands.add(lKnuckle);
+      // Sculpted back-of-hand + palm (rounded scaled spheres + beveled wrist bridge instead of raw cubes)
+      const palmCore = new THREE.Mesh(new THREE.SphereGeometry(0.056 * armMul, 14, 12), leatherGloveMat);
+      palmCore.scale.set(0.82, 0.78, 1.24);
+      h.add(palmCore);
+
+      // Brushed titanium knuckle shield + reinforced leather stitch ridge
+      const knuckleShield = new THREE.Mesh(new THREE.SphereGeometry(0.042 * armMul, 12, 10), titaniumArmorMat);
+      knuckleShield.scale.set(1.05, 0.38, 0.65);
+      knuckleShield.position.set(s * 0.006, 0.026 * armMul, -0.028);
+      h.add(knuckleShield);
+
+      // 4 articulated 2-segment curled gloved fingers wrapping around weapon grip/handguard
       for (let fi = 0; fi < 4; fi++) {
-        const lFinger = new THREE.Mesh(new THREE.CylinderGeometry(0.0095 * armMul, 0.0105 * armMul, 0.064, 8), gloveMat);
-        lFinger.rotation.set(0, 0.2, Math.PI / 2);
-        lFinger.position.set(isPistol ? -0.012 : 0.004, (isPistol ? -0.06 : -0.034) - fi * 0.013, (isPistol ? 0.055 : -0.165) + fi * 0.014);
-        fpHands.add(lFinger);
+        const seg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.0095 * armMul, 0.011 * armMul, 0.042, 8), leatherGloveMat);
+        seg1.rotation.set(0.15, 0, s * (Math.PI / 2 - 0.18));
+        seg1.position.set(-s * 0.024, 0.014 - fi * 0.016, -0.044 + fi * 0.012);
+        const seg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.0085 * armMul, 0.0095 * armMul, 0.036, 8), leatherGloveMat);
+        seg2.rotation.set(0.2, 0, s * (Math.PI / 2 + 0.35));
+        seg2.position.set(-s * 0.044, 0.008 - fi * 0.016, -0.036 + fi * 0.012);
+        h.add(seg1, seg2);
       }
-      const lThumb = new THREE.Mesh(new THREE.CylinderGeometry(0.012 * armMul, 0.014 * armMul, 0.07, 8), gloveMat);
-      lThumb.rotation.set(Math.PI / 2 - 0.1, 0, -0.2);
-      lThumb.position.set(isPistol ? -0.044 : -0.046, isPistol ? -0.03 : -0.012, isPistol ? 0.034 : -0.17);
-      fpHands.add(lThumb);
-      const lCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.04 * armMul, 0.044 * armMul, 0.068, 10), cuffMat);
-      lCuff.rotation.set(Math.PI / 2 - 0.18, 0.4, 0.3);
-      lCuff.position.set(-0.092, isPistol ? -0.105 : -0.082, isPistol ? 0.148 : -0.055);
-      fpHands.add(lCuff);
-      // Tactical field watch bezel on left wrist
-      const watch = new THREE.Mesh(new THREE.CylinderGeometry(0.024 * armMul, 0.024 * armMul, 0.012, 12), knuckleMat);
-      watch.position.set(-0.074, isPistol ? -0.082 : -0.058, isPistol ? 0.132 : -0.072);
-      watch.rotation.set(0.2, 0.3, 0.4);
-      fpHands.add(watch);
-      const lForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.046 * armMul, 0.058 * armMul, 0.38, 12), sleeveMat);
-      lForearm.rotation.set(Math.PI / 2 - 0.2, 0.44, 0.34);
-      lForearm.position.set(isPistol ? -0.195 : -0.205, isPistol ? -0.155 : -0.142, isPistol ? 0.265 : 0.08);
-      fpHands.add(lForearm);
+
+      // Opposable gloved thumb + titanium thumb-knuckle guard (matches close-up reference!)
+      const thumbBase = new THREE.Mesh(new THREE.SphereGeometry(0.024 * armMul, 10, 10), leatherGloveMat);
+      thumbBase.scale.set(0.85, 0.85, 1.35);
+      thumbBase.position.set(-s * 0.032, 0.022, -0.01);
+      const thumbArmor = new THREE.Mesh(new THREE.SphereGeometry(0.017 * armMul, 10, 8), titaniumArmorMat);
+      thumbArmor.scale.set(0.9, 0.55, 1.25);
+      thumbArmor.position.set(-s * 0.036, 0.032, -0.018);
+      const thumbTip = new THREE.Mesh(new THREE.CylinderGeometry(0.01 * armMul, 0.012 * armMul, 0.048, 8), leatherGloveMat);
+      thumbTip.rotation.set(Math.PI / 2 - 0.16, 0, s * 0.22);
+      thumbTip.position.set(-s * 0.038, 0.026, -0.044);
+      h.add(thumbBase, thumbArmor, thumbTip);
+
+      // Wrist Velcro cuff strap + sleek angled dark tactical forearm disappearing cleanly below viewport
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.038 * armMul, 0.043 * armMul, 0.068, 12), cuffMat);
+      cuff.rotation.x = Math.PI / 2 - 0.24;
+      cuff.position.set(s * 0.018, -0.026, 0.074);
+      h.add(cuff);
+
+      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.042 * armMul, 0.054 * armMul, 0.34, 14), sleeveMat);
+      forearm.rotation.set(Math.PI / 2 - 0.32, -s * 0.18, -s * 0.24);
+      forearm.position.set(s * 0.088, -0.105, 0.215);
+      h.add(forearm);
+      return h;
+    };
+
+    // Mount Right Trigger/Grip Hand cleanly onto pistol grip / rifle grip
+    const rightHandGrp = buildGlovedGripHand(true);
+    rightHandGrp.position.set(isPistol ? 0.026 : 0.032, isPistol ? -0.092 : -0.084, isPistol ? 0.105 : 0.155);
+    rightHandGrp.rotation.set(0.14, -0.06, -0.06);
+    fpHands.add(rightHandGrp);
+
+    // Mount Left Support Hand (cupping pistol grip tightly OR supporting rifle handguard cleanly)
+    if (!isMelee) {
+      const leftHandGrp = buildGlovedGripHand(false);
+      leftHandGrp.position.set(isPistol ? -0.038 : -0.032, isPistol ? -0.098 : -0.058, isPistol ? 0.082 : -0.145);
+      leftHandGrp.rotation.set(0.12, isPistol ? 0.24 : 0.34, isPistol ? 0.18 : 0.28);
+      // Matte tactical watch on left wrist
+      const watch = new THREE.Mesh(new THREE.CylinderGeometry(0.021 * armMul, 0.021 * armMul, 0.01, 12), titaniumArmorMat);
+      watch.position.set(-0.016, 0.008, 0.068);
+      watch.rotation.set(0.18, 0.2, 0.3);
+      leftHandGrp.add(watch);
+      fpHands.add(leftHandGrp);
     }
     this.weaponModelGroup.add(fpHands);
 
@@ -1571,27 +1607,54 @@ export class ThreeAREngine {
 
   private onDown = (e: PointerEvent): void => {
     if (this.paused) return;
+    soundEngine.unlock();
+    if (this.lookPointerId !== null && this.lookPointerId !== e.pointerId) return;
     this.isDragging = true;
+    this.lookPointerId = e.pointerId;
     this.lastTouchX = e.clientX;
     this.lastTouchY = e.clientY;
+    try {
+      this.canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore synthetic events
+    }
   };
   private onMove = (e: PointerEvent): void => {
     if (!this.isDragging || this.paused) return;
+    if (this.lookPointerId !== null && e.pointerId !== this.lookPointerId) return;
     const dx = e.clientX - this.lastTouchX;
     const dy = e.clientY - this.lastTouchY;
     this.lastTouchX = e.clientX;
     this.lastTouchY = e.clientY;
+    this.applyLookDelta(dx, dy);
+  };
+  private onUp = (e: PointerEvent): void => {
+    if (this.lookPointerId !== null && e.pointerId !== this.lookPointerId) return;
+    this.isDragging = false;
+    this.lookPointerId = null;
+    try {
+      if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+  };
+
+  /** Smooth 360-degree touch/drag look shared by canvas swipe and drag-while-firing on the FIRE button */
+  public applyLookDelta(dx: number, dy: number): void {
+    if (this.paused || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
     const adsScale = this.adsActive ? Math.max(0.35, this.settings.adsSensitivity || 0.72) : 1;
-    const sens = 0.0044 * this.settings.aimSensitivity * adsScale;
+    const sens = 0.0046 * (this.settings.aimSensitivity || 1) * adsScale;
     const ySign = this.settings.invertY ? -1 : 1;
-    this.dragYaw = this.tacticalArena || this.openWorld ? this.dragYaw - dx * sens : Math.max(-1.6, Math.min(1.6, this.dragYaw - dx * sens));
-    this.dragPitch = Math.max(-0.85, Math.min(0.85, this.dragPitch - dy * sens * ySign));
+    const dYaw = -dx * sens;
+    const dPitch = -dy * sens * ySign;
+    this.dragYaw += dYaw;
+    this.dragPitch = Math.max(-1.12, Math.min(1.12, this.dragPitch + dPitch));
     this.targetYaw = this.dragYaw;
     this.targetPitch = this.dragPitch;
-  };
-  private onUp = (): void => {
-    this.isDragging = false;
-  };
+    // Dynamic responsive weapon turn-lag so the weapon visibly pivots into every aim direction
+    this.aimLagYaw = THREE.MathUtils.clamp(this.aimLagYaw + dYaw * 0.45, -0.14, 0.14);
+    this.aimLagPitch = THREE.MathUtils.clamp(this.aimLagPitch + dPitch * 0.45, -0.1, 0.1);
+  }
 
   private normalizeDeg(a: number): number {
     let x = a;
@@ -2082,7 +2145,7 @@ export class ThreeAREngine {
           isRemote: !op.is_bot,
         });
       }
-    } else if (!room || room.bots_enabled || room.transport === 'local_bots') {
+    } else if (!room || (room.bots_enabled === true && room.transport === 'local_bots')) {
       for (let i = 0; i < 3; i++) {
         this.spawnEnemy('virtual_opponent', {
           id: `bot_${i + 1}`,
@@ -2092,7 +2155,7 @@ export class ThreeAREngine {
         });
       }
     } else {
-      this.killFeed = ['📡 Synced room active — waiting for friends (Bots disabled)', ...this.killFeed].slice(0, 4);
+      this.killFeed = ['📡 Private Human PvP Room Active — Zero AI Bots/Drones', ...this.killFeed].slice(0, 4);
     }
   }
 
@@ -2125,8 +2188,8 @@ export class ThreeAREngine {
     };
     const built = buildDrone3D(typeMap[bossKey], def.color, true);
     const pos = this.tacticalArena
-      ? new THREE.Vector3(0, 3.6, -11.5)
-      : new THREE.Vector3(0, 0.5, -13);
+      ? new THREE.Vector3(0, 3.2, -9.5)
+      : new THREE.Vector3(0, 0.75, -8.5);
     built.group.position.copy(pos);
     this.scene.add(built.group);
 
@@ -2146,7 +2209,7 @@ export class ThreeAREngine {
       maxHp: Math.round(def.maxHp * this.difficultyMult),
       shield: Math.round(def.maxShield * this.difficultyMult),
       maxShield: Math.round(def.maxShield * this.difficultyMult),
-      hitRadius: 2.1,
+      hitRadius: 2.3,
       color: def.color,
       isBoss: true,
       bossPhase: 1,
@@ -2177,24 +2240,24 @@ export class ThreeAREngine {
         ? '#ec4899'
         : palette.enemy;
     const specs: Record<EnemyType, { name: string; hp: number; shield: number; speed: number; color: string; radius: number }> = {
-      practice_target: { name: 'Tactical Target 3D', hp: 55, shield: 0, speed: 1.0, color: '#00f0ff', radius: 1.05 },
-      scout_drone: { name: 'Recon Quadcopter', hp: 70, shield: 20, speed: 1.7, color: '#38bdf8', radius: 1.0 },
-      striker_drone: { name: 'Tactical Surveillance Drone', hp: 100, shield: 40, speed: 2.0, color: palette.enemy, radius: 1.1 },
-      uav_large: { name: 'MQ-9 Predator Military UAV', hp: 210, shield: 85, speed: 2.35, color: '#f59e0b', radius: 1.55 },
-      heavy_shield_drone: { name: 'Heavy Industrial Hexacopter', hp: 165, shield: 120, speed: 0.95, color: '#f97316', radius: 1.35 },
-      emp_disruptor: { name: 'EMP Jammer Drone', hp: 115, shield: 65, speed: 1.85, color: '#a855f7', radius: 1.1 },
-      stealth_assassin: { name: 'Stealth Recon UAV', hp: 95, shield: 30, speed: 2.5, color: '#ec4899', radius: 1.0 },
+      practice_target: { name: 'Tactical Target 3D', hp: 55, shield: 0, speed: 1.0, color: '#00f0ff', radius: 1.15 },
+      scout_drone: { name: 'Recon Quadcopter', hp: 70, shield: 20, speed: 1.5, color: '#38bdf8', radius: 1.25 },
+      striker_drone: { name: 'Tactical Surveillance Drone', hp: 100, shield: 40, speed: 1.75, color: palette.enemy, radius: 1.35 },
+      uav_large: { name: 'MQ-9 Predator Military UAV', hp: 210, shield: 85, speed: 2.1, color: '#f59e0b', radius: 1.85 },
+      heavy_shield_drone: { name: 'Heavy Industrial Hexacopter', hp: 165, shield: 120, speed: 0.95, color: '#f97316', radius: 1.55 },
+      emp_disruptor: { name: 'EMP Jammer Drone', hp: 115, shield: 65, speed: 1.65, color: '#a855f7', radius: 1.3 },
+      stealth_assassin: { name: 'Stealth Recon UAV', hp: 95, shield: 30, speed: 2.2, color: '#ec4899', radius: 1.25 },
       virtual_opponent: { name: `Operator-${Math.floor(10 + Math.random() * 89)}`, hp: 115, shield: 55, speed: 1.65, color: teamColor, radius: 1.15 },
-      boss_omega: { name: 'Omega Sentinel', hp: 950, shield: 380, speed: 1.4, color: '#ff2e63', radius: 2.1 },
-      boss_leviathan: { name: 'Plasma Leviathan', hp: 1300, shield: 520, speed: 1.1, color: '#f97316', radius: 2.2 },
-      boss_valkyrie: { name: 'Cyber Valkyrie', hp: 1100, shield: 450, speed: 2.2, color: '#a855f7', radius: 2.0 },
+      boss_omega: { name: 'Omega Sentinel', hp: 950, shield: 380, speed: 1.4, color: '#ff2e63', radius: 2.3 },
+      boss_leviathan: { name: 'Plasma Leviathan', hp: 1300, shield: 520, speed: 1.1, color: '#f97316', radius: 2.4 },
+      boss_valkyrie: { name: 'Cyber Valkyrie', hp: 1100, shield: 450, speed: 2.2, color: '#a855f7', radius: 2.2 },
     };
 
     const s = specs[type];
     const built = buildDrone3D(type, s.color, false);
 
     if (type === 'virtual_opponent') {
-      // v8.0.1: Render genuine articulated 3D human operators (visible faces, distinct uniforms & rifles — ZERO T-pose or robot!)
+      // Render genuine articulated 3D human operators (visible faces, distinct uniforms & rifles — ZERO T-pose or robot!)
       while (built.group.children.length > 0) built.group.remove(built.group.children[0]);
       const humanPool = CHARACTERS.filter((c) => c.category !== 'special');
       const pickIdx = Math.abs((override?.name || s.name).split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0)) % humanPool.length;
@@ -2206,7 +2269,7 @@ export class ThreeAREngine {
       built.group.add(opRig.root);
       built.group.userData.operatorRig = opRig;
     } else {
-      // Brighten procedural drone hull & overlay prominently scaled, sunlit Military UAV GLBs (Large ~4m, Medium ~2m, Small ~1m)
+      // Brighten procedural drone hull & overlay prominently scaled, sunlit Military UAV GLBs (clear imposing silhouettes!)
       const droneGlbKey =
         type === 'boss_omega' || type === 'boss_leviathan' || type === 'boss_valkyrie'
           ? 'boss_ion_drone'
@@ -2225,11 +2288,11 @@ export class ThreeAREngine {
         assetManager.loadShowcaseGlb(droneGlbKey, false).then((glb) => {
           if (!glb) return;
           const scl =
-            droneGlbKey === 'boss_ion_drone' ? 0.78
-            : droneGlbKey === 'drone_uav_large' ? 1.85
-            : droneGlbKey === 'drone_heavy' ? 1.48
-            : droneGlbKey === 'drone_striker' ? 1.32
-            : 1.05;
+            droneGlbKey === 'boss_ion_drone' ? 1.15
+            : droneGlbKey === 'drone_uav_large' ? 2.25
+            : droneGlbKey === 'drone_heavy' ? 1.88
+            : droneGlbKey === 'drone_striker' ? 1.68
+            : 1.45;
           glb.scale.setScalar(scl);
           // Calibrate UAV PBR materials so aircraft read as crisp sunlit military slate/titanium — NEVER black silhouettes!
           glb.traverse((o) => {
@@ -2240,7 +2303,7 @@ export class ThreeAREngine {
             const nm = (mat.name || '').toLowerCase();
             if (nm.includes('beacon') || nm.includes('glow')) {
               mat.emissive = new THREE.Color(nm.includes('red') ? 0xff2e44 : 0x38bdf8);
-              mat.emissiveIntensity = 1.4;
+              mat.emissiveIntensity = 1.6;
             } else {
               const lum = mat.color.r * 0.299 + mat.color.g * 0.587 + mat.color.b * 0.114;
               if (lum < 0.35) {
@@ -2272,26 +2335,27 @@ export class ThreeAREngine {
       const yPos =
         type === 'virtual_opponent'
           ? gy
-          : gy + (type === 'uav_large' ? 13.5 : type === 'heavy_shield_drone' ? 9.5 : 6.4 + Math.random() * 2.4);
+          : gy + (type === 'uav_large' ? 9.5 : type === 'heavy_shield_drone' ? 6.5 : 4.2 + Math.random() * 1.8);
       pos = new THREE.Vector3(gx, yPos, gz);
     } else if (this.tacticalArena) {
       const openSpots = this.tacticalArena.spawnPoints.length > 0
         ? this.tacticalArena.spawnPoints
         : ([
-            [-2.2, -3.0],
-            [1.2, -6.5],
-            [-3.2, -1.2],
-            [2.2, -10.5],
+            [-2.2, -3.5],
+            [1.4, -6.2],
+            [-3.0, -4.8],
+            [2.4, -8.5],
           ] as Array<[number, number]>);
       const pick = openSpots[Math.floor(Math.random() * openSpots.length)];
       const jitterX = (Math.random() - 0.5) * 1.4;
       const jitterZ = (Math.random() - 0.5) * 1.4;
-      const yPos = type === 'virtual_opponent' ? 0.0 : (type === 'uav_large' ? 4.4 : 2.1 + Math.random() * 1.9);
+      const yPos = type === 'virtual_opponent' ? 0.0 : (type === 'uav_large' ? 3.5 : 1.85 + Math.random() * 1.35);
       pos = new THREE.Vector3(pick[0] + jitterX, yPos, pick[1] + jitterZ);
     } else {
-      const angle = (Math.random() - 0.5) * 1.45;
-      const dist = 8.5 + Math.random() * 6.5;
-      pos = new THREE.Vector3(Math.sin(angle) * dist, (Math.random() - 0.5) * 3.0 + 0.3, -Math.cos(angle) * dist);
+      // Live AR / Camera mode: bring drones to realistic close eye-level combat distances (5.2m–9.2m) so they read clearly!
+      const angle = (Math.random() - 0.5) * 1.15;
+      const dist = 5.2 + Math.random() * 4.0;
+      pos = new THREE.Vector3(Math.sin(angle) * dist, (Math.random() - 0.5) * 1.6 + 0.35, -Math.cos(angle) * dist);
     }
     built.group.position.copy(pos);
     this.scene.add(built.group);
@@ -2500,8 +2564,9 @@ export class ThreeAREngine {
             isRpg ? 20 : 8
           );
         } else if (wallDist < maxRange) {
-          // Spawn wall impact spark cleanly at exact wall contact point
+          // Spawn wall impact spark & realistic bullet-ricochet/impact audio at exact wall contact point
           this.spawnExplosion3D(targetPoint, 0x94a3b8, 4);
+          soundEngine.playBulletImpact('wall', this.computeSpatialPan(targetPoint), wallDist);
         }
       }
 
@@ -2529,6 +2594,7 @@ export class ThreeAREngine {
           senderId: profShot.id,
           senderName: profShot.username,
           payload: {
+            roomId: this.config.room.id,
             origin: [muzzleWorld.x, muzzleWorld.y, muzzleWorld.z],
             dir: [boltDir.x, boltDir.y, boltDir.z],
             color: beamHex,
@@ -2572,6 +2638,7 @@ export class ThreeAREngine {
     if (isPrecision) this.precisionHits += 1;
 
     soundEngine.playHit(isPrecision);
+    soundEngine.playBulletImpact(e.shield > 0 ? 'armor' : 'body', this.computeSpatialPan(e.mesh.position), this.camera.position.distanceTo(e.mesh.position));
     nativeBridge.triggerHaptic('hit', this.settings.hapticsEnabled);
 
     let rem = dmg;
@@ -2583,14 +2650,27 @@ export class ThreeAREngine {
     }
     e.hp = Math.max(0, e.hp - rem);
 
-    // Broadcast multiplayer drone/player damage sync
+    // Broadcast authoritative multiplayer hit with unique eventId, roomId, weaponId & shooter position for strict validation!
     const prof = backend.getProfile();
     if (this.config.room && prof) {
+      const eventId = `hit_${this.config.room.id}_${prof.id}_${++this.hitSeq}_${Date.now()}`;
       multiplayerSync.broadcast({
         type: 'hit',
         senderId: prof.id,
         senderName: prof.username,
-        payload: { targetId: e.id, damage: dmg, hpAfter: e.hp, shieldAfter: e.shield },
+        payload: {
+          eventId,
+          roomId: this.config.room.id,
+          targetId: e.id,
+          weaponId: this.getActiveWeaponId(),
+          shooterTeam: this.myTeam,
+          shooterPos: [this.camera.position.x, this.camera.position.y, this.camera.position.z],
+          hitPos: [e.mesh.position.x, e.mesh.position.y + 1.1, e.mesh.position.z],
+          isHeadshot: isPrecision,
+          damage: dmg,
+          hpAfter: e.hp,
+          shieldAfter: e.shield,
+        },
         ts: Date.now(),
       });
     }
@@ -2973,31 +3053,82 @@ export class ThreeAREngine {
       return;
     }
 
-    // 2. Synchronized remote player shots
+    // 2. Synchronized remote player shots (actual trajectory + spatial remote gunshot audio!)
     if (ev.type === 'shot') {
+      if (this.config.room && ev.payload.roomId && ev.payload.roomId !== this.config.room.id) return;
       const ent = this.entities.find((x) => x.id === ev.senderId);
-      const origin = ent ? ent.mesh.position.clone() : new THREE.Vector3(0, 0.5, -8);
-      const dir = this.camera.position.clone().sub(origin).normalize();
+      const rawOrg = Array.isArray(ev.payload.origin) ? (ev.payload.origin as number[]) : null;
+      const rawDir = Array.isArray(ev.payload.dir) ? (ev.payload.dir as number[]) : null;
+      const origin = rawOrg && rawOrg.length === 3
+        ? new THREE.Vector3(rawOrg[0], rawOrg[1], rawOrg[2])
+        : ent
+        ? ent.mesh.position.clone().add(new THREE.Vector3(0, 1.35, 0))
+        : new THREE.Vector3(0, 1.35, -8);
+      const dir = rawDir && rawDir.length === 3
+        ? new THREE.Vector3(rawDir[0], rawDir[1], rawDir[2]).normalize()
+        : this.camera.position.clone().sub(origin).normalize();
       const bMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(String(ev.payload.color || '#ff2e63')) });
-      const bGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6);
+      const bGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.9, 6);
       bGeo.rotateX(Math.PI / 2);
       const bm = new THREE.Mesh(bGeo, bMat);
       bm.position.copy(origin);
       bm.lookAt(origin.clone().add(dir));
       this.scene.add(bm);
-      this.bolts.push({ mesh: bm, vel: dir.multiplyScalar(32), expiresAt: performance.now() + 520 });
+      this.bolts.push({ mesh: bm, vel: dir.multiplyScalar(42), expiresAt: performance.now() + 480 });
+      const wId = String(ev.payload.weaponId || 'm4a1') as WeaponId;
+      const wDef = getWeaponById(wId);
+      const dist = this.camera.position.distanceTo(origin);
+      soundEngine.playWeaponFire(wDef.soundType, this.computeSpatialPan(origin), dist, wDef.id);
       return;
     }
 
-    // 3. Synchronized hit / damage
-    if (ev.type === 'hit' && ev.payload.targetId === myId) {
-      this.applyPlayerDamage(Number(ev.payload.damage || 15), ev.senderName);
-      return;
-    }
+    // 3. Authoritative Synchronized Hit / Damage Validation (zero phantom hits, zero duplicate/stale damage, strict FF rules!)
     if (ev.type === 'hit') {
+      const room = this.config.room;
+      if (!room) return;
+      // Reject mismatched room IDs
+      if (ev.payload.roomId && ev.payload.roomId !== room.id) return;
+      // Reject stale/delayed network hit packets (> 4.5s old or far in the future)
+      if (!ev.ts || Math.abs(Date.now() - ev.ts) > 4500) return;
+      // Reject unknown senders who are not active participants in this room
+      const senderPart = room.participants.find((p) => p.user_id === ev.senderId);
+      if (!senderPart) return;
+      // Strict eventId deduplication so retransmitted or duplicate hit packets NEVER reduce health twice
+      const eventId = String(ev.payload.eventId || '');
+      if (eventId) {
+        if (this.processedHitEventIds.has(eventId)) return;
+        this.processedHitEventIds.add(eventId);
+        this.processedHitOrder.push(eventId);
+        if (this.processedHitOrder.length > 256) {
+          const oldest = this.processedHitOrder.shift();
+          if (oldest) this.processedHitEventIds.delete(oldest);
+        }
+      }
+      // Enforce friendly fire rules strictly
+      const ffAllowed = Boolean(this.config.customRules?.friendlyFire);
+      if (!ffAllowed && this.config.mode !== 'ffa' && senderPart.team === this.myTeam && ev.payload.targetId === myId) {
+        return;
+      }
+      // Validate damage cap & range sanity against actual weapon definition
+      const rawDamage = Number(ev.payload.damage || 0);
+      if (!Number.isFinite(rawDamage) || rawDamage <= 0) return;
+      const wDef = getWeaponById((String(ev.payload.weaponId || 'm4a1') as WeaponId));
+      const maxAllowedDmg = Math.ceil(wDef.damage * 2.6) + 20;
+      const validatedDmg = Math.min(rawDamage, maxAllowedDmg);
+
+      if (ev.payload.targetId === myId) {
+        if (Array.isArray(ev.payload.shooterPos) && ev.payload.shooterPos.length === 3) {
+          const sp = ev.payload.shooterPos as number[];
+          const shotDist = Math.hypot(sp[0] - this.camera.position.x, sp[2] - this.camera.position.z);
+          if (shotDist > Math.max(80, (wDef.rangeMeters || 65) + 25)) return;
+        }
+        this.applyPlayerDamage(validatedDmg, ev.senderName, Boolean(ev.payload.isHeadshot));
+        return;
+      }
+
       const ent = this.entities.find((x) => x.id === ev.payload.targetId);
       if (ent) {
-        ent.hp = Math.max(0, Number(ev.payload.hpAfter ?? ent.hp));
+        ent.hp = Math.max(0, Number(ev.payload.hpAfter ?? Math.max(0, ent.hp - validatedDmg)));
         ent.shield = Math.max(0, Number(ev.payload.shieldAfter ?? ent.shield));
         if (ent.hp <= 0) this.handleEliminated(ent, false);
       }
@@ -3121,7 +3252,9 @@ export class ThreeAREngine {
   };
 
   private triggerRandomCombatEvent(now: number): void {
-    const roll = Math.floor(Math.random() * 3);
+    // NEVER spawn unwanted AI drones in Multiplayer rooms OR Solo Open World!
+    const allowDroneDrop = !this.config.room && this.config.mode !== 'open_world';
+    const roll = Math.floor(Math.random() * (allowDroneDrop ? 3 : 2));
     if (roll === 0) {
       this.overchargeEventUntil = now + 12000;
       this.dynamicEventBanner = '⚡ DYNAMIC EVENT: OVERCHARGE SURGE (+35% Weapon Damage)';
@@ -3609,9 +3742,14 @@ export class ThreeAREngine {
       const swayScale = (1 - this.adsBlend * 0.8) * (isMoving ? (activeSprint ? 1.8 : 1.0) : 0.25);
       const swayX = Math.cos(this.bobPhase * 0.5) * 0.016 * swayScale;
       const swayY = Math.abs(Math.sin(this.bobPhase)) * -0.014 * swayScale - switchDip * 0.18;
+      // Smoothly decay dynamic turn-aim weapon lag so weapon visibly pivots in every direction as player looks around
+      this.aimLagYaw += (0 - this.aimLagYaw) * Math.min(1, dt * 11);
+      this.aimLagPitch += (0 - this.aimLagPitch) * Math.min(1, dt * 11);
+      const aimLagScale = this.adsActive ? 0.32 : 1.0;
+
       this.weaponPivot.position.set(
-        swayX + throwSwing * 0.08 * leftSign,
-        swayY + throwSwing * 0.05,
+        swayX + throwSwing * 0.08 * leftSign - this.aimLagYaw * 0.14 * aimLagScale,
+        swayY + throwSwing * 0.05 + this.aimLagPitch * 0.08 * aimLagScale,
         this.recoil * (this.adsActive ? 0.045 : 0.085) - throwSwing * 0.12
       );
       this.weaponPivot.rotation.set(
@@ -3620,9 +3758,10 @@ export class ThreeAREngine {
           (activeSprint ? 0.14 : 0) -
           switchDip * 0.45 +
           throwSwing * 0.35 +
-          flinchKick,
-        activeSprint ? -leftSign * 0.22 : 0,
-        (activeSprint ? leftSign * 0.18 : 0) + flinchKick * leftSign
+          flinchKick +
+          this.aimLagPitch * 0.75 * aimLagScale,
+        (activeSprint ? -leftSign * 0.22 : 0) + this.aimLagYaw * 0.85 * aimLagScale,
+        (activeSprint ? leftSign * 0.18 : 0) + flinchKick * leftSign - this.aimLagYaw * 0.35 * aimLagScale
       );
     }
 
@@ -3638,22 +3777,36 @@ export class ThreeAREngine {
       this.shield = Math.min(this.maxShield, this.shield + (7 + comp.shieldRegenBonus * 2) * stormFactor * dt);
     }
 
-    this.companionMesh.position.set(
-      this.camera.position.x + Math.cos(now * 0.002) * 2.2 - 1.4,
-      this.camera.position.y + 0.65 + Math.sin(now * 0.003) * 0.22,
-      this.camera.position.z - 4.2
-    );
-    this.companionMesh.rotation.y = now * 0.002;
-    this.companionRotors.forEach((r, idx) => {
-      r.rotation.y += dt * 36 * (idx % 2 === 0 ? 1 : -1);
-    });
+    // v8.1.3 CRITICAL FIX: NEVER display or auto-fire autonomous companion drone in Multiplayer rooms or Solo Open World!
+    // Prevents phantom damage in PvP multiplayer and prevents unwanted autonomous drones from floating in front of players.
+    const isPvpOrOpenWorld = Boolean(this.config.room) || this.config.mode === 'open_world';
+    if (isPvpOrOpenWorld) {
+      if (!this.droneCameraActive) {
+        this.companionMesh.visible = false;
+      } else {
+        this.companionRotors.forEach((r, idx) => {
+          r.rotation.y += dt * 36 * (idx % 2 === 0 ? 1 : -1);
+        });
+      }
+    } else {
+      this.companionMesh.visible = true;
+      this.companionMesh.position.set(
+        this.camera.position.x + Math.cos(now * 0.002) * 2.2 - 1.4,
+        this.camera.position.y + 0.65 + Math.sin(now * 0.003) * 0.22,
+        this.camera.position.z - 4.2
+      );
+      this.companionMesh.rotation.y = now * 0.002;
+      this.companionRotors.forEach((r, idx) => {
+        r.rotation.y += dt * 36 * (idx % 2 === 0 ? 1 : -1);
+      });
 
-    if (!this.config.spectator && now >= this.companionNextShot && this.entities.length > 0) {
-      const target = this.entities.find((e) => !this.isFriendly(e));
-      if (target) {
-        this.companionNextShot = now + comp.fireIntervalMs;
-        const ovMult = now < this.overchargeEventUntil ? 1.35 : 1;
-        this.damageEntity(target, Math.round(comp.damagePerShot * ovMult), false, now);
+      if (!this.config.spectator && now >= this.companionNextShot && this.entities.length > 0) {
+        const target = this.entities.find((e) => !this.isFriendly(e) && !e.isRemotePlayer);
+        if (target) {
+          this.companionNextShot = now + comp.fireIntervalMs;
+          const ovMult = now < this.overchargeEventUntil ? 1.35 : 1;
+          this.damageEntity(target, Math.round(comp.damagePerShot * ovMult), false, now);
+        }
       }
     }
 
@@ -3836,11 +3989,19 @@ export class ThreeAREngine {
             return;
           }
         } else {
-          soundEngine.playDamage(this.computeSpatialPan(origin));
-          const rawDmg = this.openWorld
-            ? (e.type === 'uav_large' ? 8 : e.type === 'heavy_shield_drone' ? 7 : 5)
-            : (e.isBoss ? 18 : e.type === 'uav_large' ? 15 : e.type === 'heavy_shield_drone' ? 14 : 9);
-          this.applyPlayerDamage(Math.max(2, Math.round(rawDmg * this.difficultyMult)), e.name);
+          // Fair distance & evasion-based AI accuracy (sprinting/strafing/long-range shots can miss cleanly instead of 100% instant laser hits!)
+          const distPenalty = Math.max(0.28, 1 - distToPlayer / 78);
+          const movePenalty = activeSprint ? 0.52 : isMoving ? 0.72 : 0.92;
+          const hitChance = Math.min(0.86, distPenalty * movePenalty * (e.isBoss ? 1.15 : 0.92));
+          if (Math.random() <= hitChance) {
+            soundEngine.playDamage(this.computeSpatialPan(origin));
+            const rawDmg = this.openWorld
+              ? (e.type === 'uav_large' ? 8 : e.type === 'heavy_shield_drone' ? 7 : 5)
+              : (e.isBoss ? 18 : e.type === 'uav_large' ? 15 : e.type === 'heavy_shield_drone' ? 14 : 9);
+            this.applyPlayerDamage(Math.max(2, Math.round(rawDmg * this.difficultyMult)), e.name);
+          } else {
+            soundEngine.playBulletImpact('wall', this.computeSpatialPan(origin), distToPlayer);
+          }
         }
       }
     }
@@ -3868,14 +4029,16 @@ export class ThreeAREngine {
     if (this.config.room && prof && now >= this.nextNetSyncMs) {
       this.nextNetSyncMs = now + 110;
       const orbitAngle = this.camera.rotation.y;
-      const syncX = this.tacticalArena ? this.playerPos.x : Math.sin(orbitAngle) * 5.2;
-      const syncY = this.tacticalArena ? 0 : 0.2 + this.camera.rotation.x * 2.0;
-      const syncZ = this.tacticalArena ? this.playerPos.z : -Math.max(4.5, 8.5 + Math.cos(orbitAngle) * 2.4);
+      const hasWorld = Boolean(this.tacticalArena || this.openWorld);
+      const syncX = hasWorld ? this.playerPos.x : Math.sin(orbitAngle) * 5.2;
+      const syncY = this.openWorld ? this.openWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z) : this.tacticalArena ? 0 : 0.2 + this.camera.rotation.x * 2.0;
+      const syncZ = hasWorld ? this.playerPos.z : -Math.max(4.5, 8.5 + Math.cos(orbitAngle) * 2.4);
       multiplayerSync.broadcast({
         type: 'state',
         senderId: prof.id,
         senderName: prof.username,
         payload: {
+          roomId: this.config.room.id,
           x: Number(syncX.toFixed(2)),
           y: Number(syncY.toFixed(2)),
           z: Number(syncZ.toFixed(2)),
@@ -3897,9 +4060,10 @@ export class ThreeAREngine {
     if (this.cameraMode === 'tp' && this.playerThirdPersonMesh && !this.activeVehicle) {
       this.playerThirdPersonMesh.visible = true;
       this.weaponPivot.visible = false;
+      const groundFloorY = this.openWorld ? this.openWorld.getTerrainHeight(this.playerPos.x, this.playerPos.z) : 0;
       this.playerThirdPersonMesh.position.set(
         this.playerPos.x,
-        Math.max(0, this.playerPos.y - (this.crouching ? 1.08 : 1.68) + this.jumpOffsetY),
+        groundFloorY + this.jumpOffsetY,
         this.playerPos.z
       );
       this.playerThirdPersonMesh.rotation.y = yaw + Math.PI;
@@ -3918,6 +4082,9 @@ export class ThreeAREngine {
         const emoteDur = emoteDef?.durationSec || 2.6;
         const emoteElapsed = this.activeEmoteId ? Math.max(0, emoteDur - (this.emoteUntilMs - now) / 1000) : 0;
         this.playerThirdPersonRig.updateAnimation(animState, now * 0.001, dt, this.activeEmoteId, emoteElapsed, emoteDur);
+        // Pitch upper torso & weapon smoothly with camera aim elevation so TP aiming follows look pitch!
+        const aimPitch = THREE.MathUtils.clamp(this.camera.rotation.x, -0.55, 0.55);
+        this.playerThirdPersonRig.bones.chest.rotation.x += -aimPitch * 0.48;
       }
       // Over-the-right-shoulder Third-Person tactical chase camera
       const distBack = this.adsActive ? 1.85 : 3.15;

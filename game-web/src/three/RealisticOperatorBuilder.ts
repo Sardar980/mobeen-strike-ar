@@ -592,20 +592,29 @@ export function buildRealisticOperator3D(
     chin.position.set(0, -0.082, 0.044);
     head.add(chin);
 
-    // Sculpted Nose Bridge & Tip
-    const noseBridge = new THREE.Mesh(new THREE.BoxGeometry(isFemale ? 0.017 : 0.022, 0.042, 0.026), skinMat);
-    noseBridge.position.set(0, -0.004, 0.098);
-    noseBridge.rotation.x = -0.18;
-    const noseTip = new THREE.Mesh(new THREE.SphereGeometry(isFemale ? 0.012 : 0.015, 10, 8), skinMat);
-    noseTip.position.set(0, -0.022, 0.11);
-    head.add(noseBridge, noseTip);
+    // Sculpted Organic Nose Bridge (tapered cylinder instead of raw box), Cheekbones & Tip
+    const noseBridge = new THREE.Mesh(
+      new THREE.CylinderGeometry(isFemale ? 0.0085 : 0.011, isFemale ? 0.011 : 0.014, 0.044, 10),
+      skinMat
+    );
+    noseBridge.position.set(0, -0.004, 0.097);
+    noseBridge.rotation.x = -0.22;
+    const noseTip = new THREE.Mesh(new THREE.SphereGeometry(isFemale ? 0.012 : 0.015, 12, 10), skinMat);
+    noseTip.scale.set(1.12, 0.85, 0.95);
+    noseTip.position.set(0, -0.022, 0.109);
+    const cheekL = new THREE.Mesh(new THREE.SphereGeometry(isFemale ? 0.036 : 0.04, 12, 10), skinMat);
+    cheekL.scale.set(1.05, 0.82, 0.72);
+    cheekL.position.set(-(isFemale ? 0.052 : 0.058), -0.018, 0.068);
+    const cheekR = cheekL.clone();
+    cheekR.position.x = -cheekL.position.x;
+    head.add(noseBridge, noseTip, cheekL, cheekR);
 
     // Sculpted Lips / Mouth
-    const upperLip = new THREE.Mesh(new THREE.SphereGeometry(isFemale ? 0.022 : 0.024, 10, 8), lipMat);
-    upperLip.scale.set(1.45, 0.32, 0.55);
+    const upperLip = new THREE.Mesh(new THREE.SphereGeometry(isFemale ? 0.022 : 0.024, 12, 10), lipMat);
+    upperLip.scale.set(1.42, 0.3, 0.54);
     upperLip.position.set(0, -0.048, 0.093);
-    const lowerLip = new THREE.Mesh(new THREE.SphereGeometry(isFemale ? 0.021 : 0.022, 10, 8), lipMat);
-    lowerLip.scale.set(1.3, 0.36, 0.58);
+    const lowerLip = new THREE.Mesh(new THREE.SphereGeometry(isFemale ? 0.021 : 0.022, 12, 10), lipMat);
+    lowerLip.scale.set(1.28, 0.35, 0.56);
     lowerLip.position.set(0, -0.056, 0.091);
     head.add(upperLip, lowerLip);
 

@@ -152,7 +152,7 @@ for (const g of GROUPS) {
 const totalBytes = files.reduce((a, f) => a + f.bytes, 0);
 const manifest = {
   app: 'Mobeen Strike AR',
-  version: '8.1.2',
+  version: '8.1.3',
   generatedAt: new Date().toISOString(),
   totalFiles: files.length,
   totalBytes,
@@ -166,7 +166,7 @@ const manifest = {
 fs.writeFileSync(OUT_JSON, JSON.stringify(manifest, null, 2));
 
 const mdLines = [
-  '# Mobeen Strike AR v8.1.2 — Verified Bundled Asset Inventory',
+  '# Mobeen Strike AR v8.1.3 — Verified Bundled Asset Inventory',
   '',
   '**CREATED BY SARDAR MOBEEN — MOBEEN DIGITAL SOLUTIONS**',
   '',
@@ -195,4 +195,4 @@ const mdLines = [
 
 fs.mkdirSync(path.dirname(OUT_MD), { recursive: true });
 fs.writeFileSync(OUT_MD, mdLines.join('\n'));
-console.log(`Generated v8.1.2 asset inventory: ${manifest.totalFiles} files, ${manifest.totalMiB} MiB -> ${OUT_JSON} & ${OUT_MD}`);
+console.log(`Generated v8.1.3 asset inventory: ${manifest.totalFiles} files, ${manifest.totalMiB} MiB -> ${OUT_JSON} & ${OUT_MD}`);

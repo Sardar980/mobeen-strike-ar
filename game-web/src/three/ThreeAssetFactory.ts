@@ -962,47 +962,83 @@ export function buildDrone3D(
   const isLargeUav = type === 'uav_large';
   const isHex = isBoss || type === 'heavy_shield_drone' || isLargeUav;
   const armCount = isHex ? 6 : 4;
-  const scale = isBoss ? 1.75 : isLargeUav ? 1.58 : type === 'heavy_shield_drone' ? 1.32 : type === 'striker_drone' ? 1.12 : 0.85;
-  const armLength = isHex ? 0.78 : 0.6;
+  // v8.1.3 Realistic imposing combat drone scale (clearly visible at tactical combat distances — never tiny specks!)
+  const scale = isBoss ? 2.15 : isLargeUav ? 1.95 : type === 'heavy_shield_drone' ? 1.65 : type === 'striker_drone' ? 1.48 : 1.32;
+  const armLength = isHex ? 0.88 : 0.72;
 
-  // 1. Sleek Military Aviation Fuselage & Top Avionics Dome
+  // 1. Sculpted Armored Military Aviation Fuselage, Side Intakes & Avionics Canopy
   const chassisMain = new THREE.Mesh(
-    new THREE.BoxGeometry(isLargeUav ? 0.68 : isHex ? 0.62 : 0.44, isHex ? 0.24 : 0.17, isLargeUav ? 1.55 : isHex ? 0.72 : 0.54),
+    new THREE.BoxGeometry(isLargeUav ? 0.74 : isHex ? 0.68 : 0.54, isHex ? 0.26 : 0.21, isLargeUav ? 1.68 : isHex ? 0.78 : 0.62),
     carbonMat
   );
   chassisMain.castShadow = true;
+  const noseBevel = new THREE.Mesh(
+    new THREE.CylinderGeometry(isHex ? 0.17 : 0.14, isHex ? 0.22 : 0.18, isHex ? 0.36 : 0.3, 14),
+    carbonMat
+  );
+  noseBevel.rotation.x = Math.PI / 2;
+  noseBevel.position.set(0, -0.01, isLargeUav ? 0.78 : isHex ? 0.38 : 0.28);
+  group.add(noseBevel);
+
+  // Prominent Front Optical Targeting Eye (matches crisp red optic core for immediate combat readability!)
+  const eyeRing = new THREE.Mesh(new THREE.TorusGeometry(isBoss ? 0.16 : 0.125, 0.024, 10, 20), aluminumMat);
+  eyeRing.position.set(0, 0.0, isLargeUav ? 0.94 : isHex ? 0.54 : 0.44);
+  const eyeCore = new THREE.Mesh(
+    new THREE.SphereGeometry(isBoss ? 0.13 : 0.095, 16, 16),
+    new THREE.MeshStandardMaterial({
+      color: 0xff2233,
+      emissive: accentColor,
+      emissiveIntensity: 1.9,
+      metalness: 0.3,
+      roughness: 0.1,
+    })
+  );
+  eyeCore.position.set(0, 0.0, isLargeUav ? 0.92 : isHex ? 0.52 : 0.42);
+  group.add(eyeRing, eyeCore);
+
   if (isLargeUav) {
     // Swept fixed-wing military Predator/Reaper wings + twin tail stabilizer
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.06, 0.38), aluminumMat);
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.07, 0.42), aluminumMat);
     wing.position.set(0, 0.04, 0.05);
-    const tailH = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.05, 0.22), aluminumMat);
-    tailH.position.set(0, 0.12, 0.82);
-    const finL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.28, 0.26), carbonMat);
-    finL.position.set(-0.36, 0.22, 0.82);
+    const tailH = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.055, 0.24), aluminumMat);
+    tailH.position.set(0, 0.13, 0.88);
+    const finL = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.3, 0.28), carbonMat);
+    finL.position.set(-0.38, 0.23, 0.88);
     finL.rotation.z = 0.28;
     const finR = finL.clone();
-    finR.position.x = 0.36;
+    finR.position.x = 0.38;
     finR.rotation.z = -0.28;
     group.add(wing, tailH, finL, finR);
   }
   const batteryDeck = new THREE.Mesh(
-    new THREE.BoxGeometry(isHex ? 0.46 : 0.32, 0.09, isHex ? 0.48 : 0.36),
+    new THREE.BoxGeometry(isHex ? 0.52 : 0.38, 0.11, isHex ? 0.54 : 0.42),
     aluminumMat
   );
-  batteryDeck.position.set(0, isHex ? 0.15 : 0.11, -0.02);
-  const gpsMast = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.012, 0.14, 8), motorMat);
-  gpsMast.position.set(0, isHex ? 0.25 : 0.19, -0.08);
-  const gpsPuck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.025, 12), carbonMat);
-  gpsPuck.position.set(0, isHex ? 0.32 : 0.26, -0.08);
+  batteryDeck.position.set(0, isHex ? 0.16 : 0.13, -0.02);
+  const gpsMast = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.16, 8), motorMat);
+  gpsMast.position.set(0, isHex ? 0.28 : 0.22, -0.08);
+  const gpsPuck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.028, 14), carbonMat);
+  gpsPuck.position.set(0, isHex ? 0.36 : 0.3, -0.08);
   group.add(chassisMain, batteryDeck, gpsMast, gpsPuck);
 
-  // 2. Multi-Rotor Tubular Carbon Arms, Brushless Motors, Guards & Animated Spinning Propellers
+  // Subtle floating tactical targeting chevron above hostile combat drones (instant spatial depth cue)
+  if (type !== 'practice_target') {
+    const chev = new THREE.Mesh(
+      new THREE.ConeGeometry(isBoss ? 0.16 : 0.11, isBoss ? 0.22 : 0.15, 3),
+      new THREE.MeshBasicMaterial({ color: 0xff2e44 })
+    );
+    chev.rotation.x = Math.PI;
+    chev.position.set(0, isHex ? 0.66 : 0.54, 0);
+    group.add(chev);
+  }
+
+  // 2. Multi-Rotor Tubular Carbon Arms, Brushless Motors, Shrouds & Animated Spinning Propellers
   for (let i = 0; i < armCount; i++) {
     const angle = (i / armCount) * Math.PI * 2 + (armCount === 4 ? Math.PI / 4 : 0);
     const dirX = Math.cos(angle);
     const dirZ = Math.sin(angle);
 
-    const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, armLength, 8), carbonMat);
+    const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.036, armLength, 10), carbonMat);
     boom.rotation.z = Math.PI / 2;
     boom.rotation.y = -angle;
     boom.position.set(dirX * armLength * 0.52, 0.04, dirZ * armLength * 0.52);
@@ -1012,33 +1048,30 @@ export function buildDrone3D(
     const tipZ = dirZ * armLength;
 
     // Brushless motor bell
-    const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.075, 12), motorMat);
-    motor.position.set(tipX, 0.075, tipZ);
+    const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.088, 12), motorMat);
+    motor.position.set(tipX, 0.08, tipZ);
     group.add(motor);
 
-    // Subtle navigation LED under each arm tip (red port / green starboard)
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), dirX < 0 ? navRed : navGreen);
-    led.position.set(tipX, 0.015, tipZ);
+    // Bright navigation LED under each arm tip (red port / green starboard)
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), dirX < 0 ? navRed : navGreen);
+    led.position.set(tipX, 0.012, tipZ);
     group.add(led);
 
-    // Protective carbon rotor shroud on tactical/heavy drones
-    if (isHex || type === 'striker_drone' || type === 'emp_disruptor') {
-      const guard = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.012, 6, 18), aluminumMat);
-      guard.rotation.x = Math.PI / 2;
-      guard.position.set(tipX, 0.11, tipZ);
-      group.add(guard);
-    }
+    // Protective carbon-aluminum rotor shroud ring on all combat drones
+    const guard = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.016, 8, 22), aluminumMat);
+    guard.rotation.x = Math.PI / 2;
+    guard.position.set(tipX, 0.125, tipZ);
+    group.add(guard);
 
     // Animated Dual-Blade Propeller Assembly
     const rotorPivot = new THREE.Group();
-    rotorPivot.position.set(tipX, 0.12, tipZ);
-    const bladeA = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.008, 0.036), rotorMat);
-    const bladeB = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.008, 0.42), rotorMat);
-    const spinner = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.028, 8), aluminumMat);
-    // Subtle high-speed rotor blur disc
+    rotorPivot.position.set(tipX, 0.132, tipZ);
+    const bladeA = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.01, 0.044), rotorMat);
+    const bladeB = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.01, 0.48), rotorMat);
+    const spinner = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.034, 10), aluminumMat);
     const disc = new THREE.Mesh(
-      new THREE.CircleGeometry(0.21, 14),
-      new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
+      new THREE.CircleGeometry(0.25, 16),
+      new THREE.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
     );
     disc.rotation.x = -Math.PI / 2;
     rotorPivot.add(bladeA, bladeB, spinner, disc);
@@ -1048,31 +1081,31 @@ export function buildDrone3D(
 
   // 3. Carbon Landing Skids
   for (const sx of [-1, 1]) {
-    const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 6), motorMat);
-    leg1.position.set(sx * (isHex ? 0.28 : 0.2), -0.18, 0.14);
+    const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.3, 8), motorMat);
+    leg1.position.set(sx * (isHex ? 0.3 : 0.22), -0.2, 0.16);
     leg1.rotation.z = sx * 0.22;
     const leg2 = leg1.clone();
-    leg2.position.z = -0.14;
-    const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, isHex ? 0.64 : 0.48, 6), motorMat);
+    leg2.position.z = -0.16;
+    const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, isHex ? 0.72 : 0.56, 8), motorMat);
     skid.rotation.x = Math.PI / 2;
-    skid.position.set(sx * (isHex ? 0.31 : 0.23), -0.31, 0);
+    skid.position.set(sx * (isHex ? 0.34 : 0.26), -0.34, 0);
     group.add(leg1, leg2, skid);
   }
 
-  // 4. Underslung 3-Axis Optical Camera Gimbal (Targetable Precision Core!) + Fictional Tactical Emitter Pod
-  const gimbalBracket = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), aluminumMat);
-  gimbalBracket.position.set(0, -0.13, 0.18);
-  const coreMesh = new THREE.Mesh(new THREE.SphereGeometry(isBoss ? 0.13 : 0.095, 14, 14), motorMat);
-  coreMesh.position.set(0, -0.18, 0.24);
-  const camLens = new THREE.Mesh(new THREE.CircleGeometry(isBoss ? 0.075 : 0.055, 14), lensMat);
-  camLens.position.set(0, -0.18, 0.338);
+  // 4. Underslung 3-Axis Optical Camera Gimbal (Targetable Precision Core!) + Weapon Emitter Pods
+  const gimbalBracket = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), aluminumMat);
+  gimbalBracket.position.set(0, -0.15, 0.2);
+  const coreMesh = new THREE.Mesh(new THREE.SphereGeometry(isBoss ? 0.14 : 0.11, 16, 16), motorMat);
+  coreMesh.position.set(0, -0.21, 0.26);
+  const camLens = new THREE.Mesh(new THREE.CircleGeometry(isBoss ? 0.085 : 0.068, 16), lensMat);
+  camLens.position.set(0, -0.21, 0.372);
   group.add(gimbalBracket, coreMesh, camLens);
 
-  if (type !== 'scout_drone' && type !== 'practice_target') {
+  if (type !== 'practice_target') {
     for (const sx of [-1, 1]) {
-      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, isBoss ? 0.48 : 0.3, 8), motorMat);
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, isBoss ? 0.52 : 0.36, 10), motorMat);
       pod.rotation.x = Math.PI / 2;
-      pod.position.set(sx * (isBoss ? 0.22 : 0.15), -0.15, 0.16);
+      pod.position.set(sx * (isBoss ? 0.24 : 0.18), -0.16, 0.18);
       group.add(pod);
     }
   }
@@ -1082,12 +1115,12 @@ export function buildDrone3D(
     const shieldMat = new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
       emissive: 0x0ea5e9,
-      emissiveIntensity: 0.4,
+      emissiveIntensity: 0.45,
       transparent: true,
-      opacity: 0.12,
+      opacity: 0.13,
       wireframe: true,
     });
-    shieldMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(isBoss ? 1.15 : 0.78, 1), shieldMat);
+    shieldMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(isBoss ? 1.25 : 0.88, 1), shieldMat);
     group.add(shieldMesh);
   }
 

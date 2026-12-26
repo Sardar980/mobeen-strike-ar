@@ -1897,6 +1897,7 @@ export function mountBattleScreen3D(
               ${config.room ? `<button class="btn btn-sm btn-ghost hud-interactive" id="hud-friend-cam-btn" style="min-height:26px;padding:2px 7px;font-size:10px;" title="Opt-In Friend Video Cam (Separate from Drone Cam)">📹 CAM OFF</button>` : ''}
               <button class="btn btn-sm btn-ghost hud-interactive" id="hud-weather-btn" style="display:none;min-height:26px;padding:2px 7px;font-size:10px;" title="Cycle Open World Weather">🌦️ DAY</button>
               <button class="btn btn-sm btn-ghost hud-interactive" id="hud-flashlight-btn" style="min-height:26px;padding:2px 7px;font-size:10px;" title="Toggle Tactical Flashlight (L)">🔦 OFF</button>
+              <button class="btn btn-sm btn-ghost hud-interactive" id="hud-emote-btn" style="min-height:26px;padding:2px 7px;font-size:10px;" title="Operator Emotes">🎭</button>
               <button class="btn btn-sm btn-ghost hud-interactive" id="hud-cal" style="min-height:26px;padding:2px 7px;font-size:10px;" title="Recenter AR 6DoF Anchor">🧭 AR</button>
               <span class="pill" id="hud-timer">03:00</span>
               <button class="btn btn-sm btn-gold hud-interactive" id="hud-pause" style="min-height:26px;padding:2px 8px;font-size:10px;">⏸ PAUSE</button>
@@ -1955,27 +1956,24 @@ export function mountBattleScreen3D(
 
         <div class="hud-bottom">
           <!-- Phase 11: Spectator Mode Switcher Overlay (Shown when eliminated) -->
-          <div id="hud-spectator-bar" class="row hud-interactive" style="display:none;justify-content:center;gap:8px;margin-bottom:8px;padding:6px 12px;border-radius:10px;background:rgba(4,8,20,0.86);border:1px solid #facc15;width:fit-content;margin-left:auto;margin-right:auto;">
+          <div id="hud-spectator-bar" class="row hud-interactive" style="display:none;justify-content:center;gap:8px;margin-bottom:4px;padding:5px 10px;border-radius:10px;background:rgba(4,8,20,0.86);border:1px solid #facc15;width:fit-content;margin-left:auto;margin-right:auto;">
             <button id="btn-spec-prev" class="btn btn-sm btn-ghost" style="min-height:28px;">◀ Prev</button>
             <span style="font-size:12px;font-weight:900;color:#facc15;">👁️ SPECTATING: <b id="hud-spec-name">Survivor</b></span>
             <button id="btn-spec-next" class="btn btn-sm btn-ghost" style="min-height:28px;">Next ▶</button>
           </div>
 
-          <!-- Contextual Action Prompts (Vehicles, Doors, Co-op Revive, Emote Wheel, Spawn Protection, MP Coin Toast) -->
-          <div class="row wrap hud-interactive" style="justify-content:center;gap:6px;margin-bottom:5px;">
+          <!-- Contextual Action Prompts (Only visible when actively triggered — keeps center crosshair 100% clear!) -->
+          <div class="row wrap hud-interactive" style="justify-content:center;gap:6px;margin-bottom:2px;">
             <span id="hud-spawn-prot" class="pill pill-emerald" style="display:none;font-weight:900;">🛡️ SPAWN PROTECTION</span>
             <span id="hud-mp-coin-alert" class="pill pill-gold" style="display:none;font-weight:900;">🪙 BONUS COIN</span>
-            <button id="hud-revive-btn" class="btn btn-sm btn-emerald" style="display:none;min-height:36px;padding:4px 12px;font-weight:900;">🩹 REVIVE TEAMMATE</button>
-            <button id="hud-vehicle-btn" class="btn btn-sm btn-gold" style="display:none;min-height:36px;padding:4px 12px;font-weight:900;">🚗 DRIVE VEHICLE</button>
-            <button id="hud-interact-btn" class="btn btn-sm btn-emerald" style="display:none;min-height:36px;padding:4px 12px;font-weight:900;">🚪 INTERACT</button>
-            <button id="hud-ptt-btn" class="btn btn-sm btn-primary" style="display:none;min-height:36px;padding:4px 12px;font-weight:900;">🎙️ HOLD TO TALK (TEAM)</button>
-            <button id="hud-emote-btn" class="btn btn-sm btn-ghost" style="min-height:28px;padding:2px 8px;font-size:10px;" title="Operator Emotes">🎭 Emotes</button>
+            <button id="hud-revive-btn" class="btn btn-sm btn-emerald" style="display:none;min-height:32px;padding:3px 10px;font-weight:900;">🩹 REVIVE TEAMMATE</button>
+            <button id="hud-vehicle-btn" class="btn btn-sm btn-gold" style="display:none;min-height:32px;padding:3px 10px;font-weight:900;">🚗 DRIVE VEHICLE</button>
+            <button id="hud-interact-btn" class="btn btn-sm btn-emerald" style="display:none;min-height:32px;padding:3px 10px;font-weight:900;">🚪 INTERACT</button>
+            <button id="hud-ptt-btn" class="btn btn-sm btn-primary" style="display:none;min-height:32px;padding:3px 10px;font-weight:900;">🎙️ HOLD TO TALK (TEAM)</button>
             ${
               config.room
-                ? `<button class="btn btn-sm btn-ghost" data-radio="voice_cover_me" style="min-height:24px;padding:2px 7px;font-size:9px;">📻 Cover</button>
-            <button class="btn btn-sm btn-ghost" data-radio="voice_need_backup" style="min-height:24px;padding:2px 7px;font-size:9px;">📻 Backup</button>
-            <button class="btn btn-sm btn-ghost" data-radio="voice_moving" style="min-height:24px;padding:2px 7px;font-size:9px;">📻 Moving</button>
-            <button class="btn btn-sm btn-ghost" data-radio="voice_team_move" style="min-height:24px;padding:2px 7px;font-size:9px;">📻 Move Up</button>`
+                ? `<button class="btn btn-sm btn-ghost" data-radio="voice_cover_me" style="min-height:22px;padding:2px 6px;font-size:9px;">📻 Cover</button>
+            <button class="btn btn-sm btn-ghost" data-radio="voice_need_backup" style="min-height:22px;padding:2px 6px;font-size:9px;">📻 Backup</button>`
                 : ''
             }
           </div>
@@ -2056,19 +2054,19 @@ export function mountBattleScreen3D(
               config.spectator
                 ? `<div class="pill pill-gold hud-interactive" style="padding:10px 14px;">👁️ SPECTATOR</div>`
                 : `
-                <div class="hud-interactive" id="hud-fire-cluster" style="display:flex;flex-direction:column;align-items:flex-end;gap:7px;transform:scale(${btnScale});transform-origin:bottom right;">
+                <div class="hud-interactive" id="hud-fire-cluster" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;transform:scale(${Math.min(1.06, Math.max(0.84, btnScale))});transform-origin:bottom right;">
                   <div class="row" style="gap:6px;">
-                    <button class="btn btn-sm btn-emerald" id="hud-extra-btn-1" style="min-height:30px;padding:3px 9px;font-size:10px;font-weight:900;border-color:rgba(16,185,129,0.7);" title="Custom Action 1 (Configure in Settings)">🛸 DRONE</button>
-                    <button class="btn btn-sm btn-gold" id="hud-extra-btn-2" style="min-height:30px;padding:3px 9px;font-size:10px;font-weight:900;border-color:rgba(245,158,11,0.7);" title="Custom Action 2 (Configure in Settings)">🔦 LIGHT</button>
+                    <button class="btn btn-sm btn-emerald" id="hud-extra-btn-1" style="min-height:28px;padding:2px 8px;font-size:10px;font-weight:900;border-color:rgba(16,185,129,0.7);" title="Custom Action 1 (Configure in Settings)">🛸 DRONE</button>
+                    <button class="btn btn-sm btn-gold" id="hud-extra-btn-2" style="min-height:28px;padding:2px 8px;font-size:10px;font-weight:900;border-color:rgba(245,158,11,0.7);" title="Custom Action 2 (Configure in Settings)">🔦 LIGHT</button>
                   </div>
                   <div class="row" style="gap:6px;">
                     <button class="stance-btn" id="hud-jump" title="Jump (Space)">⬆</button>
                     <button class="stance-btn" id="hud-sprint" title="Toggle Sprint (Shift)">🏃</button>
                     <button class="stance-btn" id="hud-crouch" title="Toggle Crouch (C)">🧎</button>
                   </div>
-                  <div class="row" style="align-items:center;gap:14px;">
-                    <button class="aim-btn" id="hud-ads" title="Aim / Scope (ADS)" style="opacity:${settings.aimButtonOpacity ?? 0.94};transform:translate(${settings.aimButtonOffsetX || 0}px, ${settings.adsButtonOffsetY || 0}px);"><span>🎯</span><span>AIM</span></button>
-                    <button class="fire-btn" id="hud-fire" style="opacity:${settings.fireButtonOpacity ?? 0.94};transform:translate(${settings.fireButtonOffsetX || 0}px, ${settings.fireButtonOffsetY || 0}px);">FIRE</button>
+                  <div class="row" style="align-items:center;gap:18px;padding-bottom:2px;">
+                    <button class="aim-btn" id="hud-ads" title="Aim / Scope (ADS)" style="opacity:${settings.aimButtonOpacity ?? 0.94};transform:translate(${Math.max(-24, Math.min(0, settings.aimButtonOffsetX || 0))}px, ${Math.max(-24, Math.min(0, settings.adsButtonOffsetY || 0))}px);"><span>🎯</span><span>AIM</span></button>
+                    <button class="fire-btn" id="hud-fire" style="opacity:${settings.fireButtonOpacity ?? 0.94};transform:translate(${Math.max(-20, Math.min(0, settings.fireButtonOffsetX || 0))}px, ${Math.max(-28, Math.min(0, settings.fireButtonOffsetY || 0))}px);">FIRE</button>
                   </div>
                 </div>
                 `
@@ -2684,17 +2682,31 @@ export function mountBattleScreen3D(
   joy?.addEventListener('pointerup', (e) => { if (joyPointerId === e.pointerId) resetJoystick(); });
   joy?.addEventListener('pointercancel', (e) => { if (joyPointerId === e.pointerId) resetJoystick(); });
 
-  // Strict per-pointerId multi-touch isolation on Fire button so Aiming + Moving + Firing never collide!
+  // Strict per-pointerId multi-touch isolation on Fire button + PUBG/CODM drag-to-aim while firing!
   const bindFireBtn = (el: Element | null) => {
     if (!el) return;
     let firePtrId: number | null = null;
+    let lastFireX = 0;
+    let lastFireY = 0;
     el.addEventListener('pointerdown', (e) => {
       const pe = e as PointerEvent;
       pe.preventDefault();
       pe.stopPropagation();
+      soundEngine.unlock();
       firePtrId = pe.pointerId;
+      lastFireX = pe.clientX;
+      lastFireY = pe.clientY;
       (el as HTMLElement).setPointerCapture?.(pe.pointerId);
       engine.setFiringHeld(true);
+    });
+    el.addEventListener('pointermove', (e) => {
+      const pe = e as PointerEvent;
+      if (firePtrId === null || pe.pointerId !== firePtrId) return;
+      const dx = pe.clientX - lastFireX;
+      const dy = pe.clientY - lastFireY;
+      lastFireX = pe.clientX;
+      lastFireY = pe.clientY;
+      engine.applyLookDelta(dx, dy);
     });
     const endFire = (e: Event) => {
       const pe = e as PointerEvent;

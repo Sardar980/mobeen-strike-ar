@@ -36,6 +36,16 @@ import {
 } from './ui/SocialStandingSettingsScreens';
 
 const appRoot = document.getElementById('app')!;
+let audioUnlockedOnce = false;
+const unlockAudioGesture = () => {
+  if (audioUnlockedOnce) return;
+  audioUnlockedOnce = true;
+  soundEngine.unlock();
+};
+window.addEventListener('pointerdown', unlockAudioGesture, { passive: true });
+window.addEventListener('touchstart', unlockAudioGesture, { passive: true });
+window.addEventListener('keydown', unlockAudioGesture, { passive: true });
+
 let currentScreen: ScreenId = 'splash';
 let activeEngine: ThreeAREngine | null = null;
 let activeCleanup: (() => void) | null = null;

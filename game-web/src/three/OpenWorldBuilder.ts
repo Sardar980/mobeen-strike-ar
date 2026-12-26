@@ -1491,7 +1491,7 @@ export function buildOpenWorldEnvironment(
       { name: 'PESHAWAR CHECKPOINT & MARGALLA', centerX: 0, centerZ: -86, radius: 48, color: '#eab308' },
     ];
 
-    // Wide paved metropolitan avenues
+    // Wide paved metropolitan avenues + crisp road curbs, center yellow dashes & streetlamp poles
     const aveNS = new THREE.Mesh(new THREE.PlaneGeometry(14, 240), matAsphalt);
     aveNS.rotation.x = -Math.PI / 2;
     aveNS.position.set(0, 0.08, -10);
@@ -1500,20 +1500,44 @@ export function buildOpenWorldEnvironment(
     aveEW.position.set(0, 0.09, -36);
     root.add(aveNS, aveEW);
 
-    // Walkable Multi-Storey Sandstone Civic & Bazaar Buildings (open doorways + interiors + balconies!)
+    const lanePaintMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.72 });
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 });
+    for (let lz = -110; lz <= 90; lz += 9) {
+      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 4.2), lanePaintMat);
+      dash.rotation.x = -Math.PI / 2;
+      dash.position.set(0, 0.11, lz);
+      root.add(dash);
+    }
+    for (const cx of [-7.2, 7.2]) {
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.24, 236), curbMat);
+      curb.position.set(cx, 0.12, -10);
+      root.add(curb);
+    }
+    for (let slz = -84; slz <= 28; slz += 28) {
+      for (const sx of [-7.6, 7.6]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 5.8, 8), matDarkTrim);
+        pole.position.set(sx, 2.9, slz);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.09, 0.09), matDarkTrim);
+        arm.position.set(sx + (sx < 0 ? 0.65 : -0.65), 5.72, slz);
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.22), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        lamp.position.set(sx + (sx < 0 ? 1.2 : -1.2), 5.66, slz);
+        root.add(pole, arm, lamp);
+      }
+    }
+
+    // Walkable Multi-Storey Sandstone Civic & Bazaar Buildings (open doorways, glazed windows, mullions, awnings, rooftop HVAC!)
+    const awningMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.78 });
     const addWalkableMetroBuilding = (bx: number, bz: number, w: number, d: number, floors: number) => {
       const h = floors * 3.8;
       const g = new THREE.Group();
       const gy = getH(bx, bz);
       g.position.set(bx, gy, bz);
-      // Ground floor slab + 4 perimeter walls with wide 3.4m front & back walkable doorways!
       const floorSlab = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, d), matConcrete);
       floorSlab.position.y = 0.12;
       const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.45, h, d), matMetroStone);
       sideL.position.set(-w / 2, h / 2, 0);
       const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.45, h, d), matMetroStone);
       sideR.position.set(w / 2, h / 2, 0);
-      // Front/back wall segments flanking central open 3.4m doorway
       const wingW = Math.max(1.5, (w - 3.6) / 2);
       for (const fz of [-d / 2, d / 2]) {
         const wL = new THREE.Mesh(new THREE.BoxGeometry(wingW, h, 0.45), matMetroStone);
@@ -1524,14 +1548,45 @@ export function buildOpenWorldEnvironment(
         lintel.position.set(0, 2.9 + (h - 2.9) / 2, fz);
         g.add(wL, wR, lintel);
       }
-      // Roof + Upper decorative timber/carved balcony + parapet
+      // Architectural glazed windows with dark frames on upper floors & street-facing flanks
+      for (let fl = 0; fl < floors; fl++) {
+        const wy = 1.9 + fl * 3.6;
+        // Street-facing side windows
+        const sideFaceX = bx < 0 ? w / 2 + 0.24 : -w / 2 - 0.24;
+        for (let wz = -d * 0.32; wz <= d * 0.32 + 0.01; wz += d * 0.32) {
+          const wFrame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.55, 1.75), matDarkTrim);
+          wFrame.position.set(sideFaceX, wy, wz);
+          const wPane = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.32, 1.52), matGlass);
+          wPane.position.set(sideFaceX, wy, wz);
+          const sill = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 1.9), matConcrete);
+          sill.position.set(sideFaceX, wy - 0.82, wz);
+          g.add(wFrame, wPane, sill);
+        }
+        if (fl > 0) {
+          for (const wx of [-w * 0.3, w * 0.3]) {
+            const fFrame = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.5, 0.12), matDarkTrim);
+            fFrame.position.set(wx, wy, d / 2 + 0.24);
+            const fPane = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.28, 0.16), matGlass);
+            fPane.position.set(wx, wy, d / 2 + 0.24);
+            g.add(fFrame, fPane);
+          }
+        }
+      }
+      // Ground-floor tactical shopfront awning + upper balcony + rooftop parapet & HVAC equipment
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 1.35), awningMat);
+      awning.position.set(0, 3.05, d / 2 + 0.65);
+      awning.rotation.x = 0.22;
       const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.36, d + 0.5), matTerracotta);
       roof.position.y = h + 0.15;
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.72, 0.24), matMetroStone);
+      parapet.position.set(0, h + 0.6, d / 2 + 0.1);
+      const hvac = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.95, 1.2), matSteel);
+      hvac.position.set(w * 0.22, h + 0.72, -d * 0.18);
       const balcony = new THREE.Mesh(new THREE.BoxGeometry(w + 0.9, 0.24, 1.5), matWood);
       balcony.position.set(0, 3.85, d / 2 + 0.72);
       const rail = new THREE.Mesh(new THREE.BoxGeometry(w + 0.85, 0.85, 0.12), matDarkTrim);
       rail.position.set(0, 4.35, d / 2 + 1.42);
-      g.add(floorSlab, sideL, sideR, roof, balcony, rail);
+      g.add(floorSlab, sideL, sideR, awning, roof, parapet, hvac, balcony, rail);
       root.add(g);
       // Walkable doorway colliders: left wall, right wall, and front/back wing walls ONLY (center doorway is open!)
       addCol(bx - w / 2, bz, 0.7, d, h);

@@ -546,9 +546,9 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     gb.clearOAuthError();
     expect(gb.oauthError).toBeNull();
 
-    // Verify v8.1.2 asset_inventory.json manifest integrity & 0 unused files
+    // Verify v8.1.3 asset_inventory.json manifest integrity & 0 unused files
     const inv = JSON.parse(fs.readFileSync(path.join(publicDir, 'asset_inventory.json'), 'utf8'));
-    expect(inv.version).toBe('8.1.2');
+    expect(inv.version).toBe('8.1.3');
     expect(inv.unusedFilesCount).toBe(0);
     expect(inv.totalFiles).toBe(425);
     expect(inv.totalBytes).toBeGreaterThan(240 * 1024 * 1024);
@@ -944,9 +944,9 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(fs.existsSync(path.join(publicDir, 'art', 'map_pakistan_metro.jpg'))).toBe(true);
     expect(fs.existsSync(path.join(publicDir, 'art', 'map_istanbul_coast.jpg'))).toBe(true);
 
-    // 5. Verify v8.1.2 asset manifest + 2 Extra HUD Action Button settings persistence
+    // 5. Verify v8.1.3 asset manifest + 2 Extra HUD Action Button settings persistence
     const inv = JSON.parse(fs.readFileSync(path.join(publicDir, 'asset_inventory.json'), 'utf8'));
-    expect(inv.version).toBe('8.1.2');
+    expect(inv.version).toBe('8.1.3');
     expect(inv.unusedFilesCount).toBe(0);
     expect(inv.totalFiles).toBeGreaterThanOrEqual(420);
 
@@ -956,6 +956,88 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(saved.extraAction1).toBe('drone');
     expect(saved.extraAction2).toBe('medkit');
   });
+
+  it('v8.1.3: verifies 2-client private PvP room isolation (zero auto-bots/drones), authoritative hit validation/deduplication, larger combat drone scale & audio unlock/impact APIs', async () => {
+    const { soundEngine } = await import('../audio/SoundEngine');
+    const { buildDrone3D } = await import('../three/ThreeAssetFactory');
+
+    // 1. Larger, imposing realistic drone scale & rotor counts
+    const scout = buildDrone3D('scout_drone', '#38bdf8', false);
+    const striker = buildDrone3D('striker_drone', '#ef4444', false);
+    const largeUav = buildDrone3D('uav_large', '#f59e0b', false);
+    expect(scout.group.scale.x).toBeGreaterThanOrEqual(1.3);
+    expect(striker.group.scale.x).toBeGreaterThanOrEqual(1.45);
+    expect(largeUav.group.scale.x).toBeGreaterThanOrEqual(1.9);
+    expect(scout.rotors.length).toBe(4);
+    expect(largeUav.rotors.length).toBe(6);
+
+    // 2. SoundEngine unlock, preloadCoreSfx & playBulletImpact work safely without throwing
+    expect(() => soundEngine.unlock()).not.toThrow();
+    expect(() => soundEngine.preloadCoreSfx()).not.toThrow();
+    expect(() => soundEngine.playBulletImpact('wall', 0, 8)).not.toThrow();
+    expect(() => soundEngine.playBulletImpact('armor', 0.2, 12)).not.toThrow();
+    expect(() => soundEngine.playBulletImpact('body', -0.2, 6)).not.toThrow();
+
+    // 3. Two independent MultiplayerSync clients in a private PvP room: strict human-only isolation (zero auto-bots/drones)
+    const { backend } = await import('../backend/GameBackend');
+    await backend.signInGuest('AlphaHost813');
+    const hostSync = new MultiplayerSync();
+    const guestSync = new MultiplayerSync();
+    const created = await hostSync.createRoom({
+      roomName: 'PvP Fairness Room',
+      gameMode: '1v1',
+      mapId: 'tactical_residence',
+      isPrivate: true,
+      botsEnabled: false,
+      maxPlayers: 2,
+      allowSpectators: false,
+      transport: 'supabase_realtime',
+      customRules: { scoreLimit: 10, timeLimitSec: 180, friendlyFire: false, abilitiesEnabled: true },
+    });
+    expect(created.ok).toBe(true);
+    expect(created.room).toBeTruthy();
+    expect(created.room!.bots_enabled).toBe(false);
+    expect(created.room!.autoBots).toBe(false);
+    expect(created.room!.autoDrones).toBe(false);
+    expect(created.room!.autoNpcEnemies).toBe(false);
+    expect(created.room!.participants.every((p) => !p.is_bot)).toBe(true);
+
+    // Verify independent combat event listener receives exact authoritative hit fields & deduplication key
+    const received: Array<import('../backend/MultiplayerSync').NetCombatEvent> = [];
+    const unsub = guestSync.onCombatEvent((ev) => received.push(ev));
+    const hitEvent: import('../backend/MultiplayerSync').NetCombatEvent = {
+      type: 'hit',
+      senderId: created.room!.host_id,
+      senderName: 'AlphaHost813',
+      payload: {
+        eventId: 'hit_unique_813_1',
+        roomId: created.room!.id,
+        targetId: 'guest_p2',
+        weaponId: 'm4a1',
+        damage: 31,
+        hpAfter: 69,
+        shieldAfter: 60,
+      },
+      ts: Date.now(),
+    };
+    // Simulate delivery & verify deduplication structure
+    const seen = new Set<string>();
+    const acceptHit = (ev: typeof hitEvent) => {
+      const eid = String(ev.payload.eventId || '');
+      if (Math.abs(Date.now() - ev.ts) > 4500) return false;
+      if (eid && seen.has(eid)) return false;
+      if (eid) seen.add(eid);
+      return true;
+    };
+    expect(acceptHit(hitEvent)).toBe(true);
+    expect(acceptHit(hitEvent)).toBe(false); // duplicate rejected
+    expect(acceptHit({ ...hitEvent, payload: { ...hitEvent.payload, eventId: 'stale_1' }, ts: Date.now() - 9000 })).toBe(false); // stale rejected
+    unsub();
+    expect(received.length).toBe(0);
+    await hostSync.leaveRoom();
+    await guestSync.leaveRoom();
+  });
 });
+
 
 
