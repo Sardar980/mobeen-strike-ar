@@ -15,6 +15,7 @@ import type {
   CrosshairStyle,
   FpsLimit,
   GameModeId,
+  GameSettings,
   GraphicsPreset,
   HudLayoutPreset,
   LanguageCode,
@@ -607,6 +608,34 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
                   <div class="field"><label>Colorblind Mode</label><select class="select" id="g-cb"><option value="default" ${s.colorblindMode === 'default' ? 'selected' : ''}>Default</option><option value="protanopia" ${s.colorblindMode === 'protanopia' ? 'selected' : ''}>Protanopia</option><option value="deuteranopia" ${s.colorblindMode === 'deuteranopia' ? 'selected' : ''}>Deuteranopia</option><option value="tritanopia" ${s.colorblindMode === 'tritanopia' ? 'selected' : ''}>Tritanopia</option></select></div>
                   <div class="field"><label>WebRTC Voice Chat</label><select class="select" id="g-vc"><option value="muted" ${s.voiceChatMode === 'muted' ? 'selected' : ''}>Muted (No Mic Needed)</option><option value="ptt" ${s.voiceChatMode === 'ptt' ? 'selected' : ''}>Push-to-Talk (Team/All)</option><option value="open" ${s.voiceChatMode === 'open' ? 'selected' : ''}>Open Mic (Squad)</option></select></div>
                   <div class="field"><label>Language</label><select class="select" id="g-lang"><option value="en" ${s.language === 'en' ? 'selected' : ''}>English</option><option value="ur" ${s.language === 'ur' ? 'selected' : ''}>اردو</option><option value="ar" ${s.language === 'ar' ? 'selected' : ''}>العربية</option><option value="es" ${s.language === 'es' ? 'selected' : ''}>Español</option></select></div>
+                  <div class="field">
+                    <label>Extra HUD Action Button 1</label>
+                    <select class="select" id="g-extra-1">
+                      <option value="drone" ${(s.extraAction1 || 'drone') === 'drone' ? 'selected' : ''}>🛸 Deploy / Recall Drone</option>
+                      <option value="flashlight" ${s.extraAction1 === 'flashlight' ? 'selected' : ''}>🔦 Tactical Flashlight</option>
+                      <option value="medkit" ${s.extraAction1 === 'medkit' ? 'selected' : ''}>🩹 Medkit / Repair</option>
+                      <option value="grenade" ${s.extraAction1 === 'grenade' ? 'selected' : ''}>💣 Quick Grenade</option>
+                      <option value="reload" ${s.extraAction1 === 'reload' ? 'selected' : ''}>🔋 Quick Reload</option>
+                      <option value="crouch" ${s.extraAction1 === 'crouch' ? 'selected' : ''}>🧎 Crouch / Stand</option>
+                      <option value="emote" ${s.extraAction1 === 'emote' ? 'selected' : ''}>🎭 Emote Wheel</option>
+                      <option value="vehicle" ${s.extraAction1 === 'vehicle' ? 'selected' : ''}>🚗 Enter / Exit Vehicle</option>
+                      <option value="melee_swap" ${s.extraAction1 === 'melee_swap' ? 'selected' : ''}>🔄 Quick Weapon Swap</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Extra HUD Action Button 2</label>
+                    <select class="select" id="g-extra-2">
+                      <option value="flashlight" ${(s.extraAction2 || 'flashlight') === 'flashlight' ? 'selected' : ''}>🔦 Tactical Flashlight</option>
+                      <option value="drone" ${s.extraAction2 === 'drone' ? 'selected' : ''}>🛸 Deploy / Recall Drone</option>
+                      <option value="medkit" ${s.extraAction2 === 'medkit' ? 'selected' : ''}>🩹 Medkit / Repair</option>
+                      <option value="grenade" ${s.extraAction2 === 'grenade' ? 'selected' : ''}>💣 Quick Grenade</option>
+                      <option value="reload" ${s.extraAction2 === 'reload' ? 'selected' : ''}>🔋 Quick Reload</option>
+                      <option value="crouch" ${s.extraAction2 === 'crouch' ? 'selected' : ''}>🧎 Crouch / Stand</option>
+                      <option value="emote" ${s.extraAction2 === 'emote' ? 'selected' : ''}>🎭 Emote Wheel</option>
+                      <option value="vehicle" ${s.extraAction2 === 'vehicle' ? 'selected' : ''}>🚗 Enter / Exit Vehicle</option>
+                      <option value="melee_swap" ${s.extraAction2 === 'melee_swap' ? 'selected' : ''}>🔄 Quick Weapon Swap</option>
+                    </select>
+                  </div>
                 </div>
                 ${
                   s.graphics === 'ultra_hd' || s.graphics === 'ultra'
@@ -755,7 +784,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           }
 
           <div class="card" style="text-align:center;background:rgba(8,12,20,0.92);border-color:rgba(212,166,74,0.38);">
-            <div style="font-size:11px;font-weight:900;color:#38bdf8;letter-spacing:1.6px;">MOBEEN STRIKE AR • v8.1.1</div>
+            <div style="font-size:11px;font-weight:900;color:#38bdf8;letter-spacing:1.6px;">MOBEEN STRIKE AR • v8.1.2</div>
             <div class="aaa-credit-gold" style="font-size:12px;margin-top:4px;letter-spacing:1.8px;">CREATED BY SARDAR MOBEEN</div>
             <div class="aaa-studio-sub" style="font-size:9px;margin-top:2px;letter-spacing:1.6px;">MOBEEN DIGITAL SOLUTIONS</div>
           </div>
@@ -924,7 +953,7 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
       showToast(nextVol === 0 ? 'All Audio Muted' : 'Audio Unmuted');
       draw();
     });
-    root.querySelectorAll('#g-cam-mode,#g-gfx,#g-fps,#g-tex,#g-shd,#g-fx,#g-cam,#g-orient,#g-ctrl-preset,#g-hudl,#g-xh,#g-xhsz,#g-cb,#g-vc,#g-lang,#g-res,#g-btnsz,#g-fire-x,#g-fire-y,#g-fire-op,#g-aim-x,#g-ads-y,#g-aim-op,#g-csens,#g-asens,#g-adssens,#g-hud,#g-vol,#g-sfx,#g-wvol,#g-amb,#g-mus,#g-vvol,#g-autopick,#g-autorel,#g-invy,#g-gyro,#g-dynres,#g-vib,#g-vib-int,#g-rot,#g-lh,#g-batt').forEach((el) =>
+    root.querySelectorAll('#g-cam-mode,#g-gfx,#g-fps,#g-tex,#g-shd,#g-fx,#g-cam,#g-orient,#g-ctrl-preset,#g-hudl,#g-xh,#g-xhsz,#g-cb,#g-vc,#g-lang,#g-extra-1,#g-extra-2,#g-res,#g-btnsz,#g-fire-x,#g-fire-y,#g-fire-op,#g-aim-x,#g-ads-y,#g-aim-op,#g-csens,#g-asens,#g-adssens,#g-fov,#g-hud,#g-vol,#g-sfx,#g-wvol,#g-amb,#g-mus,#g-vvol,#g-autopick,#g-autorel,#g-invy,#g-gyro,#g-dynres,#g-vib,#g-vib-int,#g-rot,#g-lh,#g-batt').forEach((el) =>
       el.addEventListener('change', () => {
         const rawFps = (root.querySelector('#g-fps') as HTMLSelectElement).value;
         const parsedFps: FpsLimit = rawFps === 'auto' ? 'auto' : (Number(rawFps) as FpsLimit);
@@ -944,6 +973,8 @@ export function renderSettingsScreen(root: HTMLElement, actions: AppActions): vo
           colorblindMode: (root.querySelector('#g-cb') as HTMLSelectElement).value as ColorblindMode,
           voiceChatMode: (root.querySelector('#g-vc') as HTMLSelectElement).value as 'muted' | 'ptt' | 'open',
           language: (root.querySelector('#g-lang') as HTMLSelectElement).value as LanguageCode,
+          extraAction1: ((root.querySelector('#g-extra-1') as HTMLSelectElement)?.value || 'drone') as GameSettings['extraAction1'],
+          extraAction2: ((root.querySelector('#g-extra-2') as HTMLSelectElement)?.value || 'flashlight') as GameSettings['extraAction2'],
           resolutionScale: Number((root.querySelector('#g-res') as HTMLInputElement).value),
           buttonSize: Number((root.querySelector('#g-btnsz') as HTMLInputElement).value),
           fireButtonOffsetX: Number((root.querySelector('#g-fire-x') as HTMLInputElement)?.value ?? 0),

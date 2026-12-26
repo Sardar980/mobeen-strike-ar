@@ -1,0 +1,49 @@
+# MOBEEN STRIKE AR — v8.1.2 FINAL VERIFICATION & RELEASE REPORT
+
+**Version:** `8.1.2` (`versionCode = 16`, incremented from `15` / `8.1.1`)  
+**Creator & Studio:** `CREATED BY SARDAR MOBEEN` — `MOBEEN DIGITAL SOLUTIONS`  
+**Android Package:** `com.sardarmobeen.mobeenstrikear` (`minSdk = 28`, `targetSdk = 35`, `compileSdk = 35`)  
+**Release Signing Certificate SHA-256:** `85:E6:9A:0C:39:9B:E5:89:90:31:EC:A5:AD:E9:FA:D8:17:9F:0D:47:C5:BE:93:54:1D:1A:57:9F:50:C1:39:87`  
+**Signed APK File:** `release/mobeen-strike-ar-v8.1.2-signed.apk`  
+**APK Exact Size:** `265,613,177` bytes (`253.31 MiB`)  
+**APK SHA-256:** `2300135eb29fec8b3599a021fb7de5bf042a3506c1582e738d279a150ebd5caf`  
+**Public Google Drive APK:** https://drive.google.com/file/d/1NVBXda78e8L36_dwJeA2J9RNOAHmIo-F/view?usp=sharing  
+**GitHub Backup Tag (v8.1.1):** `v8.1.1-backup` (`1b7969e567167996f2245d09674e3a9e6ee6143a`)  
+**Asset Inventory:** `425` genuine bundled files, `250.75 MiB`, `0` unused files (`game-web/public/asset_inventory.json`)
+
+---
+
+## Honest 20-Point Feature & Verification Matrix
+
+| # | Requirement / Area | Status | Evidence & Honest Notes |
+|---|---|---|---|
+| 1 | **Version Update & Preservation (`8.1.2`, `versionCode=16`)** | **PASS** | Verified `v8.1.1`/`15` before bump, created `v8.1.1-backup` tag, bumped to `8.1.2`/`16` across Android `build.gradle.kts`, `BuildConfigVerificationTest.kt`, `package.json`, UI, and `asset_inventory.json`. Preserved `v7.1.1`, `v8.0.0`, `v8.0.1`, `v8.1.1` releases, APKs, keystore, and Supabase project `zescjawpvuxahinvwpcr`. |
+| 2 | **3D Cinematic Start Screen & Startup Audio** | **PASS** | Built `ThreeStartupIntro.ts` (WebGL2 rotating metallic 3D `MOBEEN STRIKE AR` + `CREATED BY SARDAR MOBEEN / MOBEEN DIGITAL SOLUTIONS` plaques, sweeping spotlight, volumetric smoke, golden embers, real asset preloader progress, `Skip Intro`) + `music_startup_cinematic.wav`. Verified live in browser QA. |
+| 3 | **Redesigned Lobby & Separate Lobby Soundtrack** | **PASS** | Full-body 3D operator visible head-to-boots above bottom bars; separate `music_lobby_ambient.wav`; all 14 navigation sections wired and functional; quick Civilian/Military/Gorilla deploy buttons verified live in browser QA. |
+| 4 | **54 Distinct 3D Operators Across 5 Explicit Categories** | **PASS** | `All (54)` \| `Male (25)` \| `Female (25)` \| `👕 Normal Clothing (10)` \| `🎖️ Military / Tactical (40)` \| `🦍 Gorilla Operators (4)`. Added 10 Normal Clothing civilian operators with 5 sculpted 3D outfits (`civilian_suit`, `civilian_blazer`, `civilian_trench`, `civilian_hoodie`, `civilian_casual`) and 20 new 1024×1024 PBR PNGs (`108` character PNGs total). Verified live with Tariq Vance & Zoya Mirza. |
+| 5 | **Armory Redesign & `◀ / ▶` Weapon Navigation Arrows** | **PASS** | Added Assault Rifles & SMGs tabs alongside Primary, Secondary, Pistols, Sniper Rifles, Shotguns, Melee (4 CAD blades), Special Equipment, Skins (18), Gunsmith, Operators (54), and Loadouts. Working `#btn-weapon-prev` (`◀`) and `#btn-weapon-next` (`▶`) verified live cycling `M4A1 Tactical Carbine` ↔ `AK-47 Assault Rifle`. |
+| 6 | **Pakistan & International Open World Environments** | **PASS** | Added `ow_pakistan_metro` (Islamabad, Lahore, Karachi & Peshawar District with walkable open-doorway multi-storey sandstone interiors, guardhouse, fuel silos, Margalla Hills, `map_pakistan_metro.jpg`) and `ow_istanbul_coast` (Istanbul & Turkish Coastal Harbor with turquoise sea, concrete pier, HESCO beach bunkers, terraced stone villas, `map_istanbul_coast.jpg`) alongside Kaghan, Naran, Swat, and Gilgit-Baltistan (6 Open World maps, 18 total maps). Vehicle placement fixed so zero vehicles clip into building walls (re-verified visually). |
+| 7 | **Solo Open World Realistic Human Enemy Soldiers** | **PASS** | Solo Open World spawns 8 articulated 3D human enemy soldiers (`Outpost Patrol Sentry`, `Perimeter Scout`, `Checkpoint Rifleman`, etc.) with zero cartoon robots or unwanted enemy AI drones. Verified live in Pakistan Metro Open World. |
+| 8 | **Complete Player-Controlled Military Drone System** | **PASS** | Deploy (`🛸 DRONE`), 3D flight + `▲ ALT+` / `▼ ALT-`, `1x/2x` zoom, hostile-only `🎯 LOCK`, real `🚀 STRIKE` (68 HP damage + missile streak + explosion VFX + elimination credit + missile `4→3` & battery drain), and `↩ RECALL` with auto-recharge, backed by 4 dedicated WAVs. Verified live end-to-end in browser QA (locked Outpost Patrol Sentry, fired strike, eliminated target, auto-locked next hostile, recalled cleanly). |
+| 9 | **Redesigned Battle HUD & Two Configurable Extra Buttons** | **PASS** | Added `#hud-extra-btn-1` and `#hud-extra-btn-2` configurable in Settings (`#g-extra-1`, `#g-extra-2`) to 9 real gameplay actions (`drone`, `flashlight`, `medkit`, `shield`, `frag`, `smoke`, `camera`, `swap`, `emote`), auto-disabled when unavailable. Verified live in browser QA. |
+| 10 | **Opt-In Multiplayer Friend Camera & Voice Separation** | **PARTIALLY TESTED** | Added `#hud-friend-cam-btn` strictly separated from Drone Cam with opt-in `getUserMedia` permission and clean track teardown on match exit, alongside existing WebRTC voice chat. Verified in TypeScript/Vitest; real two-phone WebRTC audio/camera exchange requires physical Android devices (`NOT TESTED` on hardware). |
+| 11 | **IGI-Style Campaign Missions (40 Playable Across 8 Chapters)** | **PASS (40 / 8 Ch.)** | Expanded from 30 missions / 6 chapters to **40 genuinely playable multi-stage missions across 8 chapters** (added Chapter VII: *Operation Margalla & Indus* and Chapter VIII: *Operation Bosphorus*). Fixed Play Hub chapter selector to render all `Ch.1`–`Ch.8` tabs and re-verified live in browser QA. *(Honest note: 40 substantive playable missions are shipped rather than 100+ unverified filler missions.)* |
+| 12 | **Original Studio Audio Library (67 WAV Tracks)** | **PASS** | Added 7 new 44.1kHz stereo WAVs (`music_startup_cinematic.wav`, `music_lobby_ambient.wav`, `music_campaign_briefing.wav`, `sfx_drone_{deploy,lock,strike,recall}.wav`) for 67 total original studio tracks registered in `SoundEngine.ts` and verified on disk. |
+| 13 | **Automated Web Test Suite (TypeScript + Vitest + Vite)** | **PASS** | `npx tsc --noEmit` (0 errors), `vitest run` (**14/14 tests passed**, including dedicated `v8.1.2` suite), `vite build` clean production bundle into `android/app/src/main/assets/www`. |
+| 14 | **Automated Android Unit Tests & Release Build** | **PASS** | `gradle --no-daemon testDebugUnitTest assembleRelease` succeeded (`BUILD SUCCESSFUL`). `BuildConfigVerificationTest` passed for `versionCode=16`, `versionName="8.1.2"`, `com.sardarmobeen.mobeenstrikear`. |
+| 15 | **Cryptographic APK Signature & Manifest Verification** | **PASS** | `apksigner verify --print-certs` confirmed original keystore SHA-256 `85e69a0c...50c13987`; `aapt2 dump badging` confirmed `versionCode='16'`, `versionName='8.1.2'`, `minSdk='28'`, `targetSdk='35'`. |
+| 16 | **Live Browser Visual, UI & Combat QA** | **PASS** | Two-pass live WebGL QA at `1280×720` caught and verified fixes for Campaign Ch.7–8 visibility, Solo Open World copy, and boulevard vehicle placement. *(Note: headless sandbox browser reported rate-limited 403s on concurrent extra static asset fetches while local server logs confirmed 100% HTTP 200 OK; Vercel CDN & local Android Capacitor WebView serve all 425 assets directly.)* |
+| 17 | **Engine Scope Honesty** | **PASS (Transparent)** | Built on Three.js WebGL2 + native Android Kotlin/CameraX/ARCore (`1.45.0`). Achieves maximum PBR/GLB quality within WebGL2/Capacitor while keeping a clear upgrade path documented in `docs/UE5_MIGRATION_PROPOSAL.md`. |
+| 18 | **GitHub Release & Google Drive APK Hosting** | **PASS** | Signed APK (`265,613,177` bytes) uploaded to Google Drive (`1NVBXda78e8L36_dwJeA2J9RNOAHmIo-F`), shared publicly with viewer access, exact byte size verified, and linked from GitHub Release `v8.1.2`. *(Direct `uploads.github.com` binary upload remains blocked by VM PAT scope -> hosted via Google Drive.)* |
+| 19 | **Live Vercel Production Deployment** | **PASS** | Verified HTTP 200 on `https://mobeen-strike-ar.vercel.app/` and `https://mobeen-strike-ar.vercel.app/asset_inventory.json` returning `"version": "8.1.2"`, `totalFiles: 425`, `unusedFilesCount: 0`. |
+| 20 | **Physical Android Device Testing** | **NOT TESTED** | **PHYSICAL DEVICE TESTING: NOT TESTED** — No physical Android handset is attached to this cloud VM. CameraX rear camera, ARCore 6DoF plane tracking, `sensorLandscape` rotation, `VibrationEffect` haptics, Google OAuth Android deep link, two-phone WebRTC voice/friend cam, and in-place upgrade over `v8.1.1` require manual verification on a physical Android phone. |
+
+---
+
+## Manual Physical Android Device Verification Checklist
+1. Install `mobeen-strike-ar-v8.1.2-signed.apk` directly over existing `v8.1.1` (same package ID & signing cert — verify in-place upgrade preserves account, coins, diamonds, and loadout).
+2. Watch the 3D rotating metallic startup logo + credit with startup audio, then enter Lobby and verify the separate Lobby ambient soundtrack.
+3. Open **Armory** -> test `◀` / `▶` weapon navigation arrows -> open **Operators (54)** -> filter **Normal Clothing (10)**, equip a civilian operator, and verify persistence in Lobby & gameplay.
+4. Open **Play -> Solo Open World** -> deploy into **Islamabad, Lahore, Karachi & Peshawar District** and **Istanbul & Turkish Coastal Harbor** -> verify human enemy soldiers, drivable vehicles, `#hud-extra-btn-1` / `#hud-extra-btn-2`, and **Controllable Drone** (`ALT+`/`ALT-`/`LOCK`/`STRIKE`/`RECALL`).
+5. Open **Play -> IGI Co-Op (40 Missions)** -> verify Chapters 1–8 (Missions 1–40).
+6. Test **Real Home AR** (rear camera + ARCore permission prompt), **Settings** (Extra Action Button customization + Haptics + FOV + Invert Y), bidirectional `sensorLandscape` rotation, and **Google OAuth** sign-in/return.

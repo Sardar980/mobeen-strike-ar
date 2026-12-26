@@ -112,6 +112,8 @@ export function buildTacticalArena(graphics: GraphicsPreset, mapId: MapId = 'urb
     ow_river_forest: { sky: 0x78b0d8, fog: 0x8fb8cc, fogDens: 0.009, sun: 0xfff6dc, sunInt: 2.35, amb: 1.0, groundTint: '#3f5a38', wallTint: '#6e7264' },
     ow_urban_industrial: { sky: 0x6d8aa6, fog: 0x899eb2, fogDens: 0.01, sun: 0xfff1dc, sunInt: 2.25, amb: 0.96, groundTint: '#3a4048', wallTint: '#6c747e' },
     ow_desert_outpost: { sky: 0x87b3da, fog: 0xd4b68c, fogDens: 0.009, sun: 0xffe4b3, sunInt: 2.6, amb: 1.05, groundTint: '#bfa071', wallTint: '#c2a67d' },
+    ow_pakistan_metro: { sky: 0x7cb3de, fog: 0xa8c6dd, fogDens: 0.009, sun: 0xfff3d8, sunInt: 2.45, amb: 1.0, groundTint: '#6f6556', wallTint: '#c8b08a' },
+    ow_istanbul_coast: { sky: 0x5caee6, fog: 0x8cc8ea, fogDens: 0.008, sun: 0xfff5dc, sunInt: 2.5, amb: 1.02, groundTint: '#9c927d', wallTint: '#d8cbb5' },
   }[mapId];
 
   // Genuine v7.0 Multi-Channel 1024x1024 PBR Texture Materials

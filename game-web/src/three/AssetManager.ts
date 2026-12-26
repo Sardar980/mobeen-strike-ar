@@ -30,7 +30,9 @@ export type PbrMaterialId =
   | 'pakistan_stone_masonry'
   | 'deodar_cedar_bark'
   | 'slate_mountain_roof'
-  | 'karakoram_highway';
+  | 'karakoram_highway'
+  | 'pakistan_metro_sandstone'
+  | 'istanbul_coastal_stone';
 
 export type GlbModelId =
   | 'watchtower'
@@ -139,6 +141,8 @@ export const ALL_PBR_MATERIALS: Array<{ id: PbrMaterialId; hasMetallic: boolean 
   { id: 'deodar_cedar_bark', hasMetallic: false },
   { id: 'slate_mountain_roof', hasMetallic: false },
   { id: 'karakoram_highway', hasMetallic: false },
+  { id: 'pakistan_metro_sandstone', hasMetallic: false },
+  { id: 'istanbul_coastal_stone', hasMetallic: false },
 ];
 
 export const ALL_GLB_MODELS: GlbModelId[] = [
@@ -950,6 +954,8 @@ class V60AssetManager {
       deodar_cedar_bark: '#5a4230',
       slate_mountain_roof: '#4b525c',
       karakoram_highway: '#4c5158',
+      pakistan_metro_sandstone: '#c6b292',
+      istanbul_coastal_stone: '#bcae98',
     };
     const baseColor = opts?.tint !== undefined ? new THREE.Color(opts.tint) : new THREE.Color(defaultFallbacks[id] || '#808994');
 

@@ -1,16 +1,16 @@
-# Mobeen Strike AR v8.1.1 — Verified Bundled Asset Inventory
+# Mobeen Strike AR v8.1.2 — Verified Bundled Asset Inventory
 
 **CREATED BY SARDAR MOBEEN — MOBEEN DIGITAL SOLUTIONS**
 
-- **Total Genuine Assets Bundled:** 390 files (**232.99 MiB** uncompressed)
-- **Unused / Artificial Padding Files:** **0** (100% actively loaded: 44 Distinct Operators [20 Male + 20 Female + 4 Special Gorilla Tactical], 31 CAD weapons incl. 4 Melee & RPGs, 23 8-slot Gunsmith attachments, 10 throwables, 6 armor/helmet models, Predator Military UAV, 18 HD PBR weapon skins, 20 environment PBR sets incl. 8 Northern Pakistan biomes, 28 military artworks & 60 stereo/combat/voice WAVs)
+- **Total Genuine Assets Bundled:** 425 files (**250.75 MiB** uncompressed)
+- **Unused / Artificial Padding Files:** **0** (100% actively loaded: 54 Distinct Operators [25 Male + 25 Female across Military/Tactical & Normal Civilian Clothing + 4 Special Gorilla Tactical], 31 CAD weapons incl. 4 Melee & RPGs, 23 8-slot Gunsmith attachments, 10 throwables, 6 armor/helmet models, Controllable Military Drone, 18 HD PBR weapon skins, 22 environment PBR sets incl. Pakistan & International biomes, 30 military artworks & 67 stereo/cinematic/combat/drone/voice WAVs)
 - **Optional External Downloadable Asset Pack:** 0 MiB (100% bundled offline-ready inside the signed APK)
 
 ## Category Breakdown
 
 | Category | Files | Uncompressed Size | Delivery |
 |---|---:|---:|---|
-| AAA Showcase, Hangar, Gunsmith & Map Artwork | 28 | 21.88 MiB | Bundled in APK (Offline Ready) |
+| AAA Showcase, Hangar, Gunsmith & Map Artwork | 30 | 23.76 MiB | Bundled in APK (Offline Ready) |
 | Skeletal-Rigged Human 3D Operators — Zero Robots (.glb) | 3 | 6.94 MiB | Bundled in APK (Offline Ready) |
 | Showcase 3D Vehicles, Boss Drone, Predator Military UAV, Helmet & Tactical Drones (.glb) | 8 | 11.98 MiB | Bundled in APK (Offline Ready) |
 | CAD-Beveled 3D Weapon Arsenal (incl. Pistols, Rifles, Snipers & RPGs) — 27 Models (.glb) | 31 | 2.19 MiB | Bundled in APK (Offline Ready) |
@@ -18,11 +18,11 @@
 | 10 Distinct 3D Throwables & Tactical Devices (.glb) | 10 | 300.1 KiB | Bundled in APK (Offline Ready) |
 | 6 Functional 3D Armor Vests & Ballistic Helmets (.glb) | 6 | 356.3 KiB | Bundled in APK (Offline Ready) |
 | Binary GLTF 2.0 (.glb) 3D Environment, Prop & Vehicle Models | 16 | 388.9 KiB | Bundled in APK (Offline Ready) |
-| 1024x1024 Full-HD Environment PBR Textures (12 Material Sets) | 63 | 48.00 MiB | Bundled in APK (Offline Ready) |
+| 1024x1024 Full-HD Environment PBR Textures (12 Material Sets) | 69 | 49.93 MiB | Bundled in APK (Offline Ready) |
 | 1024x1024 Full-HD Vibrant Weapon Skin PBR Textures (18 Skin Sets) | 54 | 40.60 MiB | Bundled in APK (Offline Ready) |
-| 1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators) | 88 | 63.77 MiB | Bundled in APK (Offline Ready) |
-| Original Studio WAV Soundtracks, Weapon-Specific Gunfire, Suppressor, Reload & Voice Callouts (52 WAVs) | 60 | 36.16 MiB | Bundled in APK (Offline Ready) |
-| **TOTAL** | **390** | **232.99 MiB** | **100% Bundled Offline** |
+| 1024x1024 Full-HD Operator Uniform & Armor PBR Sets (24 Realistic Human Operators) | 108 | 70.82 MiB | Bundled in APK (Offline Ready) |
+| Original Studio WAV Soundtracks, Weapon-Specific Gunfire, Suppressor, Reload & Voice Callouts (52 WAVs) | 67 | 43.07 MiB | Bundled in APK (Offline Ready) |
+| **TOTAL** | **425** | **250.75 MiB** | **100% Bundled Offline** |
 
 ## Complete File-by-File Verification & License Table
 
@@ -38,12 +38,14 @@
 | `art/map_forest_village.jpg` | JPG | 911.1 KiB | Original AI-Generated Game Art (Mobeen Digital Studios) | YES | LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts |
 | `art/map_indoor_cqb.jpg` | JPG | 777.3 KiB | Original AI-Generated Game Art (Mobeen Digital Studios) | YES | LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts |
 | `art/map_industrial_complex.jpg` | JPG | 720.4 KiB | Original AI-Generated Game Art (Mobeen Digital Studios) | YES | LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts |
+| `art/map_istanbul_coast.jpg` | JPG | 963.7 KiB | Original AI-Generated Game Art (Mobeen Digital Studios) | YES | LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts |
 | `art/map_kaghan_valley.jpg` | JPG | 1001.7 KiB | Original AI-Generated Game Art (Mobeen Digital Studios) | YES | LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts |
 | `art/map_karakoram_gb.jpg` | JPG | 998.8 KiB | Original AI-Generated Game Art (Mobeen Digital Studios) | YES | LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts |
 | `art/map_military_airbase.jpg` | JPG | 682.2 KiB | Original AI-Generated Game Art (Mobeen Digital Studios) | YES | LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts |
 | `art/map_mountain_ridge.jpg` | JPG | 851.8 KiB | Original AI-Generated Game Art (Mobeen Digital Studios) | YES | LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts |
 | `art/map_naran_alpine.jpg` | JPG | 1.02 MiB | Original AI-Generated Game Art (Mobeen Digital Studios) | YES | LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts |
 | `art/map_open_world_frontier.jpg` | JPG | 951.2 KiB | Original AI-Generated Game Art (Mobeen Digital Studios) | YES | LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts |
+| `art/map_pakistan_metro.jpg` | JPG | 961.5 KiB | Original AI-Generated Game Art (Mobeen Digital Studios) | YES | LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts |
 | `art/map_swat_valley.jpg` | JPG | 1.06 MiB | Original AI-Generated Game Art (Mobeen Digital Studios) | YES | LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts |
 | `art/map_waterfront_harbor.jpg` | JPG | 817.0 KiB | Original AI-Generated Game Art (Mobeen Digital Studios) | YES | LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts |
 | `art/mission_omega_boss.jpg` | JPG | 716.2 KiB | Original AI-Generated Game Art (Mobeen Digital Studios) | YES | LobbyAndPlayScreens.ts / ArsenalFactoryStoreScreens.ts / campaignMissions.ts / catalog.ts |
@@ -183,6 +185,9 @@
 | `textures/pbr/interior_floor_albedo.png` | PNG | 397.7 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
 | `textures/pbr/interior_floor_normal.png` | PNG | 1.22 MiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
 | `textures/pbr/interior_floor_roughness.png` | PNG | 528.9 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
+| `textures/pbr/istanbul_coastal_stone_albedo.png` | PNG | 502.1 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
+| `textures/pbr/istanbul_coastal_stone_normal.png` | PNG | 201.6 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
+| `textures/pbr/istanbul_coastal_stone_roughness.png` | PNG | 274.0 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
 | `textures/pbr/kaghan_alpine_grass_albedo.png` | PNG | 992.3 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
 | `textures/pbr/kaghan_alpine_grass_normal.png` | PNG | 485.8 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
 | `textures/pbr/kaghan_alpine_grass_roughness.png` | PNG | 295.0 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
@@ -198,6 +203,9 @@
 | `textures/pbr/naran_glacial_river_albedo.png` | PNG | 962.1 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
 | `textures/pbr/naran_glacial_river_normal.png` | PNG | 604.2 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
 | `textures/pbr/naran_glacial_river_roughness.png` | PNG | 169.7 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
+| `textures/pbr/pakistan_metro_sandstone_albedo.png` | PNG | 513.2 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
+| `textures/pbr/pakistan_metro_sandstone_normal.png` | PNG | 204.8 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
+| `textures/pbr/pakistan_metro_sandstone_roughness.png` | PNG | 278.3 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
 | `textures/pbr/pakistan_stone_masonry_albedo.png` | PNG | 918.7 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
 | `textures/pbr/pakistan_stone_masonry_normal.png` | PNG | 585.7 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
 | `textures/pbr/pakistan_stone_masonry_roughness.png` | PNG | 287.8 KiB | Original Procedural HD PBR Texture Maps (Mobeen Digital Solutions) | YES | AssetManager.ts -> OpenWorldBuilder.ts & TacticalArenaBuilder.ts |
@@ -288,6 +296,26 @@
 | `textures/characters/capt_tariq_normal.png` | PNG | 8.2 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
 | `textures/characters/captain_farooq_albedo.png` | PNG | 77.5 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
 | `textures/characters/captain_farooq_normal.png` | PNG | 20.2 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_amina_albedo.png` | PNG | 548.2 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_amina_normal.png` | PNG | 255.4 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_bilal_albedo.png` | PNG | 660.0 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_bilal_normal.png` | PNG | 254.5 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_daniel_albedo.png` | PNG | 245.1 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_daniel_normal.png` | PNG | 255.4 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_elena_albedo.png` | PNG | 271.5 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_elena_normal.png` | PNG | 255.2 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_hamza_albedo.png` | PNG | 426.9 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_hamza_normal.png` | PNG | 255.8 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_maya_albedo.png` | PNG | 408.9 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_maya_normal.png` | PNG | 254.9 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_omar_albedo.png` | PNG | 466.2 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_omar_normal.png` | PNG | 254.0 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_sophia_albedo.png` | PNG | 374.4 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_sophia_normal.png` | PNG | 254.4 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_tariq_albedo.png` | PNG | 589.0 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_tariq_normal.png` | PNG | 255.0 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_zoya_albedo.png` | PNG | 680.9 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
+| `textures/characters/civ_zoya_normal.png` | PNG | 255.0 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
 | `textures/characters/coastal_marine_albedo.png` | PNG | 888.5 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
 | `textures/characters/coastal_marine_normal.png` | PNG | 2.42 MiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
 | `textures/characters/col_hassan_albedo.png` | PNG | 953.4 KiB | Original Procedural HD Operator PBR Sets (Mobeen Digital Solutions) | YES | AssetManager.ts (applyCharacterPbrTexture) -> ThreeLobbyScene.ts & ThreeAREngine.ts |
@@ -362,16 +390,23 @@
 | `audio/ambience_rain_storm.wav` | WAV | 2.69 MiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
 | `audio/ambience_river_waterfall.wav` | WAV | 2.69 MiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
 | `audio/music_boss_reckoning.wav` | WAV | 2.02 MiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
+| `audio/music_campaign_briefing.wav` | WAV | 2.02 MiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
+| `audio/music_lobby_ambient.wav` | WAV | 2.69 MiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
 | `audio/music_menu_theme.wav` | WAV | 2.19 MiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
 | `audio/music_mission_combat.wav` | WAV | 2.02 MiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
 | `audio/music_mission_stealth.wav` | WAV | 2.02 MiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
 | `audio/music_northern_ops_theme.wav` | WAV | 4.04 MiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
+| `audio/music_startup_cinematic.wav` | WAV | 1.43 MiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
 | `audio/sfx_ambience_rain.wav` | WAV | 689.1 KiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
 | `audio/sfx_ambience_wind.wav` | WAV | 689.1 KiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
 | `audio/sfx_armor_break.wav` | WAV | 129.3 KiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
 | `audio/sfx_beacon_ping.wav` | WAV | 372.2 KiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
 | `audio/sfx_coin_pickup.wav` | WAV | 36.2 KiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
+| `audio/sfx_drone_deploy.wav` | WAV | 241.2 KiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
+| `audio/sfx_drone_lock.wav` | WAV | 77.6 KiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
+| `audio/sfx_drone_recall.wav` | WAV | 189.5 KiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
 | `audio/sfx_drone_rotor.wav` | WAV | 150.8 KiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
+| `audio/sfx_drone_strike.wav` | WAV | 275.7 KiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
 | `audio/sfx_dry_fire.wav` | WAV | 12.1 KiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
 | `audio/sfx_explosion_heavy.wav` | WAV | 142.2 KiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |
 | `audio/sfx_flashlight_click.wav` | WAV | 37.9 KiB | Original Studio WAV & Spoken Tactical Voice Callouts (Mobeen Digital Solutions) | YES | SoundEngine.ts -> ThreeAREngine.ts & LobbyAndPlayScreens.ts |

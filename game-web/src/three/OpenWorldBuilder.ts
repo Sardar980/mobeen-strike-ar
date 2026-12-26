@@ -861,6 +861,30 @@ export function computeSpecializedWorldHeight(mapId: string, x: number, z: numbe
     const rim = Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - 165) * 0.24;
     return Math.max(0, dune + mesa + rim);
   }
+  if (mapId === 'ow_pakistan_metro') {
+    // Wide flat Islamabad/Lahore/Karachi/Peshawar boulevard grid + lush Margalla Hills rising on northern horizon (z < -95)
+    if (z < -95) {
+      const hill = (-95 - z) * 0.34 + Math.sin(x * 0.045) * 6.5 + Math.cos(x * 0.08 + z * 0.03) * 3.8;
+      return Math.max(0, hill);
+    }
+    const outerRim = Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - 165) * 0.22;
+    return Math.max(0, outerRim);
+  }
+  if (mapId === 'ow_istanbul_coast') {
+    // Terraced Turkish coastal hills on west (x < -12) dropping down to beach road (x=-12..18) and turquoise sea (x > 18)
+    if (x > 22) {
+      return -1.45;
+    }
+    if (x > 12) {
+      const t = (x - 12) / 10;
+      return (1 - t) * 0.25 - t * 1.45;
+    }
+    if (x < -16) {
+      const climb = (-16 - x) * 0.26 + Math.sin(z * 0.055) * 3.2;
+      return Math.max(0.2, climb);
+    }
+    return 0.25 + Math.sin(z * 0.04) * 0.15;
+  }
   return computeOpenWorldTerrainHeight(x, z);
 }
 
@@ -1176,6 +1200,15 @@ export function buildOpenWorldEnvironment(
     } else if (mapId === 'ow_urban_industrial') {
       if (vy > 2.5) tmpC.setHex(0x5c7c48);
       else tmpC.setHex(0x6e8458);
+    } else if (mapId === 'ow_pakistan_metro') {
+      if (vy > 14) tmpC.setHex(0x4b6e3f).lerp(new THREE.Color(0x6c7a62), Math.min(1, (vy - 14) / 22));
+      else if (vy > 2.5) tmpC.setHex(0x5b7c47);
+      else tmpC.setHex(0x9e9583);
+    } else if (mapId === 'ow_istanbul_coast') {
+      if (vy < -0.2) tmpC.setHex(0xc2b28a);
+      else if (vy < 0.8) tmpC.setHex(0xd6c6a2);
+      else if (vy > 8) tmpC.setHex(0x6d7d52);
+      else tmpC.setHex(0x9a8f74);
     } else {
       // Gilgit-Baltistan & Karakoram
       if (vy > 18) tmpC.setHex(0x8a867e).lerp(new THREE.Color(0xedf3f8), Math.min(1, (vy - 18) / 10));
@@ -1375,7 +1408,7 @@ export function buildOpenWorldEnvironment(
       if (Math.abs(tx) < 14 || Math.abs(tz + 66) < 16 || Math.abs(tz) < 14 || Math.hypot(tx - 46, tz + 42) < 18) continue;
       addRealisticTree(root, tx, getH(tx, tz), tz, 0.9 + (i % 3) * 0.25, i % 2 === 0 ? 'oak' : 'pine', shadows);
     }
-  } else {
+  } else if (mapId === 'ow_desert_outpost') {
     mapLabel = 'GILGIT-BALTISTAN & KARAKORAM';
     skyHex = 0x89b4d8;
     fogHex = 0xc9beac;
@@ -1443,14 +1476,183 @@ export function buildOpenWorldEnvironment(
     }
   }
 
-  // Drivable Military Vehicles seated accurately on terrain (Jeep, Tank/APC, Recon Helicopter + Boat on River map)
+  // ---- v8.1.2 MAP E: ISLAMABAD, LAHORE, KARACHI & PESHAWAR METROPOLITAN DISTRICT ----
+  if (mapId === 'ow_pakistan_metro') {
+    mapLabel = 'ISLAMABAD • LAHORE • KARACHI • PESHAWAR DISTRICT';
+    skyHex = 0x7cb3de;
+    fogHex = 0xa8c6dd;
+    sunHex = 0xfff3d8;
+    const matMetroStone = assetManager.getPbrMaterial('pakistan_metro_sandstone', { repeat: 3 });
+    const matTerracotta = new THREE.MeshStandardMaterial({ color: 0x8a4834, roughness: 0.78 });
+    zones = [
+      { name: 'ISLAMABAD CIVIC BOULEVARD', centerX: 0, centerZ: -12, radius: 58, color: '#22c55e' },
+      { name: 'LAHORE BALCONY QUARTER', centerX: -48, centerZ: -38, radius: 46, color: '#f59e0b' },
+      { name: 'KARACHI LOGISTICS & SILOS', centerX: 52, centerZ: -46, radius: 46, color: '#38bdf8' },
+      { name: 'PESHAWAR CHECKPOINT & MARGALLA', centerX: 0, centerZ: -86, radius: 48, color: '#eab308' },
+    ];
+
+    // Wide paved metropolitan avenues
+    const aveNS = new THREE.Mesh(new THREE.PlaneGeometry(14, 240), matAsphalt);
+    aveNS.rotation.x = -Math.PI / 2;
+    aveNS.position.set(0, 0.08, -10);
+    const aveEW = new THREE.Mesh(new THREE.PlaneGeometry(240, 12), matAsphalt);
+    aveEW.rotation.x = -Math.PI / 2;
+    aveEW.position.set(0, 0.09, -36);
+    root.add(aveNS, aveEW);
+
+    // Walkable Multi-Storey Sandstone Civic & Bazaar Buildings (open doorways + interiors + balconies!)
+    const addWalkableMetroBuilding = (bx: number, bz: number, w: number, d: number, floors: number) => {
+      const h = floors * 3.8;
+      const g = new THREE.Group();
+      const gy = getH(bx, bz);
+      g.position.set(bx, gy, bz);
+      // Ground floor slab + 4 perimeter walls with wide 3.4m front & back walkable doorways!
+      const floorSlab = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, d), matConcrete);
+      floorSlab.position.y = 0.12;
+      const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.45, h, d), matMetroStone);
+      sideL.position.set(-w / 2, h / 2, 0);
+      const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.45, h, d), matMetroStone);
+      sideR.position.set(w / 2, h / 2, 0);
+      // Front/back wall segments flanking central open 3.4m doorway
+      const wingW = Math.max(1.5, (w - 3.6) / 2);
+      for (const fz of [-d / 2, d / 2]) {
+        const wL = new THREE.Mesh(new THREE.BoxGeometry(wingW, h, 0.45), matMetroStone);
+        wL.position.set(-(w / 2 - wingW / 2), h / 2, fz);
+        const wR = new THREE.Mesh(new THREE.BoxGeometry(wingW, h, 0.45), matMetroStone);
+        wR.position.set(w / 2 - wingW / 2, h / 2, fz);
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.8, h - 2.9, 0.48), matMetroStone);
+        lintel.position.set(0, 2.9 + (h - 2.9) / 2, fz);
+        g.add(wL, wR, lintel);
+      }
+      // Roof + Upper decorative timber/carved balcony + parapet
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.36, d + 0.5), matTerracotta);
+      roof.position.y = h + 0.15;
+      const balcony = new THREE.Mesh(new THREE.BoxGeometry(w + 0.9, 0.24, 1.5), matWood);
+      balcony.position.set(0, 3.85, d / 2 + 0.72);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(w + 0.85, 0.85, 0.12), matDarkTrim);
+      rail.position.set(0, 4.35, d / 2 + 1.42);
+      g.add(floorSlab, sideL, sideR, roof, balcony, rail);
+      root.add(g);
+      // Walkable doorway colliders: left wall, right wall, and front/back wing walls ONLY (center doorway is open!)
+      addCol(bx - w / 2, bz, 0.7, d, h);
+      addCol(bx + w / 2, bz, 0.7, d, h);
+      addCol(bx - (w / 2 - wingW / 2), bz + d / 2, wingW, 0.7, h);
+      addCol(bx + (w / 2 - wingW / 2), bz + d / 2, wingW, 0.7, h);
+      addCol(bx - (w / 2 - wingW / 2), bz - d / 2, wingW, 0.7, h);
+      addCol(bx + (w / 2 - wingW / 2), bz - d / 2, wingW, 0.7, h);
+    };
+
+    addWalkableMetroBuilding(-22, -16, 13, 11, 2);
+    addWalkableMetroBuilding(22, -18, 14, 11, 3);
+    addWalkableMetroBuilding(-24, -56, 14, 10, 2);
+    addWalkableMetroBuilding(24, -58, 13, 12, 2);
+    addWalkableMetroBuilding(-48, -22, 12, 10, 2);
+
+    // IGI-Inspired Military Checkpoint Guardhouse & Fuel Storage Silos (Batch 1 reference!)
+    const guardHouse = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.2, 3.6), matConcrete);
+    guardHouse.position.set(-9.5, 1.6, -28);
+    const hazardStripe = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.28, 3.7), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }));
+    hazardStripe.position.set(-9.5, 0.25, -28);
+    root.add(guardHouse, hazardStripe);
+    addCol(-9.5, -28, 4.4, 3.8, 3.4);
+
+    for (const [sx, sz] of [[44, -46], [56, -46], [44, -60]]) {
+      const silo = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 11.5, 20), matSteel);
+      silo.position.set(sx, 5.75, sz);
+      silo.castShadow = shadows;
+      root.add(silo);
+      addCol(sx, sz, 10.6, 10.6, 12);
+    }
+    // Street trees along Islamabad boulevard & Margalla foothills
+    for (let ti = 0; ti < 18; ti++) {
+      const tx = (ti % 2 === 0 ? -11 : 11) + (ti > 10 ? (ti - 14) * 14 : 0);
+      const tz = ti > 10 ? -105 - (ti % 3) * 10 : -8 - ti * 9;
+      addRealisticTree(root, tx, getH(tx, tz), tz, 0.95 + (ti % 3) * 0.15, ti % 3 === 0 ? 'pine' : 'oak', shadows);
+    }
+  }
+
+  // ---- v8.1.2 MAP F: ISTANBUL & TURKISH COASTAL HARBOR (INTERNATIONAL OPEN WORLD) ----
+  if (mapId === 'ow_istanbul_coast') {
+    mapLabel = 'ISTANBUL & TURKISH COASTAL HARBOR';
+    skyHex = 0x5caee6;
+    fogHex = 0x8cc8ea;
+    sunHex = 0xfff5dc;
+    waterBounds = { minX: 12, maxX: 240, minZ: -220, maxZ: 220, surfaceY: -0.35 };
+    const matCoastStone = assetManager.getPbrMaterial('istanbul_coastal_stone', { repeat: 3 });
+    const matTerracotta = new THREE.MeshStandardMaterial({ color: 0xa44a32, roughness: 0.74 });
+    const matHesco = new THREE.MeshStandardMaterial({ color: 0xa89474, roughness: 0.9 });
+    zones = [
+      { name: 'ISTANBUL COASTAL HIGHWAY', centerX: 0, centerZ: -10, radius: 52, color: '#06b6d4' },
+      { name: 'BOSPHORUS HARBOR PIER & QUAY', centerX: 34, centerZ: -26, radius: 44, color: '#38bdf8' },
+      { name: 'TURKISH TERRACED CLIFF VILLAS', centerX: -36, centerZ: -28, radius: 48, color: '#f59e0b' },
+      { name: 'COASTAL CITADEL & LIGHTHOUSE', centerX: -20, centerZ: -78, radius: 46, color: '#22c55e' },
+    ];
+
+    // Turquoise Mediterranean / Bosphorus Strait Water
+    const sea = new THREE.Mesh(
+      new THREE.PlaneGeometry(240, 440),
+      new THREE.MeshStandardMaterial({ color: 0x0e7490, roughness: 0.14, metalness: 0.36, transparent: true, opacity: 0.9 })
+    );
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.set(130, -0.35, 0);
+    root.add(sea);
+
+    // Coastal Asphalt Road running North-South along the beach cliffs
+    const coastRoad = new THREE.Mesh(new THREE.PlaneGeometry(11, 260), matAsphalt);
+    coastRoad.rotation.x = -Math.PI / 2;
+    coastRoad.position.set(-2, 0.34, -10);
+    root.add(coastRoad);
+
+    // Concrete Harbor Pier extending into the turquoise bay
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(36, 1.4, 12), matCoastStone);
+    pier.position.set(28, 0.1, -24);
+    pier.receiveShadow = shadows;
+    root.add(pier);
+
+    // Tactical HESCO Beach Fortifications & Sandbag Walls (Batch 1 Cyclone reference!)
+    for (let hi = 0; hi < 8; hi++) {
+      const hesco = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 3.2), matHesco);
+      const hz = -42 + hi * 9.5;
+      hesco.position.set(8.5, 0.95, hz);
+      hesco.castShadow = shadows;
+      root.add(hesco);
+      addCol(8.5, hz, 2.4, 3.4, 2.0);
+    }
+
+    // Terraced Turkish Stone Coastal Villas overlooking the bay
+    for (const [vx, vz, w, d] of [
+      [-26, -12, 12, 9],
+      [-32, -32, 13, 10],
+      [-28, -56, 12, 10],
+      [-24, 18, 12, 9],
+    ]) {
+      addPitchedOutpostBuilding(root, colliders, vx, vz, w, d, 4.8, getH(vx, vz), matCoastStone, matTerracotta, matDarkTrim, matGlass, shadows);
+    }
+
+    // Coastal Citadel Watchtower overlooking harbor
+    assetManager.mountGlbInto(root, 'watchtower', [-18, getH(-18, -74), -74], 0, 1.25, shadows);
+    addCol(-18, -74, 4, 4, 12);
+    for (let ti = 0; ti < 16; ti++) {
+      const tx = -20 - (ti % 4) * 9;
+      const tz = -80 + ti * 10;
+      addRealisticTree(root, tx, getH(tx, tz), tz, 0.95, ti % 2 === 0 ? 'oak' : 'pine', shadows);
+    }
+  }
+
+  // Drivable Military & Tactical Vehicles seated accurately on terrain (Jeep, SUV, APC, Pickup/Truck, Recon Heli + Boat on River/Coast)
+  const isMetro = mapId === 'ow_pakistan_metro';
   const vSpecs: Array<{ id: string; type: VehicleType; name: string; pos: [number, number, number]; maxSpeed: number; accel: number; turnRate: number; maxHp: number; isAir?: boolean; isWater?: boolean; seatH: number }> = [
-    { id: 'v_jeep', type: 'military_jeep', name: 'Tactical Recon Humvee', pos: [14, 0, 14], maxSpeed: 28, accel: 16, turnRate: 2.3, maxHp: 340, seatH: 1.55 },
-    { id: 'v_apc', type: 'armored_apc', name: 'Striker 6x6 APC', pos: [-18, 0, -14], maxSpeed: 22, accel: 12, turnRate: 1.8, maxHp: 620, seatH: 1.9 },
-    { id: 'v_heli', type: 'recon_heli', name: 'AH-14 Recon Chopper', pos: [34, 0, -14], maxSpeed: 36, accel: 18, turnRate: 2.0, maxHp: 460, isAir: true, seatH: 2.0 },
+    { id: 'v_jeep', type: 'military_jeep', name: 'Tactical Recon Humvee', pos: isMetro ? [4.2, 0, 12] : [10, 0, 12], maxSpeed: 28, accel: 16, turnRate: 2.3, maxHp: 340, seatH: 1.55 },
+    { id: 'v_suv', type: 'armored_suv', name: 'Armored Command SUV', pos: isMetro ? [-4.2, 0, 14] : [-10, 0, 14], maxSpeed: 31, accel: 18, turnRate: 2.4, maxHp: 420, seatH: 1.65 },
+    { id: 'v_apc', type: 'armored_apc', name: 'Striker 6x6 APC', pos: isMetro ? [-4.5, 0, -14] : [-16, 0, -14], maxSpeed: 22, accel: 12, turnRate: 1.8, maxHp: 620, seatH: 1.9 },
+    { id: 'v_truck', type: 'cargo_truck', name: 'Military Transport Truck', pos: isMetro ? [4.5, 0, -24] : [16, 0, -18], maxSpeed: 24, accel: 13, turnRate: 1.9, maxHp: 480, seatH: 1.85 },
   ];
-  if (mapId === 'ow_river_forest') {
-    vSpecs.push({ id: 'v_boat', type: 'patrol_boat', name: 'River Patrol Boat', pos: [-22, -0.24, -36], maxSpeed: 26, accel: 15, turnRate: 2.4, maxHp: 300, isWater: true, seatH: 1.4 });
+  if (mapId === 'ow_river_forest' || mapId === 'ow_istanbul_coast') {
+    const bx = mapId === 'ow_istanbul_coast' ? 36 : -22;
+    const bz = mapId === 'ow_istanbul_coast' ? -12 : -36;
+    vSpecs.push({ id: 'v_boat', type: 'patrol_boat', name: 'Coastal Patrol Boat', pos: [bx, -0.24, bz], maxSpeed: 26, accel: 15, turnRate: 2.4, maxHp: 300, isWater: true, seatH: 1.4 });
+  } else {
+    vSpecs.push({ id: 'v_heli', type: 'recon_heli', name: 'AH-14 Recon Chopper', pos: isMetro ? [2, 0, -42] : [30, 0, -12], maxSpeed: 36, accel: 18, turnRate: 2.0, maxHp: 460, isAir: true, seatH: 2.0 });
   }
   for (const vs of vSpecs) {
     const built = buildVehicleMesh(vs.type, vehicleSkinHex, vehicleAccentHex);

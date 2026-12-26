@@ -79,9 +79,9 @@ function formatPrice(cost: number, currency?: CurrencyType): string {
 //    Slot 3 Field Kit (Grenades & Gear) | 24 Operators + 12 Emotes | Loadouts
 // ============================================================================
 export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => void {
-  let tab: 'primary' | 'secondary' | 'pistols' | 'snipers' | 'shotguns' | 'melee' | 'tertiary' | 'skins' | 'accessories' | 'character' | 'loadouts' = 'primary';
+  let tab: 'primary' | 'secondary' | 'assault' | 'smgs' | 'pistols' | 'snipers' | 'shotguns' | 'melee' | 'tertiary' | 'skins' | 'accessories' | 'character' | 'loadouts' = 'primary';
   let weaponClassFilter: 'all' | 'assault' | 'smg' | 'shotgun' | 'sniper' | 'lmg' | 'dmr' | 'rpg' = 'all';
-  let operatorGenderFilter: 'all' | 'male' | 'female' | 'special' = 'all';
+  let operatorGenderFilter: 'all' | 'male' | 'female' | 'civilian' | 'military' | 'special' = 'all';
   let previewWeaponId: WeaponId = backend.getActiveLoadout().secondary || 'm4a1';
   let previewEquipId: AbilityId = backend.getActiveLoadout().grenade || 'frag_grenade';
   let previewSkinOverride: string | null = null;
@@ -104,6 +104,14 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
   const getWeaponsForTab = (t: typeof tab) => {
     if (t === 'pistols') return WEAPONS.filter((w) => w.slot === 'primary' && w.modelShape !== 'melee');
     if (t === 'melee') return WEAPONS.filter((w) => w.modelShape === 'melee');
+    if (t === 'assault') return WEAPONS.filter((w) => {
+      const c = w.category.toLowerCase();
+      return c.includes('assault') || c.includes('carbine') || c.includes('bullpup');
+    });
+    if (t === 'smgs') return WEAPONS.filter((w) => {
+      const c = w.category.toLowerCase();
+      return c.includes('smg') || c.includes('submachine') || c.includes('pdw');
+    });
     if (t === 'snipers') return WEAPONS.filter((w) => {
       const c = w.category.toLowerCase();
       return c.includes('sniper') || c.includes('precision') || c.includes('dmr') || c.includes('marksman');
@@ -140,25 +148,27 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
     const previewEquipDef = EQUIPMENT.find((e) => e.id === previewEquipId) || EQUIPMENT[0];
     const ownedCount = state.inventory.filter((i) => i.item_type === 'primary' || i.item_type === 'secondary').length;
 
-    const isWeaponTab = tab === 'primary' || tab === 'secondary' || tab === 'pistols' || tab === 'snipers' || tab === 'shotguns' || tab === 'melee';
+    const isWeaponTab = tab === 'primary' || tab === 'secondary' || tab === 'assault' || tab === 'smgs' || tab === 'pistols' || tab === 'snipers' || tab === 'shotguns' || tab === 'melee';
     const show3DViewport = isWeaponTab || tab === 'skins' || tab === 'accessories' || tab === 'tertiary';
     const bgArt = tab === 'character' ? 'art/operator_hangar_bg.jpg' : 'art/armory_showcase_bg.jpg';
 
     root.innerHTML = `
       <div class="screen" style="background:linear-gradient(180deg,rgba(5,9,20,0.78),rgba(4,8,16,0.95)), url('${bgArt}') center/cover no-repeat;">
-        ${renderTopBar('ARMORY • 3D Weapon Showroom & 44 Operators')}
+        ${renderTopBar('ARMORY • 3D Weapon Showroom & 54 Operators')}
         <div class="scroll-body">
           <div class="tabs" style="display:flex;flex-wrap:wrap;gap:6px;">
             <button class="tab ${tab === 'primary' ? 'active' : ''}" style="flex:0 0 auto;white-space:nowrap;padding:7px 11px;" data-atab="primary">⚔️ Primary</button>
             <button class="tab ${tab === 'secondary' ? 'active' : ''}" style="flex:0 0 auto;white-space:nowrap;padding:7px 11px;" data-atab="secondary">🎖️ Secondary</button>
-            <button class="tab ${tab === 'pistols' ? 'active' : ''}" style="flex:0 0 auto;white-space:nowrap;padding:7px 11px;" data-atab="pistols">🔫 Pistols</button>
+            <button class="tab ${tab === 'assault' ? 'active' : ''}" style="flex:0 0 auto;white-space:nowrap;padding:7px 11px;" data-atab="assault">🪖 Assault Rifles</button>
+            <button class="tab ${tab === 'smgs' ? 'active' : ''}" style="flex:0 0 auto;white-space:nowrap;padding:7px 11px;" data-atab="smgs">⚡ SMGs</button>
             <button class="tab ${tab === 'snipers' ? 'active' : ''}" style="flex:0 0 auto;white-space:nowrap;padding:7px 11px;" data-atab="snipers">🎯 Sniper Rifles</button>
             <button class="tab ${tab === 'shotguns' ? 'active' : ''}" style="flex:0 0 auto;white-space:nowrap;padding:7px 11px;" data-atab="shotguns">💥 Shotguns</button>
+            <button class="tab ${tab === 'pistols' ? 'active' : ''}" style="flex:0 0 auto;white-space:nowrap;padding:7px 11px;" data-atab="pistols">🔫 Pistols</button>
             <button class="tab ${tab === 'melee' ? 'active' : ''}" style="flex:0 0 auto;white-space:nowrap;padding:7px 11px;" data-atab="melee">🗡️ Melee</button>
             <button class="tab ${tab === 'tertiary' ? 'active' : ''}" style="flex:0 0 auto;white-space:nowrap;padding:7px 11px;" data-atab="tertiary">💣 Special Equipment</button>
             <button class="tab ${tab === 'skins' ? 'active' : ''}" style="flex:0 0 auto;white-space:nowrap;padding:7px 11px;" data-atab="skins">🎨 Skins (18)</button>
             <button class="tab ${tab === 'accessories' ? 'active' : ''}" style="flex:0 0 auto;white-space:nowrap;padding:7px 11px;" data-atab="accessories">🔧 Gunsmith</button>
-            <button class="tab ${tab === 'character' ? 'active' : ''}" style="flex:0 0 auto;white-space:nowrap;padding:7px 11px;" data-atab="character">🪖 Operators (44)</button>
+            <button class="tab ${tab === 'character' ? 'active' : ''}" style="flex:0 0 auto;white-space:nowrap;padding:7px 11px;" data-atab="character">🪖 Operators (54)</button>
             <button class="tab ${tab === 'loadouts' ? 'active' : ''}" style="flex:0 0 auto;white-space:nowrap;padding:7px 11px;" data-atab="loadouts">Loadouts</button>
           </div>
 
@@ -213,6 +223,8 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
                     </div>
                     <div class="aaa-viewport-stage" style="height:clamp(260px,40vh,360px);">
                       <canvas id="army-3d-canvas" style="width:100%;height:100%;display:block;"></canvas>
+                      <button id="btn-weapon-prev" class="aaa-zoom-btn" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:38px;height:38px;font-size:18px;border-color:rgba(245,158,11,0.65);color:#facc15;" title="Previous Weapon">◀</button>
+                      <button id="btn-weapon-next" class="aaa-zoom-btn" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);width:38px;height:38px;font-size:18px;border-color:rgba(245,158,11,0.65);color:#facc15;" title="Next Weapon">▶</button>
                       <div class="aaa-viewport-controls">
                         <button id="btn-army-zoom-in" class="aaa-zoom-btn" title="Zoom In">+</button>
                         <button id="btn-army-zoom-out" class="aaa-zoom-btn" title="Zoom Out">−</button>
@@ -374,7 +386,7 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
                     <div class="card card-neon" style="padding:12px;background:rgba(6,11,24,0.9);">
                       <div class="row-between" style="margin-bottom:6px;flex-wrap:wrap;gap:6px;">
                         <b style="color:#facc15;font-size:15px;">🪖 FULL-BODY 3D OPERATOR SHOWROOM (360° + ZOOM TO FACE)</b>
-                        <span class="pill pill-emerald">44 Distinct 3D Operators</span>
+                        <span class="pill pill-emerald">54 Distinct 3D Operators</span>
                       </div>
                       <div class="aaa-viewport-stage" style="height:clamp(300px,46vh,420px);background:linear-gradient(180deg,rgba(5,9,20,0.22),rgba(5,9,20,0.75)), url('art/operator_hangar_bg.jpg') center/cover no-repeat;">
                         <canvas id="operator-3d-canvas" style="width:100%;height:100%;display:block;"></canvas>
@@ -385,10 +397,11 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
                         <div style="position:absolute;bottom:8px;left:10px;font-size:11px;color:#e2e8f0;background:rgba(4,8,16,0.68);padding:2px 8px;border-radius:6px;">↔ Drag 360° • Zoom In for Face &amp; Uniform Detail</div>
                       </div>
                       <div class="row wrap" style="gap:6px;margin-top:8px;">
-                        <button class="btn btn-sm btn-primary" data-eq-char="vanguard_ops">🪖 Sgt. Alex (Male)</button>
-                        <button class="btn btn-sm btn-emerald" data-eq-char="valkyrie_prime">🪖 Capt. Sarah (Female)</button>
-                        <button class="btn btn-sm btn-ghost" data-eq-char="captain_farooq">🧔 Capt. Farooq (Bearded)</button>
-                        <button class="btn btn-sm btn-gold" data-eq-char="gorilla_alpha">🦍 Titan Kong (Special Gorilla)</button>
+                        <button class="btn btn-sm btn-primary" data-eq-char="vanguard_ops">🪖 Sgt. Alex (Military M)</button>
+                        <button class="btn btn-sm btn-emerald" data-eq-char="valkyrie_prime">🪖 Capt. Sarah (Military F)</button>
+                        <button class="btn btn-sm btn-ghost" data-eq-char="civ_tariq">👔 Tariq Vance (Civilian Suit)</button>
+                        <button class="btn btn-sm btn-ghost" data-eq-char="civ_zoya">👗 Zoya Mirza (Civilian Blazer)</button>
+                        <button class="btn btn-sm btn-gold" data-eq-char="gorilla_alpha">🦍 Titan Kong (Gorilla Suit)</button>
                       </div>
                     </div>
                   </div>
@@ -515,18 +528,22 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
 
                 <div class="card">
                   <div class="row-between" style="margin-bottom:10px;flex-wrap:wrap;gap:6px;">
-                    <div class="card-title" style="margin:0;">🪖 44 Operators (20 Male &bull; 20 Female &bull; 4 Special Gorilla Tactical)</div>
+                    <div class="card-title" style="margin:0;">🪖 54 Operators (25 Male &bull; 25 Female &bull; 10 Normal Clothing &bull; 40 Military &bull; 4 Gorilla)</div>
                     <div class="row wrap" style="gap:5px;">
-                      <button class="btn btn-sm ${operatorGenderFilter === 'all' ? 'btn-gold' : 'btn-ghost'}" data-op-filter="all">All (44)</button>
-                      <button class="btn btn-sm ${operatorGenderFilter === 'male' ? 'btn-primary' : 'btn-ghost'}" data-op-filter="male">Male (20)</button>
-                      <button class="btn btn-sm ${operatorGenderFilter === 'female' ? 'btn-emerald' : 'btn-ghost'}" data-op-filter="female">Female (20)</button>
-                      <button class="btn btn-sm ${operatorGenderFilter === 'special' ? 'btn-gold' : 'btn-ghost'}" data-op-filter="special">🦍 Special Gorilla (4)</button>
+                      <button class="btn btn-sm ${operatorGenderFilter === 'all' ? 'btn-gold' : 'btn-ghost'}" data-op-filter="all">All (54)</button>
+                      <button class="btn btn-sm ${operatorGenderFilter === 'male' ? 'btn-primary' : 'btn-ghost'}" data-op-filter="male">Male (25)</button>
+                      <button class="btn btn-sm ${operatorGenderFilter === 'female' ? 'btn-emerald' : 'btn-ghost'}" data-op-filter="female">Female (25)</button>
+                      <button class="btn btn-sm ${operatorGenderFilter === 'civilian' ? 'btn-primary' : 'btn-ghost'}" data-op-filter="civilian">👕 Normal Clothing (10)</button>
+                      <button class="btn btn-sm ${operatorGenderFilter === 'military' ? 'btn-emerald' : 'btn-ghost'}" data-op-filter="military">🎖️ Military / Tactical (40)</button>
+                      <button class="btn btn-sm ${operatorGenderFilter === 'special' ? 'btn-gold' : 'btn-ghost'}" data-op-filter="special">🦍 Gorilla Operators (4)</button>
                     </div>
                   </div>
                   <div class="grid-2" style="gap:8px;">
                   ${CHARACTERS.filter((ch) => {
                     if (operatorGenderFilter === 'all') return true;
                     if (operatorGenderFilter === 'special') return ch.category === 'special';
+                    if (operatorGenderFilter === 'civilian') return ch.outfitCategory === 'civilian';
+                    if (operatorGenderFilter === 'military') return ch.category !== 'special' && ch.outfitCategory !== 'civilian';
                     return ch.category !== 'special' && ch.gender === operatorGenderFilter;
                   })
                     .map((ch) => {
@@ -534,7 +551,8 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
                       const active = prof.character_id === ch.id;
                       const reqLv = ch.unlockLevel || 1;
                       const traits = [
-                        ch.category === 'special' ? '🦍 SPECIAL TACTICAL SUIT' : ch.gender === 'female' ? 'FEMALE' : 'MALE',
+                        ch.category === 'special' ? '🦍 GORILLA TACTICAL SUIT' : ch.outfitCategory === 'civilian' ? '👕 NORMAL CLOTHING' : '🎖️ MILITARY',
+                        ch.category === 'special' ? '' : ch.gender === 'female' ? 'FEMALE' : 'MALE',
                         ch.roleTag || '',
                         ch.hairStyle ? ch.hairStyle.replace(/_/g, ' ') : '',
                         ch.facialHair && ch.facialHair !== 'clean_shaven' ? ch.facialHair.replace(/_/g, ' ') : '',
@@ -645,6 +663,24 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
       }
       root.querySelector('#btn-army-zoom-in')?.addEventListener('click', () => inspector?.setZoomDelta(-0.35));
       root.querySelector('#btn-army-zoom-out')?.addEventListener('click', () => inspector?.setZoomDelta(0.35));
+      const stepWeaponPreview = (dir: -1 | 1) => {
+        soundEngine.playUiClick();
+        if (tab === 'tertiary') {
+          const idx = EQUIPMENT.findIndex((e) => e.id === previewEquipId);
+          const next = EQUIPMENT[(idx + dir + EQUIPMENT.length) % EQUIPMENT.length];
+          if (next) previewEquipId = next.id;
+        } else {
+          const pool = isWeaponTab ? getWeaponsForTab(tab) : WEAPONS;
+          if (pool.length > 0) {
+            const idx = Math.max(0, pool.findIndex((w) => w.id === previewWeaponId));
+            previewWeaponId = pool[(idx + dir + pool.length) % pool.length].id;
+            previewSkinOverride = null;
+          }
+        }
+        draw();
+      };
+      root.querySelector('#btn-weapon-prev')?.addEventListener('click', () => stepWeaponPreview(-1));
+      root.querySelector('#btn-weapon-next')?.addEventListener('click', () => stepWeaponPreview(1));
       root.querySelector('#btn-inspect-3d')?.addEventListener('click', () => {
         soundEngine.playUiClick();
         inspector?.triggerInspectAnimation();
@@ -748,7 +784,7 @@ export function renderArmyScreen(root: HTMLElement, actions: AppActions): () => 
       root.querySelector('#btn-op-zoom-out')?.addEventListener('click', () => operatorScene?.setZoomDelta(0.45));
       root.querySelectorAll<HTMLElement>('[data-op-filter]').forEach((b) =>
         b.addEventListener('click', () => {
-          operatorGenderFilter = (b.getAttribute('data-op-filter') || 'all') as 'all' | 'male' | 'female' | 'special';
+          operatorGenderFilter = (b.getAttribute('data-op-filter') || 'all') as 'all' | 'male' | 'female' | 'civilian' | 'military' | 'special';
           draw();
         })
       );
@@ -1816,12 +1852,19 @@ export function mountBattleScreen3D(
         <div id="hud-scope-label" style="position:absolute;left:50%;bottom:24%;transform:translateX(-50%);font-size:11px;font-weight:900;color:#38bdf8;letter-spacing:1.4px;text-shadow:0 1px 6px #000;">4x ACOG</div>
       </div>
 
-      <!-- Solo Military Recon UAV Onboard Camera Overlay (Edge-only optical telemetry, center stays crystal clear) -->
+      <!-- v8.1.2 Controllable Military Drone Tactical Overlay (Edge-only telemetry & flight/lock/strike/recall controls) -->
       <div id="hud-drone-overlay" style="display:none;position:absolute;inset:0;pointer-events:none;z-index:4;box-shadow:inset 0 0 0 2px rgba(16,185,129,0.55);">
-        <div style="position:absolute;top:46px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:999px;background:rgba(4,12,18,0.82);border:1px solid rgba(16,185,129,0.65);pointer-events:auto;">
-          <span style="font-size:10px;font-weight:900;color:#34d399;letter-spacing:1.1px;">🛸 MILITARY UAV RECON CAM &bull; ALT <b id="hud-drone-alt">3.5m</b> &bull; +25% TAG</span>
-          <button type="button" id="btn-drone-zoom" class="btn btn-sm btn-ghost" style="min-height:22px;padding:1px 7px;font-size:10px;">🔍 1x</button>
-          <button type="button" id="btn-drone-exit" class="btn btn-sm btn-danger" style="min-height:22px;padding:1px 7px;font-size:10px;">↩ OPERATOR</button>
+        <div style="position:absolute;top:46px;left:50%;transform:translateX(-50%);display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:6px;padding:5px 10px;border-radius:12px;background:rgba(4,12,18,0.86);border:1px solid rgba(16,185,129,0.65);pointer-events:auto;max-width:94vw;">
+          <span style="font-size:10px;font-weight:900;color:#34d399;letter-spacing:0.9px;">🛸 DRONE &bull; ALT <b id="hud-drone-alt">3.5m</b> &bull; 🔋 <b id="hud-drone-bat">100%</b> &bull; 🚀 <b id="hud-drone-msl">4</b></span>
+          <span id="hud-drone-lock-txt" style="font-size:10px;font-weight:800;color:#fbbf24;">SCANNING HOSTILES...</span>
+        </div>
+        <div style="position:absolute;bottom:86px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:12px;background:rgba(4,12,18,0.88);border:1px solid rgba(56,189,248,0.55);pointer-events:auto;">
+          <button type="button" id="btn-drone-up" class="btn btn-sm btn-ghost" style="min-height:30px;padding:2px 9px;font-size:10px;">▲ ALT+</button>
+          <button type="button" id="btn-drone-down" class="btn btn-sm btn-ghost" style="min-height:30px;padding:2px 9px;font-size:10px;">▼ ALT-</button>
+          <button type="button" id="btn-drone-lock" class="btn btn-sm btn-gold" style="min-height:30px;padding:2px 9px;font-size:10px;">🎯 LOCK</button>
+          <button type="button" id="btn-drone-strike" class="btn btn-sm btn-danger" style="min-height:30px;padding:2px 10px;font-size:10px;font-weight:900;">🚀 STRIKE</button>
+          <button type="button" id="btn-drone-zoom" class="btn btn-sm btn-ghost" style="min-height:30px;padding:2px 8px;font-size:10px;">🔍 1x</button>
+          <button type="button" id="btn-drone-exit" class="btn btn-sm btn-primary" style="min-height:30px;padding:2px 9px;font-size:10px;">↩ RECALL</button>
         </div>
         <div style="position:absolute;top:16%;left:16%;width:22px;height:22px;border-top:2px solid #34d399;border-left:2px solid #34d399;opacity:0.75;"></div>
         <div style="position:absolute;top:16%;right:16%;width:22px;height:22px;border-top:2px solid #34d399;border-right:2px solid #34d399;opacity:0.75;"></div>
@@ -1848,9 +1891,10 @@ export function mountBattleScreen3D(
             <div style="font-size:11px;font-weight:900;color:#00f0ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" id="hud-obj">${esc(config.title)}</div>
             <div class="row" style="gap:4px;flex-shrink:0;">
               <button class="btn btn-sm btn-emerald hud-interactive" id="hud-ar-surface" style="display:none;min-height:26px;padding:2px 7px;font-size:10px;" title="Place AR Surface Anchor">📍 AR Surface</button>
-              <button class="btn btn-sm btn-emerald hud-interactive" id="hud-drone-cam" style="display:none;min-height:26px;padding:2px 7px;font-size:10px;" title="Switch to Solo Military Recon Drone Camera">🛸 DRONE CAM</button>
+              <button class="btn btn-sm btn-emerald hud-interactive" id="hud-drone-cam" style="display:none;min-height:26px;padding:2px 7px;font-size:10px;" title="Deploy Controllable Military Drone">🛸 DRONE</button>
               <button class="btn btn-sm btn-ghost hud-interactive" id="hud-cam-toggle" style="min-height:26px;padding:2px 7px;font-size:10px;" title="Toggle First-Person / Third-Person (V)">👁️ ${(settings.cameraMode || 'fp').toUpperCase()}</button>
               <button class="btn btn-sm btn-ghost hud-interactive" id="hud-voice-btn" style="min-height:26px;padding:2px 7px;font-size:10px;" title="WebRTC Voice Chat (Muted / PTT / Open)">🎤 OFF</button>
+              ${config.room ? `<button class="btn btn-sm btn-ghost hud-interactive" id="hud-friend-cam-btn" style="min-height:26px;padding:2px 7px;font-size:10px;" title="Opt-In Friend Video Cam (Separate from Drone Cam)">📹 CAM OFF</button>` : ''}
               <button class="btn btn-sm btn-ghost hud-interactive" id="hud-weather-btn" style="display:none;min-height:26px;padding:2px 7px;font-size:10px;" title="Cycle Open World Weather">🌦️ DAY</button>
               <button class="btn btn-sm btn-ghost hud-interactive" id="hud-flashlight-btn" style="min-height:26px;padding:2px 7px;font-size:10px;" title="Toggle Tactical Flashlight (L)">🔦 OFF</button>
               <button class="btn btn-sm btn-ghost hud-interactive" id="hud-cal" style="min-height:26px;padding:2px 7px;font-size:10px;" title="Recenter AR 6DoF Anchor">🧭 AR</button>
@@ -2012,7 +2056,11 @@ export function mountBattleScreen3D(
               config.spectator
                 ? `<div class="pill pill-gold hud-interactive" style="padding:10px 14px;">👁️ SPECTATOR</div>`
                 : `
-                <div class="hud-interactive" id="hud-fire-cluster" style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;transform:scale(${btnScale});transform-origin:bottom right;">
+                <div class="hud-interactive" id="hud-fire-cluster" style="display:flex;flex-direction:column;align-items:flex-end;gap:7px;transform:scale(${btnScale});transform-origin:bottom right;">
+                  <div class="row" style="gap:6px;">
+                    <button class="btn btn-sm btn-emerald" id="hud-extra-btn-1" style="min-height:30px;padding:3px 9px;font-size:10px;font-weight:900;border-color:rgba(16,185,129,0.7);" title="Custom Action 1 (Configure in Settings)">🛸 DRONE</button>
+                    <button class="btn btn-sm btn-gold" id="hud-extra-btn-2" style="min-height:30px;padding:3px 9px;font-size:10px;font-weight:900;border-color:rgba(245,158,11,0.7);" title="Custom Action 2 (Configure in Settings)">🔦 LIGHT</button>
+                  </div>
                   <div class="row" style="gap:6px;">
                     <button class="stance-btn" id="hud-jump" title="Jump (Space)">⬆</button>
                     <button class="stance-btn" id="hud-sprint" title="Toggle Sprint (Shift)">🏃</button>
@@ -2109,19 +2157,44 @@ export function mountBattleScreen3D(
         arSurfBtn.textContent = h.arSurfaceLocked ? '📍 AR Locked' : '📍 Set AR Surface';
       }
 
-      // v7.1.1: Playable Solo Military Recon Drone Camera (Strictly Solo — never shown in human-only multiplayer)
+      // v8.1.2: Controllable Military Drone (Solo Open World, Missions & Permitted Multiplayer)
       const droneCamBtn = root.querySelector('#hud-drone-cam') as HTMLElement | null;
       if (droneCamBtn) {
         droneCamBtn.style.display = h.canUseDroneCamera ? 'inline-flex' : 'none';
-        droneCamBtn.textContent = h.droneCameraActive ? '↩ EXIT DRONE' : '🛸 DRONE CAM';
+        droneCamBtn.textContent = h.droneCameraActive ? '↩ RECALL' : `🛸 DRONE ${h.droneBatteryPct}%`;
       }
       const droneOv = root.querySelector('#hud-drone-overlay') as HTMLElement | null;
       if (droneOv) {
         droneOv.style.display = h.droneCameraActive ? 'block' : 'none';
         if (h.droneCameraActive) {
           set('hud-drone-alt', `${h.droneAltitudeM.toFixed(1)}m`);
-          set('btn-drone-zoom', h.droneCameraZoom2x ? '🔍 2x ZOOM' : '🔍 1x');
+          set('hud-drone-bat', `${h.droneBatteryPct}%`);
+          set('hud-drone-msl', `${h.droneMissiles}`);
+          set('hud-drone-lock-txt', h.droneLockedTarget ? `🎯 LOCKED: ${h.droneLockedTarget}` : '🎯 NO HOSTILE LOCKED — TAP LOCK');
+          set('btn-drone-zoom', h.droneCameraZoom2x ? '🔍 2x' : '🔍 1x');
         }
+      }
+      // Update dynamic availability of Extra Action Button 1 & 2 (hide/disable when action unavailable!)
+      const extraMeta: Record<string, { label: string; available: boolean }> = {
+        drone: { label: h.droneCameraActive ? '↩ RECALL' : '🛸 DRONE', available: h.canUseDroneCamera },
+        flashlight: { label: '🔦 LIGHT', available: !h.spectator },
+        medkit: { label: '🩹 MEDKIT', available: !h.spectator && h.hp < h.maxHp },
+        grenade: { label: '💣 GRENADE', available: !h.spectator },
+        reload: { label: '🔋 RELOAD', available: !h.spectator && !h.reloading },
+        crouch: { label: h.crouching ? '🧍 STAND' : '🧎 CROUCH', available: !h.spectator },
+        emote: { label: '🎭 EMOTE', available: !h.spectator },
+        vehicle: { label: h.activeVehicleName ? '🚪 EXIT VEH' : '🚗 VEHICLE', available: Boolean(h.activeVehicleName || h.nearbyVehiclePrompt) },
+        melee_swap: { label: '🔄 SWAP', available: !h.spectator },
+      };
+      const ex1Key = settings.extraAction1 || 'drone';
+      const ex2Key = settings.extraAction2 || 'flashlight';
+      for (const [id, key] of [['hud-extra-btn-1', ex1Key], ['hud-extra-btn-2', ex2Key]] as const) {
+        const el = root.querySelector(`#${id}`) as HTMLButtonElement | null;
+        if (!el) continue;
+        const m = extraMeta[key] || extraMeta.flashlight;
+        el.textContent = m.label;
+        el.disabled = !m.available;
+        el.style.opacity = m.available ? '1' : '0.38';
       }
       const compassEl = root.querySelector('#hud-compass') as HTMLElement | null;
       if (compassEl) {
@@ -2477,15 +2550,85 @@ export function mountBattleScreen3D(
   pttEl?.addEventListener('pointercancel', () => voiceChat.setPushToTalk(false));
   pttEl?.addEventListener('pointerleave', () => voiceChat.setPushToTalk(false));
 
-  // FP/TP Camera Toggle + Solo Military UAV Drone Camera + Open World Vehicle / Interact / Weather controls
+  // FP/TP Camera Toggle + Controllable Military Drone (Deploy/Alt/Lock/Strike/Recall) + Extra Action Buttons + Opt-In MP Friend Cam
   const toggleDroneCamUi = () => {
     const active = engine.toggleDroneCamera();
-    showToast(active ? '🛸 Military UAV Recon Drone Camera Active (WASD/Joystick to fly • 1x/2x Zoom)' : '↩ Returned to Operator View');
+    showToast(active ? '🛸 Military Drone Deployed — Fly, Lock Hostile & Strike!' : '↩ Drone Recalled to Operator');
   };
   root.querySelector('#hud-drone-cam')?.addEventListener('click', toggleDroneCamUi);
-  root.querySelector('#btn-drone-exit')?.addEventListener('click', toggleDroneCamUi);
-  root.querySelector('#btn-drone-zoom')?.addEventListener('click', () => {
-    engine.toggleDroneCameraZoom();
+  root.querySelector('#btn-drone-exit')?.addEventListener('click', () => {
+    engine.recallDrone();
+    showToast('↩ Drone Recalled — Recharging');
+  });
+  root.querySelector('#btn-drone-zoom')?.addEventListener('click', () => engine.toggleDroneCameraZoom());
+  root.querySelector('#btn-drone-lock')?.addEventListener('click', () => engine.cycleDroneTarget());
+  root.querySelector('#btn-drone-strike')?.addEventListener('click', () => engine.fireDroneStrike());
+  const bindAltHold = (sel: string, dir: -1 | 1) => {
+    const el = root.querySelector(sel);
+    if (!el) return;
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); engine.setDroneAltitudeInput(dir); });
+    const stop = () => engine.setDroneAltitudeInput(0);
+    el.addEventListener('pointerup', stop);
+    el.addEventListener('pointercancel', stop);
+    el.addEventListener('pointerleave', stop);
+  };
+  bindAltHold('#btn-drone-up', 1);
+  bindAltHold('#btn-drone-down', -1);
+
+  const executeExtraAction = (actionKey: string) => {
+    soundEngine.playUiClick();
+    if (actionKey === 'drone') {
+      toggleDroneCamUi();
+    } else if (actionKey === 'flashlight') {
+      const on = engine.toggleFlashlight();
+      const flBtn = root.querySelector('#hud-flashlight-btn');
+      if (flBtn) flBtn.textContent = on ? '🔦 ON' : '🔦 OFF';
+      showToast(on ? '🔦 Tactical Flashlight ON' : '🔦 Tactical Flashlight OFF');
+    } else if (actionKey === 'medkit') {
+      engine.triggerAbility('repair_module');
+    } else if (actionKey === 'grenade') {
+      engine.triggerAbility(grenDef.id);
+    } else if (actionKey === 'reload') {
+      engine.triggerReload();
+    } else if (actionKey === 'crouch') {
+      engine.toggleCrouch();
+    } else if (actionKey === 'emote') {
+      const ew = root.querySelector('#hud-emote-wheel') as HTMLElement | null;
+      if (ew) ew.style.display = ew.style.display === 'none' ? 'grid' : 'none';
+    } else if (actionKey === 'vehicle') {
+      engine.toggleVehicle();
+    } else if (actionKey === 'melee_swap') {
+      engine.swapWeapon();
+    }
+  };
+  root.querySelector('#hud-extra-btn-1')?.addEventListener('click', () => executeExtraAction(settings.extraAction1 || 'drone'));
+  root.querySelector('#hud-extra-btn-2')?.addEventListener('click', () => executeExtraAction(settings.extraAction2 || 'flashlight'));
+
+  // Opt-In Friend Camera Control for Multiplayer (strictly opt-in, never silently activated, separate from Drone Cam)
+  let friendCamStream: MediaStream | null = null;
+  root.querySelector('#hud-friend-cam-btn')?.addEventListener('click', async () => {
+    const camBtn = root.querySelector('#hud-friend-cam-btn') as HTMLElement | null;
+    if (friendCamStream) {
+      friendCamStream.getTracks().forEach((t) => t.stop());
+      friendCamStream = null;
+      if (camBtn) {
+        camBtn.textContent = '📹 CAM OFF';
+        camBtn.className = 'btn btn-sm btn-ghost hud-interactive';
+      }
+      showToast('📹 Friend Camera turned OFF');
+      return;
+    }
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera unavailable on this browser');
+      friendCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 320, height: 240 }, audio: false });
+      if (camBtn) {
+        camBtn.textContent = '🔴 CAM LIVE';
+        camBtn.className = 'btn btn-sm btn-emerald hud-interactive';
+      }
+      showToast('📹 Opt-in Friend Camera Active (Tap again to stop)');
+    } catch {
+      showToast('Camera permission denied or unavailable — Friend Cam remains OFF.');
+    }
   });
   root.querySelector('#hud-cam-toggle')?.addEventListener('click', () => {
     const m = engine.toggleCameraMode();
@@ -2633,6 +2776,10 @@ export function mountBattleScreen3D(
   });
   root.querySelector('#btn-quit-confirm')?.addEventListener('click', () => {
     if (pauseModal) pauseModal.style.display = 'none';
+    if (friendCamStream) {
+      friendCamStream.getTracks().forEach((t) => t.stop());
+      friendCamStream = null;
+    }
     unsubVoice();
     voiceChat.stopAll();
     engine.setPaused(false);

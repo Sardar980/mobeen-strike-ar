@@ -230,6 +230,17 @@ export type CharacterId =
   | 'lt_camila'
   | 'sgt_nora'
   | 'capt_sana'
+  // v8.1.2 Normal Clothing / Civilian Human Roster (5 Male + 5 Female = 10 Civilian Operators -> 54 Total)
+  | 'civ_tariq'
+  | 'civ_omar'
+  | 'civ_daniel'
+  | 'civ_bilal'
+  | 'civ_hamza'
+  | 'civ_zoya'
+  | 'civ_elena'
+  | 'civ_amina'
+  | 'civ_sophia'
+  | 'civ_maya'
   // Special Gorilla-Themed Tactical Suit Operators (4 — Separate Special Roster)
   | 'gorilla_alpha'
   | 'gorilla_silverback'
@@ -316,8 +327,22 @@ export interface CharacterDefinition {
   callsign: string;
   gender: 'male' | 'female';
   category?: 'human' | 'special';
+  outfitCategory?: 'military' | 'civilian' | 'gorilla';
   rigModel?: 'soldier_vanguard' | 'soldier_valkyrie' | 'soldier_heavy' | 'soldier_specops';
-  outfitStyle?: 'plate_carrier' | 'bomber_jacket' | 'officer_coat' | 'swat_rig' | 'desert_rig' | 'arctic_parka' | 'recon_vest' | 'gorilla_heavy';
+  outfitStyle?:
+    | 'plate_carrier'
+    | 'bomber_jacket'
+    | 'officer_coat'
+    | 'swat_rig'
+    | 'desert_rig'
+    | 'arctic_parka'
+    | 'recon_vest'
+    | 'gorilla_heavy'
+    | 'civilian_suit'
+    | 'civilian_hoodie'
+    | 'civilian_trench'
+    | 'civilian_casual'
+    | 'civilian_blazer';
   rarity: RarityTier;
   description: string;
   primaryColor: string;
@@ -420,7 +445,9 @@ export type OpenWorldMapId =
   | 'ow_mountain_valley'
   | 'ow_river_forest'
   | 'ow_urban_industrial'
-  | 'ow_desert_outpost';
+  | 'ow_desert_outpost'
+  | 'ow_pakistan_metro'
+  | 'ow_istanbul_coast';
 
 export type MapId =
   | 'tactical_residence'
@@ -813,6 +840,8 @@ export interface GameSettings {
   reloadButtonOffsetY?: number;
   displayRefreshRateHz?: number;
   equippedEmotes?: EmoteId[];
+  extraAction1?: 'flashlight' | 'drone' | 'medkit' | 'grenade' | 'reload' | 'crouch' | 'emote' | 'vehicle' | 'melee_swap';
+  extraAction2?: 'flashlight' | 'drone' | 'medkit' | 'grenade' | 'reload' | 'crouch' | 'emote' | 'vehicle' | 'melee_swap';
   leftHanded: boolean;
   autoRotation: boolean;
   hudOpacity: number;

@@ -201,6 +201,9 @@ export interface HudSnapshot3D {
   droneCameraActive: boolean;
   droneAltitudeM: number;
   droneCameraZoom2x: boolean;
+  droneBatteryPct: number;
+  droneMissiles: number;
+  droneLockedTarget?: string;
   canUseDroneCamera: boolean;
   zoneName?: string;
   weatherMode?: 'day' | 'dusk' | 'night' | 'rain';
@@ -363,6 +366,11 @@ export class ThreeAREngine {
   private droneCameraActive = false;
   private droneCameraZoom2x = false;
   private reconDronePos = new THREE.Vector3(0, 3.4, 6.0);
+  private droneBattery = 100;
+  private droneMissiles = 4;
+  private droneAltitudeInput: -1 | 0 | 1 = 0;
+  private droneLockedEnemyId: string | null = null;
+  private droneLastStrikeMs = 0;
   private reconDroneSavedPitch = 0;
   private paused = false;
   private pausedAccumMs = 0;
@@ -1052,10 +1060,12 @@ export class ThreeAREngine {
     const isOpFemale = selOp.gender === 'female';
     const isOpGorilla = selOp.category === 'special' || selOp.outfitStyle === 'gorilla_heavy';
     const armMul = isOpGorilla ? 1.14 : isOpFemale ? 0.86 : 1.0;
+    const sleeveCol = new THREE.Color(selOp.primaryColor || '#3e4d38');
+    if (sleeveCol.r + sleeveCol.g + sleeveCol.b > 2.2) sleeveCol.multiplyScalar(0.76);
     const sleeveMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(selOp.primaryColor || '#3e4d38'),
-      roughness: isOpGorilla ? 0.36 : 0.78,
-      metalness: isOpGorilla ? 0.62 : 0.1,
+      color: sleeveCol,
+      roughness: isOpGorilla ? 0.36 : 0.84,
+      metalness: isOpGorilla ? 0.62 : 0.08,
     });
     const cuffMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(selOp.secondaryColor || '#1e242b'),
@@ -1218,6 +1228,8 @@ export class ThreeAREngine {
       mapId === 'ow_river_forest' ||
       mapId === 'ow_urban_industrial' ||
       mapId === 'ow_desert_outpost' ||
+      mapId === 'ow_pakistan_metro' ||
+      mapId === 'ow_istanbul_coast' ||
       this.config.mode === 'open_world';
     if (isOwMap) {
       const p = backend.getProfile();
@@ -1647,38 +1659,140 @@ export class ThreeAREngine {
     nativeBridge.triggerHaptic(pattern, this.settings.hapticsEnabled, this.settings.hapticsIntensity || 'medium');
   }
 
-  /** v7.1.1 Playable Solo Military Recon Drone Camera — ONLY available in Solo modes (never in human-only MP) */
+  /** v8.1.2 Controllable Military Recon & Combat Drone (Solo Open World, Missions & Permitted Multiplayer) */
   toggleDroneCamera(): boolean {
-    if (this.config.room || this.config.spectator || this.eliminatedSpectator || this.paused) return false;
+    if (this.config.spectator || this.eliminatedSpectator || this.paused || this.activeVehicle) return false;
+    if (!this.droneCameraActive && this.droneBattery < 15) {
+      soundEngine.playUiClick();
+      this.killFeed = ['🔋 DRONE BATTERY RECHARGING — Wait a moment before deploying', ...this.killFeed].slice(0, 3);
+      return false;
+    }
     this.droneCameraActive = !this.droneCameraActive;
     if (this.droneCameraActive) {
       this.droneCameraZoom2x = false;
+      this.droneAltitudeInput = 0;
       this.adsActive = false;
       this.isFiringHeld = false;
       this.reconDroneSavedPitch = this.targetPitch;
-      const maxAlt = this.config.mapId === 'tactical_residence' || this.config.mapId === 'indoor_cqb' ? 3.55 : 7.5;
-      this.reconDronePos.set(this.playerPos.x, Math.min(maxAlt, this.playerPos.y + 2.1), this.playerPos.z - 1.2);
-      this.targetPitch = -0.34;
+      const maxAlt = this.config.mapId === 'tactical_residence' || this.config.mapId === 'indoor_cqb' ? 3.55 : 28.0;
+      this.reconDronePos.set(this.playerPos.x, Math.min(maxAlt, this.playerPos.y + 3.2), this.playerPos.z - 1.5);
+      this.targetPitch = -0.32;
       this.weaponPivot.visible = false;
       if (this.playerThirdPersonMesh) {
         this.playerThirdPersonMesh.visible = true;
         this.playerThirdPersonMesh.position.set(this.playerPos.x, Math.max(0, this.playerPos.y - 1.68), this.playerPos.z);
       }
       this.companionMesh.visible = true;
-      this.scannerUntil = Math.max(this.scannerUntil, performance.now() + 8000);
-      soundEngine.playEquipmentFoley('sfx_beacon_ping');
+      this.scannerUntil = Math.max(this.scannerUntil, performance.now() + 10000);
+      soundEngine.playDroneDeploy();
       this.haptic('ui');
-      this.killFeed = ['🛸 DRONE RECON CAM ACTIVE — Fly & tag targets (+25% DMG)', ...this.killFeed].slice(0, 2);
+      this.cycleDroneTarget(true);
+      this.killFeed = ['🛸 MILITARY DRONE DEPLOYED — Fly, Lock Hostile Target & Strike!', ...this.killFeed].slice(0, 3);
     } else {
-      this.droneCameraZoom2x = false;
-      this.targetPitch = this.reconDroneSavedPitch;
-      this.weaponPivot.visible = this.cameraMode === 'fp' && !this.activeVehicle;
-      if (this.playerThirdPersonMesh && this.cameraMode === 'fp') this.playerThirdPersonMesh.visible = false;
-      this.camera.fov = 62;
-      this.camera.updateProjectionMatrix();
-      this.haptic('ui');
+      this.recallDrone();
     }
     return this.droneCameraActive;
+  }
+
+  recallDrone(): void {
+    this.droneCameraActive = false;
+    this.droneCameraZoom2x = false;
+    this.droneAltitudeInput = 0;
+    this.droneLockedEnemyId = null;
+    this.targetPitch = this.reconDroneSavedPitch;
+    this.weaponPivot.visible = this.cameraMode === 'fp' && !this.activeVehicle;
+    if (this.playerThirdPersonMesh && this.cameraMode === 'fp') this.playerThirdPersonMesh.visible = false;
+    this.camera.fov = this.baseFov;
+    this.camera.updateProjectionMatrix();
+    soundEngine.playDroneRecall();
+    this.haptic('ui');
+    this.killFeed = ['↩ DRONE RECALLED — Recharging battery & ordnance', ...this.killFeed].slice(0, 3);
+  }
+
+  setDroneAltitudeInput(dir: -1 | 0 | 1): void {
+    this.droneAltitudeInput = dir;
+  }
+
+  /** Marks & cycles ONLY valid hostile enemy targets (never friendlies or teammates) */
+  cycleDroneTarget(silentIfNone = false): string | null {
+    const hostiles = this.entities.filter((e) => e.hp > 0 && !this.isFriendly(e));
+    if (hostiles.length === 0) {
+      this.droneLockedEnemyId = null;
+      if (!silentIfNone) {
+        this.killFeed = ['🎯 DRONE SCAN: No hostile targets in sector', ...this.killFeed].slice(0, 3);
+      }
+      return null;
+    }
+    const curIdx = this.droneLockedEnemyId ? hostiles.findIndex((e) => e.id === this.droneLockedEnemyId) : -1;
+    const next = hostiles[(curIdx + 1) % hostiles.length];
+    this.droneLockedEnemyId = next.id;
+    this.scannerUntil = Math.max(this.scannerUntil, performance.now() + 9000);
+    soundEngine.playDroneLock();
+    this.haptic('ui');
+    const dist = Math.round(this.reconDronePos.distanceTo(next.mesh.position));
+    this.killFeed = [`🎯 DRONE LOCKED: ${next.name} (${dist}m • ${Math.round((next.hp / next.maxHp) * 100)}% HP)`, ...this.killFeed].slice(0, 3);
+    return next.id;
+  }
+
+  /** Fires a real guided drone tactical strike dealing real gameplay HP damage to valid hostile target */
+  fireDroneStrike(): boolean {
+    if (!this.droneCameraActive || this.paused) return false;
+    const now = performance.now();
+    if (now - this.droneLastStrikeMs < 1400) return false;
+    if (this.droneMissiles <= 0 || this.droneBattery < 12) {
+      soundEngine.playUiClick();
+      this.killFeed = ['⚠️ DRONE ORDNANCE DEPLETED — Recall drone to rearm!', ...this.killFeed].slice(0, 3);
+      return false;
+    }
+    let target = this.entities.find((e) => e.id === this.droneLockedEnemyId && e.hp > 0 && !this.isFriendly(e));
+    if (!target) {
+      const hostiles = this.entities.filter((e) => e.hp > 0 && !this.isFriendly(e));
+      if (hostiles.length > 0) {
+        hostiles.sort((a, b) => this.reconDronePos.distanceTo(a.mesh.position) - this.reconDronePos.distanceTo(b.mesh.position));
+        target = hostiles[0];
+        this.droneLockedEnemyId = target.id;
+      }
+    }
+    if (!target) {
+      this.killFeed = ['🎯 NO VALID HOSTILE TARGET LOCKED', ...this.killFeed].slice(0, 3);
+      return false;
+    }
+    this.droneLastStrikeMs = now;
+    this.droneMissiles = Math.max(0, this.droneMissiles - 1);
+    this.droneBattery = Math.max(0, this.droneBattery - 12);
+    soundEngine.playDroneStrike();
+    this.haptic('explosion');
+
+    // Visual guided missile streak beam + explosion burst at target
+    const start = this.reconDronePos.clone();
+    const end = target.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0));
+    const beamDir = new THREE.Vector3().subVectors(end, start);
+    const beamLen = Math.max(0.5, beamDir.length());
+    const beamMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.09, beamLen, 6),
+      new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.9 })
+    );
+    beamMesh.position.copy(start).addScaledVector(beamDir, 0.5);
+    beamMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), beamDir.normalize());
+    this.scene.add(beamMesh);
+    this.debris.push({ mesh: beamMesh, vel: new THREE.Vector3(0, 0, 0), expiresAt: now + 260 });
+    this.spawnExplosion3D(end, 0xf97316, 22);
+
+    // Deal REAL gameplay HP damage & alert hostile enemies!
+    const strikeDmg = 68;
+    this.damageEntity(target, strikeDmg, false, now);
+    this.hitMarkerUntil = now + 260;
+    this.hitMarkerPrecision = true;
+    this.hitZoneLabel = '🛸 DRONE STRIKE HIT';
+    this.hitZoneUntil = now + 900;
+    if (target.hp <= 0) {
+      this.droneLockedEnemyId = null;
+      this.cycleDroneTarget(true);
+    }
+    if (this.droneBattery <= 5) {
+      this.recallDrone();
+    }
+    return true;
   }
 
   toggleDroneCameraZoom(): void {
@@ -1881,13 +1995,20 @@ export class ThreeAREngine {
 
   private initializeEntities(): void {
     if (this.config.mode === 'open_world' && this.openWorld) {
-      // v8.0.1 STRICT SOLO OPEN WORLD RULE: Military UAV Drones ONLY as hostile enemies (ZERO human bots or robots!)
-      this.spawnEnemy('uav_large', { name: 'MQ-9 Predator Strike UAV', team: 'enemy', isRemote: false });
-      this.spawnEnemy('uav_large', { name: 'Valkyrie Heavy Combat UAV', team: 'enemy', isRemote: false });
-      this.spawnEnemy('heavy_shield_drone', { name: 'Reaper Tactical Hex-UAV', team: 'enemy', isRemote: false });
-      this.spawnEnemy('striker_drone', { name: 'Viper Medium Strike UAV', team: 'enemy', isRemote: false });
-      this.spawnEnemy('scout_drone', { name: 'Recon Micro-Quad UAV', team: 'enemy', isRemote: false });
-      this.spawnEnemy('scout_drone', { name: 'Perimeter Scout UAV', team: 'enemy', isRemote: false });
+      // v8.1.2 SOLO OPEN WORLD RULE: Realistic articulated 3D HUMAN SOLDIERS + functional vehicles + player-controlled drone (ZERO cartoon robots or unwanted AI drone enemies!)
+      const soldierRoles = [
+        'Checkpoint Rifleman',
+        'Outpost Patrol Sentry',
+        'Perimeter Scout',
+        'Compound Assault Trooper',
+        'Watchtower Marksman',
+        'Convoy Guard',
+        'Sector Squad Leader',
+        'Flank Recon Trooper',
+      ];
+      for (const role of soldierRoles) {
+        this.spawnEnemy('virtual_opponent', { name: role, team: 'enemy', isRemote: false });
+      }
       return;
     }
     if (this.config.mode === 'boss_hunt' || this.config.mode === 'coop_boss_raid' || this.config.mode === 'mech_battles' || this.config.mission?.bossId) {
@@ -3051,24 +3172,44 @@ export class ThreeAREngine {
     const isMoving = moveMag > 0.08;
     const activeSprint = this.sprinting && isMoving && moveY > 0.15 && !this.crouching && !this.adsActive && !this.reloading;
 
-    if (this.droneCameraActive && !this.config.room) {
+    if (!this.droneCameraActive) {
+      // Slowly recharge drone battery & rearm missiles when docked
+      if (this.droneBattery < 100) {
+        this.droneBattery = Math.min(100, this.droneBattery + dt * 8.5);
+        if (this.droneBattery >= 98) this.droneMissiles = 4;
+      }
+    }
+
+    if (this.droneCameraActive) {
       const yaw = this.camera.rotation.y;
       const fwdX = -Math.sin(yaw);
       const fwdZ = -Math.cos(yaw);
       const rightX = Math.cos(yaw);
       const rightZ = -Math.sin(yaw);
-      const speed = 11.5;
+      const speed = 13.5;
       const maxRadius = this.openWorld ? this.openWorld.worldRadius - 4 : (this.tacticalArena?.mapBounds || 15) - 1.2;
-      const maxAlt = this.config.mapId === 'tactical_residence' || this.config.mapId === 'indoor_cqb' ? 3.7 : 16.0;
-      const climb = this.keysPressed.has('Space') || !this.isGrounded ? 4.8 : this.crouching ? -4.8 : 0;
+      const maxAlt = this.config.mapId === 'tactical_residence' || this.config.mapId === 'indoor_cqb' ? 3.7 : 34.0;
+      const climb =
+        this.droneAltitudeInput !== 0
+          ? this.droneAltitudeInput * 6.5
+          : this.keysPressed.has('Space') || !this.isGrounded
+          ? 6.0
+          : this.crouching || this.keysPressed.has('ShiftLeft')
+          ? -6.0
+          : 0;
 
       this.reconDronePos.x = THREE.MathUtils.clamp(this.reconDronePos.x + (fwdX * moveY + rightX * moveX) * speed * dt, -maxRadius, maxRadius);
       this.reconDronePos.z = THREE.MathUtils.clamp(this.reconDronePos.z + (fwdZ * moveY + rightZ * moveX) * speed * dt, -maxRadius, maxRadius);
-      this.reconDronePos.y = THREE.MathUtils.clamp(this.reconDronePos.y + climb * dt, 2.2, maxAlt);
+      const groundH = this.openWorld ? this.openWorld.getTerrainHeight(this.reconDronePos.x, this.reconDronePos.z) : 0;
+      this.reconDronePos.y = THREE.MathUtils.clamp(this.reconDronePos.y + climb * dt, groundH + 2.0, groundH + maxAlt);
+
+      this.droneBattery = Math.max(0, this.droneBattery - dt * 1.6);
+      if (this.droneBattery <= 1) {
+        this.recallDrone();
+      }
 
       const hoverBob = Math.sin(now * 0.005) * 0.06;
       this.camera.position.set(this.reconDronePos.x, this.reconDronePos.y + hoverBob, this.reconDronePos.z);
-      // Keep sculpted 3D quadcopter chassis just behind optical gimbal so view is 100% unobstructed
       this.companionMesh.visible = true;
       this.companionMesh.position.set(
         this.reconDronePos.x - fwdX * 0.55,
@@ -4168,7 +4309,16 @@ export class ThreeAREngine {
       droneCameraActive: this.droneCameraActive,
       droneAltitudeM: Number(this.reconDronePos.y.toFixed(1)),
       droneCameraZoom2x: this.droneCameraZoom2x,
-      canUseDroneCamera: !this.config.room && !this.config.spectator && !this.eliminatedSpectator && !this.activeVehicle,
+      droneBatteryPct: Math.round(this.droneBattery),
+      droneMissiles: this.droneMissiles,
+      droneLockedTarget: (() => {
+        if (!this.droneLockedEnemyId) return undefined;
+        const tgt = this.entities.find((e) => e.id === this.droneLockedEnemyId && e.hp > 0);
+        if (!tgt) return undefined;
+        const dist = Math.round(this.reconDronePos.distanceTo(tgt.mesh.position));
+        return `${tgt.name} • ${dist}m • ${Math.round((tgt.hp / tgt.maxHp) * 100)}% HP`;
+      })(),
+      canUseDroneCamera: !this.config.spectator && !this.eliminatedSpectator && !this.activeVehicle,
       zoneName,
       weatherMode: this.openWorld ? this.weatherMode : undefined,
       activeVehicleName: this.activeVehicle?.name,

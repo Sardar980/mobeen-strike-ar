@@ -68,6 +68,13 @@ export type StudioAudioId =
   | 'sfx_flashlight_click'
   | 'sfx_objective_complete'
   | 'music_northern_ops_theme'
+  | 'music_startup_cinematic'
+  | 'music_lobby_ambient'
+  | 'music_campaign_briefing'
+  | 'sfx_drone_deploy'
+  | 'sfx_drone_lock'
+  | 'sfx_drone_strike'
+  | 'sfx_drone_recall'
   | VoiceCalloutId;
 
 export const ALL_VOICE_CALLOUTS: VoiceCalloutId[] = [
@@ -134,6 +141,13 @@ export const ALL_STUDIO_AUDIO: StudioAudioId[] = [
   'sfx_flashlight_click',
   'sfx_objective_complete',
   'music_northern_ops_theme',
+  'music_startup_cinematic',
+  'music_lobby_ambient',
+  'music_campaign_briefing',
+  'sfx_drone_deploy',
+  'sfx_drone_lock',
+  'sfx_drone_strike',
+  'sfx_drone_recall',
   ...ALL_VOICE_CALLOUTS,
 ];
 
@@ -317,8 +331,17 @@ export class SoundEngine {
     return true;
   }
 
-  /** Play looping original studio soundtrack (Menu, Stealth, Combat, or Boss Reckoning) */
-  playMusicTrack(id: 'music_menu_theme' | 'music_mission_stealth' | 'music_mission_combat' | 'music_boss_reckoning'): void {
+  /** Play looping original studio soundtrack (Menu, Lobby, Briefing, Stealth, Combat, Northern Ops, or Boss Reckoning) */
+  playMusicTrack(
+    id:
+      | 'music_menu_theme'
+      | 'music_lobby_ambient'
+      | 'music_campaign_briefing'
+      | 'music_mission_stealth'
+      | 'music_mission_combat'
+      | 'music_boss_reckoning'
+      | 'music_northern_ops_theme'
+  ): void {
     if (this.currentMusicId === id && this.musicSource) return;
     this.stopMusic();
     const ctx = this.ensureContext();
@@ -711,12 +734,54 @@ export class SoundEngine {
     this.playStartupChord();
   }
 
-  playStartupChord(): void {
+  playStartupCinematic(): void {
     this.preloadCoreSfx();
-    this.playMusicTrack('music_menu_theme');
+    if (!this.playBufferOneShot('music_startup_cinematic', 0.85, 0)) {
+      void this.loadBuffer('music_startup_cinematic').then((buf) => {
+        if (buf && !this.muted) this.playBufferOneShot('music_startup_cinematic', 0.85, 0);
+      });
+    }
   }
 
-  startAmbientPulse(track: 'music_mission_stealth' | 'music_mission_combat' | 'music_boss_reckoning' = 'music_mission_combat'): void {
+  playLobbySoundtrack(): void {
+    this.preloadCoreSfx();
+    this.playMusicTrack('music_lobby_ambient');
+  }
+
+  playCampaignBriefingMusic(): void {
+    this.playMusicTrack('music_campaign_briefing');
+  }
+
+  playDroneDeploy(): void {
+    if (!this.playBufferOneShot('sfx_drone_deploy', 0.8, 0)) {
+      void this.loadBuffer('sfx_drone_deploy').then((b) => { if (b && !this.muted) this.playBufferOneShot('sfx_drone_deploy', 0.8, 0); });
+    }
+  }
+
+  playDroneLock(): void {
+    if (!this.playBufferOneShot('sfx_drone_lock', 0.78, 0)) {
+      void this.loadBuffer('sfx_drone_lock').then((b) => { if (b && !this.muted) this.playBufferOneShot('sfx_drone_lock', 0.78, 0); });
+    }
+  }
+
+  playDroneStrike(): void {
+    if (!this.playBufferOneShot('sfx_drone_strike', 0.88, 0)) {
+      void this.loadBuffer('sfx_drone_strike').then((b) => { if (b && !this.muted) this.playBufferOneShot('sfx_drone_strike', 0.88, 0); });
+    }
+  }
+
+  playDroneRecall(): void {
+    if (!this.playBufferOneShot('sfx_drone_recall', 0.76, 0)) {
+      void this.loadBuffer('sfx_drone_recall').then((b) => { if (b && !this.muted) this.playBufferOneShot('sfx_drone_recall', 0.76, 0); });
+    }
+  }
+
+  playStartupChord(): void {
+    this.preloadCoreSfx();
+    this.playMusicTrack('music_lobby_ambient');
+  }
+
+  startAmbientPulse(track: 'music_mission_stealth' | 'music_mission_combat' | 'music_boss_reckoning' | 'music_northern_ops_theme' = 'music_mission_combat'): void {
     this.preloadCoreSfx();
     this.playMusicTrack(track);
   }

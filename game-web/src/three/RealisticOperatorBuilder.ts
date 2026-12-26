@@ -257,26 +257,32 @@ export function buildRealisticOperator3D(
     shinGrp.position.set(0, -0.42, 0);
     thighGrp.add(shinGrp);
 
-    // Sculpted articulated knee & protective tactical knee pad
+    // Sculpted articulated knee & protective tactical knee pad (omitted on civilian clothing)
     const kneeJoint = new THREE.Mesh(new THREE.SphereGeometry(thighR * 0.78, 12, 10), trouserMat);
     shinGrp.add(kneeJoint);
-    const kneePad = new THREE.Mesh(new THREE.BoxGeometry(thighR * 1.12, 0.105, 0.055), armorPlateMat);
-    kneePad.position.set(0, 0.0, thighR * 0.68);
-    shinGrp.add(kneePad);
+    const isCivOutfit = outfitStyle.startsWith('civilian_');
+    if (!isCivOutfit) {
+      const kneePad = new THREE.Mesh(new THREE.BoxGeometry(thighR * 1.12, 0.105, 0.055), armorPlateMat);
+      kneePad.position.set(0, 0.0, thighR * 0.68);
+      shinGrp.add(kneePad);
+    }
 
     const shinMesh = makeCapsulePart(calfR * 1.05, calfR * 0.78, 0.36, trouserMat, 14);
     shinMesh.position.y = -0.18;
     shinGrp.add(shinMesh);
 
-    // Laced military combat boot
-    const bootShaft = new THREE.Mesh(new THREE.CylinderGeometry(calfR * 0.92, calfR * 0.88, 0.15, 12), bootMat);
-    bootShaft.position.y = -0.34;
-    const bootFoot = new THREE.Mesh(new THREE.BoxGeometry(calfR * 1.55, 0.088, 0.255), bootMat);
+    // Laced military combat boot OR clean athletic sneaker / dress shoe for civilian outfits
+    const shoeMat = isCivOutfit
+      ? new THREE.MeshStandardMaterial({ color: outfitStyle === 'civilian_casual' || outfitStyle === 'civilian_hoodie' ? 0xdde3ea : 0x1a1c20, roughness: 0.55, metalness: 0.08 })
+      : bootMat;
+    const bootShaft = new THREE.Mesh(new THREE.CylinderGeometry(calfR * 0.92, calfR * 0.88, isCivOutfit ? 0.08 : 0.15, 12), shoeMat);
+    bootShaft.position.y = isCivOutfit ? -0.375 : -0.34;
+    const bootFoot = new THREE.Mesh(new THREE.BoxGeometry(calfR * 1.55, 0.082, 0.255), shoeMat);
     bootFoot.position.set(0, -0.415, 0.052);
-    const bootToe = new THREE.Mesh(new THREE.SphereGeometry(calfR * 0.76, 10, 8), bootMat);
-    bootToe.scale.set(1.0, 0.56, 1.12);
+    const bootToe = new THREE.Mesh(new THREE.SphereGeometry(calfR * 0.76, 10, 8), shoeMat);
+    bootToe.scale.set(1.0, 0.54, 1.12);
     bootToe.position.set(0, -0.425, 0.16);
-    const bootSole = new THREE.Mesh(new THREE.BoxGeometry(calfR * 1.65, 0.026, 0.275), armorPlateMat);
+    const bootSole = new THREE.Mesh(new THREE.BoxGeometry(calfR * 1.65, 0.026, 0.275), isCivOutfit ? new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 }) : armorPlateMat);
     bootSole.position.set(0, -0.452, 0.055);
     shinGrp.add(bootShaft, bootFoot, bootToe, bootSole);
 
@@ -286,7 +292,7 @@ export function buildRealisticOperator3D(
   const leftLeg = buildLeg(-1);
   const rightLeg = buildLeg(1);
 
-  // ---- TORSO, CHEST & MODULAR MILITARY UNIFORM ----
+  // ---- TORSO, CHEST & MODULAR MILITARY / CIVILIAN OUTFIT ----
   const torso = new THREE.Group();
   torso.position.set(0, 0.09, 0);
   pelvis.add(torso);
@@ -328,8 +334,66 @@ export function buildRealisticOperator3D(
     chest.add(trapMesh);
   }
 
-  // ---- OUTFIT-SPECIFIC MODULAR MILITARY GEAR (8 Distinct Silhouettes!) ----
-  if (outfitStyle === 'gorilla_heavy') {
+  // ---- OUTFIT-SPECIFIC MODULAR MILITARY & CIVILIAN SILHOUETTES (13 Distinct Styles!) ----
+  if (outfitStyle === 'civilian_suit' || outfitStyle === 'civilian_blazer') {
+    // Crisp white collared dress shirt + tailored blazer lapels + silk necktie (inspired by Batch 2 civilian/blazer refs)
+    const shirtMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.68, metalness: 0.02 });
+    const tieMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(charDef.visorColor || '#991b1b'), roughness: 0.42, metalness: 0.12 });
+    const shirtV = new THREE.Mesh(new THREE.BoxGeometry(chestW * 0.34, 0.28, 0.04), shirtMat);
+    shirtV.position.set(0, 0.16, chestD * 0.46);
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.24, 0.022), tieMat);
+    tie.position.set(0, 0.13, chestD * 0.5);
+    const lapelMat = new THREE.MeshStandardMaterial({ color: darkenHex(primaryHex, 0.88), roughness: 0.65 });
+    const lapelL = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.26, 0.036), lapelMat);
+    lapelL.position.set(-0.072, 0.17, chestD * 0.47);
+    lapelL.rotation.z = -0.18;
+    const lapelR = lapelL.clone();
+    lapelR.position.x = 0.072;
+    lapelR.rotation.z = 0.18;
+    chest.add(shirtV, tie, lapelL, lapelR);
+    if (outfitStyle === 'civilian_blazer' && isFemale) {
+      // Tailored pleated skirt flare at waist/hips
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(waistW * 0.56, hipW * 0.72, 0.32, 18), uniformMat);
+      skirt.position.set(0, -0.08, 0);
+      pelvis.add(skirt);
+    }
+  } else if (outfitStyle === 'civilian_trench') {
+    // Long dark leather trench coat with upturned collar, tie & flared coat hem
+    const shirtMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72 });
+    const tieMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(charDef.visorColor || '#7f1d1d'), roughness: 0.48 });
+    const shirtFront = new THREE.Mesh(new THREE.BoxGeometry(chestW * 0.28, 0.26, 0.035), shirtMat);
+    shirtFront.position.set(0, 0.16, chestD * 0.46);
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.23, 0.02), tieMat);
+    tie.position.set(0, 0.14, chestD * 0.49);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.125, 0.085, 16, 1, true), uniformMat);
+    collar.position.set(0, 0.31, -0.01);
+    const coatTail = new THREE.Mesh(new THREE.CylinderGeometry(hipW * 0.62, hipW * 0.78, 0.54, 16, 1, true), uniformMat);
+    coatTail.position.set(0, -0.22, -0.015);
+    chest.add(shirtFront, tie, collar);
+    pelvis.add(coatTail);
+  } else if (outfitStyle === 'civilian_hoodie') {
+    // Casual tactical-fit hoodie with resting draped hood collar, drawstring cords & front pocket
+    const hoodCollar = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.042, 10, 18), uniformMat);
+    hoodCollar.rotation.x = Math.PI / 2 - 0.18;
+    hoodCollar.position.set(0, 0.30, -0.03);
+    const cordMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.8 });
+    const cordL = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.14, 6), cordMat);
+    cordL.position.set(-0.035, 0.21, chestD * 0.49);
+    const cordR = cordL.clone();
+    cordR.position.x = 0.035;
+    const pocket = new THREE.Mesh(new THREE.BoxGeometry(chestW * 0.58, 0.11, 0.035), new THREE.MeshStandardMaterial({ color: darkenHex(primaryHex, 0.86), roughness: 0.85 }));
+    pocket.position.set(0, 0.06, chestD * 0.44);
+    torso.add(pocket);
+    chest.add(hoodCollar, cordL, cordR);
+  } else if (outfitStyle === 'civilian_casual') {
+    // Fitted casual polo/t-shirt with clean neckband, chest stripe & leather belt
+    const neckBand = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.016, 8, 16), new THREE.MeshStandardMaterial({ color: darkenHex(primaryHex, 0.8), roughness: 0.82 }));
+    neckBand.rotation.x = Math.PI / 2;
+    neckBand.position.set(0, 0.295, 0);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(chestW * 0.86, 0.038, chestD * 0.72), accentMat);
+    stripe.position.set(0, 0.16, 0.004);
+    chest.add(neckBand, stripe);
+  } else if (outfitStyle === 'gorilla_heavy') {
     // Heavy Gorilla Tactical Ballistic Suit Chest Armor + Massive Shoulder Pauldrons
     const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(chestW * 0.88, 0.34, chestD * 1.08), vestMat);
     chestPlate.position.set(0, 0.15, 0.025);

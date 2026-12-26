@@ -43,7 +43,7 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(WEAPONS.filter((w) => w.slot === 'secondary').length).toBeGreaterThanOrEqual(18);
     expect(EQUIPMENT.length).toBeGreaterThanOrEqual(11);
     expect(Object.keys(RARITY_META)).toEqual(['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']);
-    expect(CHARACTERS.length).toBe(44);
+    expect(CHARACTERS.length).toBe(54);
     expect(COMPANIONS.length).toBe(3);
     expect(BATTLE_PASS_REWARDS.length).toBe(15);
     expect(MISSIONS.length).toBeGreaterThanOrEqual(12);
@@ -320,8 +320,8 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
       expect(url.includes('mobeen-strike-ar.vercel.app') || url.includes('com.sardarmobeen.mobeenstrikear')).toBe(true);
     }
 
-    // All 16 Playable Maps (4 New Solo Open World Maps + Classic 520m Frontier + Tactical Residence + 8 Tactical Arenas + 2 TDM Arenas)
-    expect(PLAYABLE_MAPS.length).toBe(16);
+    // All 18 Playable Maps (6 Solo Open World Maps incl. Pakistan Metro & Istanbul Coast + Classic 520m Frontier + Tactical Residence + 8 Tactical Arenas + 2 TDM Arenas)
+    expect(PLAYABLE_MAPS.length).toBe(18);
     for (const mp of PLAYABLE_MAPS) {
       expect(mp.artwork).toBeTruthy();
     }
@@ -364,17 +364,17 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     await mp.leaveRoom();
   });
 
-  it('v5.1.0: verifies 30 story missions across 6 chapters, 27 character gear items, 2/3/4-finger presets & 100% genuine bundled asset inventory on disk', async () => {
+  it('v5.1.0+: verifies 40 story missions across 8 chapters, 27 character gear items, 2/3/4-finger presets & 100% genuine bundled asset inventory on disk', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
     const { JACKET_SKINS, OUTFIT_SKINS, MASK_SKINS, BACKPACK_SKINS } = await import('../data/catalog');
     const { ALL_PBR_MATERIALS, ALL_GLB_MODELS } = await import('../three/AssetManager');
     const { ALL_STUDIO_AUDIO } = await import('../audio/SoundEngine');
 
-    // 30 Story Missions across 6 Chapters with multi-stage objectives & artwork
-    expect(MISSIONS.length).toBe(30);
+    // 40 Story Missions across 8 Chapters with multi-stage objectives & artwork
+    expect(MISSIONS.length).toBe(40);
     const chapters = new Set(MISSIONS.map((m) => m.chapter));
-    expect(Array.from(chapters).sort()).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(Array.from(chapters).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     for (const m of MISSIONS) {
       expect(m.stages && m.stages.length >= 2).toBe(true);
       expect(m.artwork && m.artwork.startsWith('art/')).toBe(true);
@@ -400,9 +400,9 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(saved.textureQuality).toBe('high');
 
     // Genuine Asset Library verification: 20 PBR sets (incl. 8 Northern Pakistan sets), 16 env GLBs, 60 studio WAVs
-    expect(ALL_PBR_MATERIALS.length).toBe(20);
+    expect(ALL_PBR_MATERIALS.length).toBe(22);
     expect(ALL_GLB_MODELS.length).toBe(16);
-    expect(ALL_STUDIO_AUDIO.length).toBe(60);
+    expect(ALL_STUDIO_AUDIO.length).toBe(67);
 
     const publicDir = path.resolve(process.cwd(), 'public');
     const invPath = path.join(publicDir, 'asset_inventory.json');
@@ -439,7 +439,7 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(GUNSMITH_SLOTS.length).toBe(8);
     expect(GUNSMITH_ATTACHMENTS.length).toBe(23);
     expect(PBR_WEAPON_SKINS.length).toBe(18);
-    expect(CHARACTERS.length).toBe(44);
+    expect(CHARACTERS.length).toBe(54);
     expect(ALL_VOICE_CALLOUTS.length).toBe(14);
     expect(ARMOR_VESTS.length).toBe(3);
     expect(HELMET_TIERS.length).toBe(3);
@@ -463,7 +463,7 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(WEAPONS.some((w) => w.id === 'at4_launcher')).toBe(true);
 
     const publicDir = path.resolve(process.cwd(), 'public');
-    // 3 genuine human rigged GLBs (robotic exo_specialist.glb permanently removed in v8.0.0!) + 24 operator PBR sets (48 PNGs)
+    // 3 genuine human rigged GLBs (robotic exo_specialist.glb permanently removed in v8.0.0!) + 54 operator PBR sets (108 PNGs)
     expect(fs.existsSync(path.join(publicDir, 'models', 'characters', 'exo_specialist.glb'))).toBe(false);
     for (const ch of ['soldier_male.glb', 'operator_female.glb', 'recon_agent.glb']) {
       const p = path.join(publicDir, 'models', 'characters', ch);
@@ -471,7 +471,7 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
       expect(fs.statSync(p).size).toBeGreaterThan(100_000);
     }
     const charPngs = fs.readdirSync(path.join(publicDir, 'textures', 'characters')).filter((f) => f.endsWith('.png'));
-    expect(charPngs.length).toBe(88);
+    expect(charPngs.length).toBe(108);
 
     // 8 showcase GLBs incl. Large Predator Military UAV (broken fps_arms_rig.glb permanently removed!)
     expect(fs.existsSync(path.join(publicDir, 'models', 'showcase', 'fps_arms_rig.glb'))).toBe(false);
@@ -546,12 +546,12 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     gb.clearOAuthError();
     expect(gb.oauthError).toBeNull();
 
-    // Verify v8.0.0 asset_inventory.json manifest integrity & 0 unused files
+    // Verify v8.1.2 asset_inventory.json manifest integrity & 0 unused files
     const inv = JSON.parse(fs.readFileSync(path.join(publicDir, 'asset_inventory.json'), 'utf8'));
-    expect(inv.version).toBe('8.1.1');
+    expect(inv.version).toBe('8.1.2');
     expect(inv.unusedFilesCount).toBe(0);
-    expect(inv.totalFiles).toBe(390);
-    expect(inv.totalBytes).toBeGreaterThan(220 * 1024 * 1024);
+    expect(inv.totalFiles).toBe(425);
+    expect(inv.totalBytes).toBeGreaterThan(240 * 1024 * 1024);
   });
 
   it('v7.1.1: excludes cancelled matches from stats, prevents duplicate match_id submissions, and persists haptic intensity', async () => {
@@ -649,9 +649,9 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     expect(STUDIO_BRANDING).toBe('MOBEEN DIGITAL SOLUTIONS');
 
     // 2. 44 Operators (20 Male Human + 20 Female Human + 4 Special Gorilla Tactical) & 12 Emotes
-    expect(CHARACTERS.length).toBe(44);
-    expect(CHARACTERS.filter((c) => c.category !== 'special' && c.gender === 'male').length).toBe(20);
-    expect(CHARACTERS.filter((c) => c.category !== 'special' && c.gender === 'female').length).toBe(20);
+    expect(CHARACTERS.length).toBe(54);
+    expect(CHARACTERS.filter((c) => c.category !== 'special' && c.gender === 'male').length).toBe(25);
+    expect(CHARACTERS.filter((c) => c.category !== 'special' && c.gender === 'female').length).toBe(25);
     expect(CHARACTERS.filter((c) => c.category === 'special').length).toBe(4);
     expect(EMOTES.length).toBe(12);
     expect(EMOTES.some((e) => e.supportsGroupSync)).toBe(true);
@@ -777,8 +777,8 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     // 1. 44 Operators: 20 Male Human + 20 Female Human + 4 Special Gorilla Tactical; default human faces uncovered
     const humans = CHARACTERS.filter((c) => c.category !== 'special');
     const specials = CHARACTERS.filter((c) => c.category === 'special');
-    expect(humans.filter((c) => c.gender === 'male').length).toBe(20);
-    expect(humans.filter((c) => c.gender === 'female').length).toBe(20);
+    expect(humans.filter((c) => c.gender === 'male').length).toBe(25);
+    expect(humans.filter((c) => c.gender === 'female').length).toBe(25);
     expect(specials.length).toBe(4);
     expect(humans.every((c) => c.headgear !== 'balaclava')).toBe(true);
 
@@ -894,6 +894,67 @@ describe('Mobeen Strike AR v5.0 — Complete 3-Slot Arsenal, Open World, Dual Cu
     });
     expect(failBuy.ok).toBe(false);
     expect(gb.getProfile()!.coins).toBe(profBefore.coins);
+  });
+
+  it('v8.1.2: verifies 54 operators (incl. 10 Normal Civilian Clothing), Pakistan Metro & Istanbul Coastal Open Worlds, 40 IGI missions, 7 new startup/lobby/drone WAVs & 2 Extra HUD Action Buttons', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { buildRealisticOperator3D } = await import('../three/RealisticOperatorBuilder');
+    const { buildOpenWorldEnvironment } = await import('../three/OpenWorldBuilder');
+    const { CAMPAIGN_MISSIONS } = await import('../data/campaignMissions');
+
+    // 1. 54 Distinct 3D Operators across 5 explicit categories (Male, Female, Normal Civilian, Military/Tactical, Gorilla)
+    expect(CHARACTERS.length).toBe(54);
+    const males = CHARACTERS.filter((c) => c.category !== 'special' && c.gender === 'male');
+    const females = CHARACTERS.filter((c) => c.category !== 'special' && c.gender === 'female');
+    const civilians = CHARACTERS.filter((c) => c.outfitCategory === 'civilian');
+    const military = CHARACTERS.filter((c) => c.category !== 'special' && c.outfitCategory !== 'civilian');
+    const gorillas = CHARACTERS.filter((c) => c.category === 'special');
+    expect(males.length).toBe(25);
+    expect(females.length).toBe(25);
+    expect(civilians.length).toBe(10);
+    expect(military.length).toBe(40);
+    expect(gorillas.length).toBe(4);
+
+    // Build Civilian 3D operators cleanly (suit, hoodie, trench, casual, blazer)
+    for (const cid of ['civ_tariq', 'civ_omar', 'civ_daniel', 'civ_zoya', 'civ_elena']) {
+      const def = CHARACTERS.find((c) => c.id === cid)!;
+      const rig = buildRealisticOperator3D(def, { shadows: false });
+      expect(rig.root.children.length).toBeGreaterThan(0);
+    }
+
+    // 2. Build both new Open World environments (Pakistan Metro & Istanbul Coastal Harbor)
+    for (const owId of ['ow_pakistan_metro', 'ow_istanbul_coast']) {
+      const ow = buildOpenWorldEnvironment(owId, '#3b4834', '#1e251a', false);
+      expect(ow.vehicles.length).toBeGreaterThanOrEqual(4);
+      expect(ow.zones.length).toBeGreaterThanOrEqual(4);
+      expect(ow.colliders.length).toBeGreaterThan(8);
+    }
+
+    // 3. Verify 40 genuinely playable IGI-style campaign missions across 8 chapters
+    expect(CAMPAIGN_MISSIONS.length).toBe(40);
+    expect(CAMPAIGN_MISSIONS.some((m) => m.mapId === 'ow_pakistan_metro')).toBe(true);
+    expect(CAMPAIGN_MISSIONS.some((m) => m.mapId === 'ow_istanbul_coast')).toBe(true);
+
+    // 4. Verify 7 new studio WAVs (separate startup vs lobby music + controllable drone SFX) & 2 new map artworks on disk
+    const publicDir = path.resolve(process.cwd(), 'public');
+    for (const wav of ['music_startup_cinematic.wav', 'music_lobby_ambient.wav', 'music_campaign_briefing.wav', 'sfx_drone_deploy.wav', 'sfx_drone_lock.wav', 'sfx_drone_strike.wav', 'sfx_drone_recall.wav']) {
+      expect(fs.existsSync(path.join(publicDir, 'audio', wav))).toBe(true);
+    }
+    expect(fs.existsSync(path.join(publicDir, 'art', 'map_pakistan_metro.jpg'))).toBe(true);
+    expect(fs.existsSync(path.join(publicDir, 'art', 'map_istanbul_coast.jpg'))).toBe(true);
+
+    // 5. Verify v8.1.2 asset manifest + 2 Extra HUD Action Button settings persistence
+    const inv = JSON.parse(fs.readFileSync(path.join(publicDir, 'asset_inventory.json'), 'utf8'));
+    expect(inv.version).toBe('8.1.2');
+    expect(inv.unusedFilesCount).toBe(0);
+    expect(inv.totalFiles).toBeGreaterThanOrEqual(420);
+
+    const gb = new GameBackend();
+    await gb.signInGuest('DroneCmdr');
+    const saved = gb.updateSettings({ extraAction1: 'drone', extraAction2: 'medkit' });
+    expect(saved.extraAction1).toBe('drone');
+    expect(saved.extraAction2).toBe('medkit');
   });
 });
 
